@@ -48,7 +48,9 @@ next check. No restart and no SIGHUP are needed.
 
 ## Health, readiness and shutdown
 
-`dimd` serves these on the viewer listener (`DIM_VIEWER_ADDR`, default `:8081`):
+`dimd` serves these on the probe listener (`DIM_OPS_ADDR`, default `:8081`, all interfaces). The debug
+endpoints are on a separate loopback-only listener (`DIM_VIEWER_ADDR`, default `127.0.0.1:8082`). See
+`docs/decisions/0001-split-probe-and-debug-listeners.md`.
 
 - `GET /health`: liveness. `200` while the process answers, whatever the database or draining state.
   Orchestrators should restart on this, not on `/ready`.

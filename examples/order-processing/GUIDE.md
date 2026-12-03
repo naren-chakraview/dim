@@ -129,7 +129,7 @@ OK: valid route configuration
 
 # Expected:
 # [INFO] listening on http://localhost:8080/ingest
-# [INFO] Tier 1 viewer enabled on http://localhost:8081/debug/routes
+# [INFO] Tier 1 viewer enabled on http://127.0.0.1:8082/debug/routes
 ```
 
 ### 3. Send Test Orders
@@ -151,7 +151,7 @@ tail -f output/orders-valid.jsonl
 tail -f output/orders-audit.jsonl
 
 # Terminal 5: Tier 1 viewer
-curl http://localhost:8081/debug/routes | jq '.routes."ingest-orders"'
+curl http://localhost:8082/debug/routes | jq '.routes."ingest-orders"'
 
 # Terminal 6: Lineage queries
 ./dimctl lineage query --message-id <correlation-id>

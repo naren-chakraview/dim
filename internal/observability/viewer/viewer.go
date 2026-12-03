@@ -3,6 +3,7 @@ package viewer
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"sync"
@@ -349,36 +350,25 @@ func (vs *ViewerServer) HandleRoutePairs(w http.ResponseWriter, r *http.Request)
 	json.NewEncoder(w).Encode(response)
 }
 
-// StartServer starts the HTTP server for the viewer.
+// StartServer binds the debug listener and serves the viewer on it. The listener is bound before
+// StartServer returns; a port already in use is an error. Only the debug routes are served here: the
+// probe endpoints live on their own listener (see ops.Listen).
 func StartServer(addr string) (*ViewerServer, *http.Server, error) {
-	return StartServerWith(addr, nil)
-}
-
-// StartServerWith starts the viewer server and lets mount add routes to it, such as the instance's
-// health and readiness endpoints. mount may be nil.
-func StartServerWith(addr string, mount func(*http.ServeMux)) (*ViewerServer, *http.Server, error) {
 	viewer := NewViewerServer()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/debug/routes", viewer.HandleRoutes)
 	mux.HandleFunc("/debug/route-pairs", viewer.HandleRoutePairs)
-	if mount != nil {
-		mount(mux)
-	}
 
-	server := &http.Server{
-		Addr:    addr,
-		Handler: mux,
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, nil, fmt.Errorf("debug listener on %s: %w", addr, err)
 	}
-
+	server := &http.Server{Handler: mux}
 	go func() {
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {
 			fmt.Printf("viewer server error: %v\n", err)
 		}
 	}()
-
-	// Give server time to start
-	time.Sleep(100 * time.Millisecond)
-
 	return viewer, server, nil
 }

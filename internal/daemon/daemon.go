@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,8 +27,45 @@ import (
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
 
-// ViewerAddrEnv overrides the viewer's listen address (default :8081).
+// ViewerAddrEnv overrides the debug listener's address (default 127.0.0.1:8082). The debug routes
+// are loopback-only by default; see docs/decisions/0001-split-probe-and-debug-listeners.md.
 const ViewerAddrEnv = "DIM_VIEWER_ADDR"
+
+// OpsAddrEnv overrides the probe listener's address (default :8081). Probes must be reachable from
+// the orchestrator, so this listener is on all interfaces by default.
+const OpsAddrEnv = "DIM_OPS_ADDR"
+
+const (
+	defaultOpsAddr    = ":8081"
+	defaultViewerAddr = "127.0.0.1:8082"
+)
+
+// listenerAddrs returns the probe and debug listener addresses, from the environment or the defaults.
+func listenerAddrs() (ops, viewer string) {
+	ops = os.Getenv(OpsAddrEnv)
+	if ops == "" {
+		ops = defaultOpsAddr
+	}
+	viewer = os.Getenv(ViewerAddrEnv)
+	if viewer == "" {
+		viewer = defaultViewerAddr
+	}
+	return ops, viewer
+}
+
+// debugExposed reports whether addr can be reached from beyond this host. Anything that is not
+// loopback counts, including a bare ":port" (all interfaces) and any hostname other than localhost.
+func debugExposed(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return true
+	}
+	if host == "localhost" {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !ip.IsLoopback()
+}
 
 // viewerRingSize is the number of recent messages each route's viewer keeps.
 const viewerRingSize = 100
@@ -69,19 +107,25 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 		log.Printf("[INFO] tracing enabled with %s exporter (sample_rate=%.2f)", obsConfig.OtelExporter, obsConfig.SampleRate)
 	}
 
-	viewerAddr := os.Getenv(ViewerAddrEnv)
-	if viewerAddr == "" {
-		viewerAddr = ":8081"
-	}
+	opsAddr, viewerAddr := listenerAddrs()
 	checker := &ops.Checker{}
 	if store != nil {
 		checker.DB = store.Ping
 	}
-	viewerSrv, viewerServer, err := viewer.StartServerWith(viewerAddr, checker.Mount)
+	opsServer, err := ops.Listen(opsAddr, checker)
 	if err != nil {
+		return fmt.Errorf("failed to start probe listener: %w", err)
+	}
+	viewerSrv, viewerServer, err := viewer.StartServer(viewerAddr)
+	if err != nil {
+		opsServer.Close()
 		return fmt.Errorf("failed to start viewer server: %w", err)
 	}
-	log.Printf("[INFO] Tier 1 viewer enabled on http://%s/debug/routes; health at /health, /ready, /version", viewerAddr)
+	log.Printf("[INFO] probes on http://%s/health, /ready, /version", opsAddr)
+	log.Printf("[INFO] Tier 1 viewer enabled on http://%s/debug/routes", viewerAddr)
+	if debugExposed(viewerAddr) {
+		log.Printf("[WARN] debug endpoints are listening on %s, which is reachable beyond this host; they expose route names, traffic figures and correlation IDs without a login. Keep %s on loopback unless that exposure is intended.", viewerAddr, ViewerAddrEnv)
+	}
 
 	runErr := Run(Options{
 		ConfigPath: configPath,
@@ -105,6 +149,7 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	viewerServer.Shutdown(shutdownCtx)
+	opsServer.Shutdown(shutdownCtx)
 	cancel()
 	return runErr
 }
