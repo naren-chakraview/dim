@@ -17,7 +17,7 @@ routes:
 sinks:
   inventory-db:
     type: http
-    endpoint: "https://inventory-api.internal/update"
+    url: "https://inventory-api.internal/update"
   audit-dlq:
     type: file
     path: ./stock-audit-dlq.jsonl

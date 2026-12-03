@@ -19,7 +19,7 @@ routes:
 sinks:
   fraud-alerts:
     type: http
-    endpoint: "https://fraud-api.internal/alert"
+    url: "https://fraud-api.internal/alert"
   fraud-dlq:
     type: file
     path: ./transactions-flagged.jsonl
