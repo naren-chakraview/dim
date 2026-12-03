@@ -417,7 +417,7 @@ func singleRouteName(route map[string]interface{}) (string, bool) {
 }
 
 // defaultViewerURL is where `dimctl run` and `dimd` serve the Tier 1 viewer.
-const defaultViewerURL = "http://localhost:8081"
+const defaultViewerURL = "http://localhost:8082"
 
 // handleLive returns a route's live state from the running viewer, next to its
 // definition in the studio. It is read-only: GET only, and it never writes to the

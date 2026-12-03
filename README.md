@@ -191,7 +191,7 @@ tail -f output/payments.jsonl
 ### 4. View Stats
 
 ```bash
-curl http://localhost:8081/debug/routes | jq
+curl http://localhost:8082/debug/routes | jq
 ```
 
 ---
@@ -275,7 +275,7 @@ go test ./... -cover
 | Validate a route | `./dimctl validate config.yaml` | ✅ M0.1 |
 | Run a route | `./dimctl run config.yaml` | ✅ M0.1 |
 | Send a test message | `curl -X POST http://localhost:8080/message -H "Authorization: Bearer <token>" -d '{...}'` | ✅ M0.1 |
-| View live stats | `curl http://localhost:8081/debug/routes` | ✅ M0.5 |
+| View live stats | `curl http://localhost:8082/debug/routes` | ✅ M0.5 |
 | Stream traces | `./dimctl trace tail --route example` | ✅ M0.5 |
 | Query lineage | `./dimctl lineage query --message-id msg-123` | ✅ M0.4 |
 | Export audit trail | `./dimctl lineage export --format csv --since 2026-09-01` | ✅ M0.4 |

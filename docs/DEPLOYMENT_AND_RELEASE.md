@@ -373,15 +373,21 @@ Traces exported to OTLP endpoint:
 
 #### Live Viewer
 
-Real-time route statistics:
+Real-time route statistics. The debug endpoints listen on loopback (`127.0.0.1:8082`) by default, so
+run these on the host where `dimd` runs. See [`docs/decisions/0001-split-probe-and-debug-listeners.md`](decisions/0001-split-probe-and-debug-listeners.md).
 
 ```bash
 # Open browser to:
-http://localhost:8081/debug/routes
+http://localhost:8082/debug/routes
 
 # Or query via API
-curl http://localhost:8081/debug/routes | jq
+curl http://localhost:8082/debug/routes | jq
 ```
+
+To read the debug endpoints from outside a host or container, opt in explicitly. This exposes route
+names, traffic figures and correlation IDs without a login, so publish it only where that is wanted:
+`-e DIM_VIEWER_ADDR=:8082 -p 8082:8082`. Probes (`/health`, `/ready`, `/version`) are on `:8081` and
+need no opt-in.
 
 ### Performance Tuning
 
@@ -468,8 +474,8 @@ docker run -d \
   -v /etc/dim/config.yaml:/etc/dim/config.yaml \
   dim:v0.8.0
 
-# 10. Verify production is healthy
-curl http://localhost:8081/debug/routes
+# 10. Verify production is ready (probe listener, port 8081)
+curl http://localhost:8081/ready
 ```
 
 ---

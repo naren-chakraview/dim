@@ -52,7 +52,7 @@ func (c *Checker) Draining() bool {
 	return c.draining
 }
 
-// Mount registers the endpoints on mux.
+// Mount registers the probe endpoints on mux.
 func (c *Checker) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("/health", c.live)
 	mux.HandleFunc("/ready", c.ready)
