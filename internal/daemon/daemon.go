@@ -16,11 +16,13 @@ import (
 	"syscall"
 	"time"
 
+	restsrc "github.com/naren-chakraview/dim/internal/adapters/rest"
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/observability"
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
+	"github.com/naren-chakraview/dim/internal/pgstore"
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
 
@@ -33,6 +35,17 @@ const viewerRingSize = 100
 // Serve runs cfg until SIGINT or SIGTERM: observability, the Tier 1 viewer, the
 // routes, and hot reload from configPath on SIGHUP.
 func Serve(configPath string, cfg *config.RouteConfig) error {
+	var store *pgstore.Store
+	if dsn := os.Getenv(DatabaseURLEnv); dsn != "" {
+		st, err := pgstore.Open(context.Background(), dsn)
+		if err != nil {
+			return fmt.Errorf("instance database: %w", err)
+		}
+		defer st.Close()
+		store = st
+		log.Printf("[INFO] instance database ready (migrations applied)")
+	}
+
 	obsConfig := observability.FromRouteConfig(cfg)
 	if err := obsConfig.Validate(); err != nil {
 		return fmt.Errorf("observability config validation failed: %w", err)
@@ -67,6 +80,7 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 		Tracing:    tracing,
 		Tenants:    tenant.NewManager(),
 		Viewer:     viewerSrv,
+		Store:      store,
 	})
 
 	if metricsServer != nil {
@@ -80,6 +94,10 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 	return runErr
 }
 
+// DatabaseURLEnv names the instance database. Pull sources keep their cursor there, and route
+// versions are recorded there. Without it, a config with a rest source fails to build.
+const DatabaseURLEnv = "DIM_DATABASE_URL"
+
 // Options configures Run.
 type Options struct {
 	ConfigPath string
@@ -88,6 +106,9 @@ type Options struct {
 	Tenants    *tenant.Manager
 	// Viewer, if set, receives the outcome of every message on every route.
 	Viewer *viewer.ViewerServer
+	// Store, if set, is the instance database: it provides pull-source state and records route
+	// versions at start and on each applied reload.
+	Store *pgstore.Store
 }
 
 // Run builds and starts every route in opts.Config and blocks until SIGINT or
@@ -95,6 +116,10 @@ type Options struct {
 func Run(opts Options) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if opts.Store != nil {
+		store := opts.Store
+		ctx = factory.WithState(ctx, func(source string) restsrc.State { return store.Source(source) })
+	}
 
 	gens, router, sources, sinks, err := factory.BuildMultiRoutePipelineWithTracing(ctx, opts.Config, opts.Tracing, opts.Tenants)
 	if err != nil {
@@ -132,10 +157,16 @@ func Run(opts Options) error {
 		return fmt.Errorf("failed to start message router: %w", err)
 	}
 
+	if opts.Store != nil {
+		if err := recordAll(ctx, opts.Store, opts.Config); err != nil {
+			return err
+		}
+	}
 	state := &reloadState{
 		cfg:     opts.Config,
 		gens:    gens,
 		viewer:  opts.Viewer,
+		store:   opts.Store,
 		exits:   make(chan exitResult, 256),
 		cancels: make(map[*engine.Executor]context.CancelFunc),
 	}
@@ -212,8 +243,17 @@ type exitResult struct {
 // reloadState is the running configuration, its generation managers and the
 // executors' cancel functions. mu serializes reloads; the cancel map has its own
 // lock because drained executors are stopped from a background goroutine.
+// recordAll records every route the daemon started, as its versions.
+func recordAll(ctx context.Context, store *pgstore.Store, cfg *config.RouteConfig) error {
+	if err := store.RecordRoutes(ctx, cfg.Routes); err != nil {
+		return fmt.Errorf("record route versions: %w", err)
+	}
+	return nil
+}
+
 type reloadState struct {
 	mu       sync.Mutex
+	store    *pgstore.Store
 	cfg      *config.RouteConfig
 	gens     map[string]*engine.GenerationManager
 	viewer   *viewer.ViewerServer
@@ -309,6 +349,11 @@ func (s *reloadState) reload(ctx context.Context, configPath string) {
 			s.stopExecutor(prev.Executor)
 		}(previous)
 		s.cfg.Routes[routeName] = newRoute
+		if s.store != nil {
+			if err := s.store.RecordRoute(ctx, routeName, newRoute); err != nil {
+				log.Printf("[ERROR] route %q reloaded but its version was not recorded: %v", routeName, err)
+			}
+		}
 	}
 }
 

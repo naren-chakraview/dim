@@ -59,7 +59,9 @@ func parseRESTSourceOptions(name string, spec config.SourceSpec, resolve func(fi
 	cfg.ModifiedField = stringOpt(x, "modified_field", "")
 	cfg.ModifiedParam = stringOpt(x, "modified_param", "")
 	cfg.StartFrom = stringOpt(x, "start_from", "")
-	cfg.CheckpointPath = stringOpt(x, "checkpoint", "")
+	if _, present := x["checkpoint"]; present {
+		return cfg, nil, fmt.Errorf("source %q: checkpoint is no longer configurable: the cursor is kept in the instance database (DIM_DATABASE_URL)", name)
+	}
 	cfg.MaxPages = intOpt(x, "max_pages", 0)
 
 	if raw, present := x["pagination"].(map[string]interface{}); present {
