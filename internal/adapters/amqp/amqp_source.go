@@ -13,6 +13,10 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
+// dialTimeout bounds one broker dial. A dial cannot be cancelled by context, so this is what keeps
+// a shutdown from waiting on a broker that does not answer.
+const dialTimeout = 5 * time.Second
+
 // AMQPSource is an AMQP consumer source adapter that reads messages from an AMQP broker
 // (RabbitMQ, etc.) and sends them to an output channel.
 type AMQPSource struct {
@@ -22,6 +26,9 @@ type AMQPSource struct {
 	deliveries   <-chan amqp.Delivery
 	outChan      *engine.Channel
 	closed       chan struct{}
+	closeOnce    sync.Once
+	stop         chan struct{} // closed by Close: a Start still connecting gives up
+	stopOnce     sync.Once
 	wg           sync.WaitGroup
 	config       SourceConfig
 	messageCount int64
@@ -71,17 +78,35 @@ func NewAMQPSourceWithConfig(config SourceConfig, outChan *engine.Channel) (*AMQ
 		return nil, fmt.Errorf("queue name cannot be empty")
 	}
 
-	// Connect to AMQP broker
-	conn, err := amqp.Dial(config.URL)
+	if config.ReconnectDelay <= 0 {
+		config.ReconnectDelay = 5 * time.Second
+	}
+	source := &AMQPSource{
+		outChan: outChan,
+		closed:  make(chan struct{}),
+		stop:    make(chan struct{}),
+		config:  config,
+	}
+
+	log.Printf("[INFO] AMQP source created (connects at start): url=%s queue=%s exchange=%s", config.URL, config.QueueName, config.ExchangeName)
+
+	return source, nil
+}
+
+// connect dials the broker, declares and binds the queue, sets QoS and starts consuming. Start
+// calls it, so an instance that is built but not started does not dial.
+func (as *AMQPSource) connect() error {
+	config := as.config
+	conn, err := amqp.DialConfig(config.URL, amqp.Config{Dial: amqp.DefaultDial(dialTimeout)})
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to AMQP broker: %w", err)
+		return fmt.Errorf("failed to connect to AMQP broker: %w", err)
 	}
 
 	// Create channel
 	channel, err := conn.Channel()
 	if err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("failed to create channel: %w", err)
+		return fmt.Errorf("failed to create channel: %w", err)
 	}
 
 	// Declare queue
@@ -96,7 +121,7 @@ func NewAMQPSourceWithConfig(config SourceConfig, outChan *engine.Channel) (*AMQ
 	if err != nil {
 		channel.Close()
 		conn.Close()
-		return nil, fmt.Errorf("failed to declare queue: %w", err)
+		return fmt.Errorf("failed to declare queue: %w", err)
 	}
 
 	// Bind to exchange if specified
@@ -111,7 +136,7 @@ func NewAMQPSourceWithConfig(config SourceConfig, outChan *engine.Channel) (*AMQ
 		if err != nil {
 			channel.Close()
 			conn.Close()
-			return nil, fmt.Errorf("failed to bind queue: %w", err)
+			return fmt.Errorf("failed to bind queue: %w", err)
 		}
 	}
 
@@ -120,7 +145,7 @@ func NewAMQPSourceWithConfig(config SourceConfig, outChan *engine.Channel) (*AMQ
 	if err != nil {
 		channel.Close()
 		conn.Close()
-		return nil, fmt.Errorf("failed to set QoS: %w", err)
+		return fmt.Errorf("failed to set QoS: %w", err)
 	}
 
 	// Consume messages
@@ -136,22 +161,57 @@ func NewAMQPSourceWithConfig(config SourceConfig, outChan *engine.Channel) (*AMQ
 	if err != nil {
 		channel.Close()
 		conn.Close()
-		return nil, fmt.Errorf("failed to set up consumer: %w", err)
+		return fmt.Errorf("failed to set up consumer: %w", err)
 	}
 
-	source := &AMQPSource{
-		conn:       conn,
-		channel:    channel,
-		queue:      queue,
-		deliveries: deliveries,
-		outChan:    outChan,
-		closed:     make(chan struct{}),
-		config:     config,
+	as.mu.Lock()
+	defer as.mu.Unlock()
+	select {
+	case <-as.stop:
+		// Close ran while we were connecting: do not leave the connection open.
+		channel.Close()
+		conn.Close()
+		return fmt.Errorf("AMQP source closed before it connected")
+	default:
 	}
+	as.conn = conn
+	as.channel = channel
+	as.queue = queue
+	as.deliveries = deliveries
+	return nil
+}
 
-	log.Printf("[INFO] AMQP source created: url=%s queue=%s exchange=%s", config.URL, config.QueueName, config.ExchangeName)
+// connectWithRetry connects, retrying every ReconnectDelay while the broker is down. It returns
+// when connected, when ctx ends, or when Close is called.
+func (as *AMQPSource) connectWithRetry(ctx context.Context) error {
+	for {
+		err := as.connect()
+		if err == nil {
+			return nil
+		}
+		log.Printf("[WARN] AMQP source: %v; retrying in %s", err, as.config.ReconnectDelay)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-as.stop:
+			return fmt.Errorf("AMQP source closed before it connected")
+		case <-time.After(as.config.ReconnectDelay):
+		}
+	}
+}
 
-	return source, nil
+// finish closes the channel and connection (if any) and marks the source finished. It is safe to
+// call more than once and before a connection exists.
+func (as *AMQPSource) finish() {
+	as.mu.Lock()
+	if as.channel != nil {
+		as.channel.Close()
+	}
+	if as.conn != nil {
+		as.conn.Close()
+	}
+	as.mu.Unlock()
+	as.closeOnce.Do(func() { close(as.closed) })
 }
 
 // Start begins consuming messages from AMQP
@@ -160,19 +220,20 @@ func (as *AMQPSource) Start(ctx context.Context) error {
 	as.wg.Add(1)
 	defer as.wg.Done()
 
+	if err := as.connectWithRetry(ctx); err != nil {
+		as.finish()
+		return err
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
-			as.channel.Close()
-			as.conn.Close()
-			close(as.closed)
+			as.finish()
 			return ctx.Err()
 		case delivery, ok := <-as.deliveries:
 			if !ok {
 				// Channel closed
-				as.channel.Close()
-				as.conn.Close()
-				close(as.closed)
+				as.finish()
 				return nil
 			}
 
@@ -242,19 +303,21 @@ func (as *AMQPSource) GetMessageCount() int64 {
 
 // Close closes the AMQP source and releases resources
 func (as *AMQPSource) Close() error {
-	as.channel.Close()
-	as.conn.Close()
-	<-as.closed
+	as.stopOnce.Do(func() { close(as.stop) })
+	as.finish()
 	as.wg.Wait()
 	return nil
 }
 
 // HealthCheck verifies the AMQP source connection is alive
 func (as *AMQPSource) HealthCheck(ctx context.Context) error {
-	if as.conn == nil || as.channel == nil {
+	as.mu.Lock()
+	conn, channel := as.conn, as.channel
+	as.mu.Unlock()
+	if conn == nil || channel == nil {
 		return fmt.Errorf("AMQP connection or channel not initialized")
 	}
-	if as.conn.IsClosed() {
+	if conn.IsClosed() {
 		return fmt.Errorf("AMQP connection is closed")
 	}
 	return nil

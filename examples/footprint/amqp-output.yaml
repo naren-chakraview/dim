@@ -1,0 +1,32 @@
+# Footprint fixture for a broker-backed output (M8.5). HTTP source; output is an AMQP sink; errors
+# go to a file. Start with a RabbitMQ at localhost:5672 (guest/guest) and an exchange "dim-footprint".
+version: 1
+
+sources:
+  http-source:
+    type: http
+    auth: none
+    url: http://localhost:8080/ingest
+
+sinks:
+  output:
+    type: amqp
+    url: "amqp://guest:guest@localhost:5672/"
+    exchange: dim-footprint
+    exchange_type: topic
+    routing_key: footprint
+  errors:
+    type: file
+    path: ./output/errors.jsonl
+
+routes:
+  route-1:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount < 100"
+      - translate:
+          expr: '{"r": 1, "amount": body.amount}'

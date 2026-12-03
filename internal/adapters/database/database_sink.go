@@ -63,15 +63,10 @@ func NewDatabaseSink(config *SinkConfig) (*DatabaseSink, error) {
 		config.FlushIntervalMs = 5000
 	}
 
-	// Open database connection
+	// Open the pool without connecting: the first flush dials, so an idle sink costs nothing.
 	db, err := sql.Open(config.Driver, config.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
-	}
-
-	// Test connection
-	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
 	ds := &DatabaseSink{

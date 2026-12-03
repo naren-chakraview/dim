@@ -1,6 +1,7 @@
 // Package rest is a pull-based source: it polls a vendor REST API on a schedule and emits
-// each new or changed record as a message. Progress is a "modified since" cursor kept in a
-// SQLite checkpoint (M7.2).
+// each new or changed record as a message. Progress is a "modified since" cursor kept in the
+// instance database (M7.2; moved from a SQLite checkpoint in M8.1, so a scale-to-zero or
+// reschedule cannot lose it).
 package rest
 
 import (

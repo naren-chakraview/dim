@@ -63,15 +63,11 @@ func NewDatabaseSource(config *SourceConfig, outChan *engine.Channel) (*Database
 		config.TimeoutSec = 30
 	}
 
-	// Open database connection
+	// Open the pool without connecting. The first scheduled poll dials; a database that is down
+	// then is logged per poll ("Poll failed") and retried on the next tick.
 	db, err := sql.Open(config.Driver, config.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
-	}
-
-	// Test connection
-	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
 	ds := &DatabaseSource{
