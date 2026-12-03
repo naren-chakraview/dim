@@ -8,6 +8,10 @@ import (
 	"sync"
 	"time"
 
+	// Register the postgres driver so sql.Open("postgres", ...) works in any binary
+	// that links this adapter, not only ones that happen to link the cluster package.
+	_ "github.com/lib/pq"
+
 	"github.com/naren-chakraview/dim/internal/engine"
 )
 
@@ -89,6 +93,18 @@ func NewDatabaseSink(config *SinkConfig) (*DatabaseSink, error) {
 
 // Send adds a message to the batch and flushes if full
 func (ds *DatabaseSink) Send(ctx context.Context, msg *engine.Message) error {
+	// The table maps columns from an object. A struct body (the dead-letter envelope
+	// on the error path) becomes its JSON object, so its fields map to columns by name
+	// like any other object. Anything that is not an object is rejected here, before it
+	// joins the batch, so one bad message cannot make the whole batch fail.
+	if _, ok := msg.Body.(map[string]interface{}); !ok {
+		obj, err := toJSONObject(msg.Body)
+		if err != nil {
+			return fmt.Errorf("database sink: message body is %T and not a JSON object (%v); need columns %v", msg.Body, err, ds.config.InsertColumns)
+		}
+		msg.Body = obj
+	}
+
 	ds.batchMu.Lock()
 	defer ds.batchMu.Unlock()
 
@@ -142,7 +158,12 @@ func (ds *DatabaseSink) flushBatch(ctx context.Context) error {
 	// Flatten values
 	values := make([]interface{}, 0, len(ds.batch)*len(ds.config.InsertColumns))
 	for _, msg := range ds.batch {
-		rowMap := msg.Body.(map[string]interface{})
+		// A non-map body is a message the table cannot hold. Return an error instead of
+		// panicking: this runs on the sink's goroutine, and a panic there takes down dim.
+		rowMap, ok := msg.Body.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("database sink: message body is %T, need an object with columns %v", msg.Body, ds.config.InsertColumns)
+		}
 		for _, col := range ds.config.InsertColumns {
 			values = append(values, rowMap[col])
 		}
