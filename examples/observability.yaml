@@ -9,9 +9,9 @@ sources:
 
 # Define message outputs
 sinks:
-  processed:
+  output:
     type: file
-    path: output/processed.jsonl
+    path: output/output.jsonl
   errors:
     type: file
     path: output/errors.jsonl

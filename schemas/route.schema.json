@@ -51,6 +51,57 @@
       "additionalProperties": {
         "$ref": "#/definitions/route"
       }
+    },
+    "observability": {
+      "type": "object",
+      "title": "Observability",
+      "description": "Metrics and tracing for the instance. Unknown keys are refused, so a typo cannot silently disable them.",
+      "additionalProperties": false,
+      "properties": {
+        "metrics": {
+          "type": "object",
+          "title": "Metrics",
+          "description": "Prometheus metrics endpoint",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Serve Prometheus metrics"
+            },
+            "prometheus_addr": {
+              "type": "string",
+              "description": "Listen address for /metrics (default \":2112\")"
+            }
+          }
+        },
+        "tracing": {
+          "type": "object",
+          "title": "Tracing",
+          "description": "OpenTelemetry tracing",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Emit traces"
+            },
+            "otel_exporter": {
+              "type": "string",
+              "enum": ["stdout", "jaeger", "datadog"],
+              "description": "Where traces go"
+            },
+            "jaeger_endpoint": {
+              "type": "string",
+              "description": "Collector URL for the jaeger exporter"
+            },
+            "sample_rate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fraction of traces sampled (default 0.1)"
+            }
+          }
+        }
+      }
     }
   },
   "definitions": {
