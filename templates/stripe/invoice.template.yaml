@@ -17,20 +17,20 @@ auth:
 mapping: |
   body.{
     "source": {"system": "stripe", "id": id},
-    "number": number,
+    "number": number ? number : id,
     "status": status,
     "issue_date": $fromMillis(created * 1000, '[Y0001]-[M01]-[D01]'),
     "due_date": due_date ? $fromMillis(due_date * 1000, '[Y0001]-[M01]-[D01]') : null,
     "currency": $uppercase(currency),
     "customer": {"system": "stripe", "id": customer, "name": customer_name},
-    "lines": lines.data.{
+    "lines": $count(lines.data) ? lines.data.{
       "description": description,
       "quantity": quantity,
       "unit_amount_minor": price.unit_amount,
       "amount_minor": amount
-    },
+    } : [],
     "subtotal_minor": subtotal,
-    "tax_minor": tax ? tax : 0,
+    "tax_minor": $count(total_taxes) ? $sum(total_taxes.amount) : 0,
     "total_minor": total,
     "amount_paid_minor": amount_paid,
     "amount_due_minor": amount_due

@@ -22,7 +22,7 @@ mapping: |
   body.{
     "source": {"system": "xero", "id": PaymentID},
     "status": Status = "DELETED" ? "reversed" : "succeeded",
-    "date": $substring(Date, 0, 10),
+    "date": $fromMillis($number($substringBefore($substringAfter(Date, "/Date("), "+")), '[Y0001]-[M01]-[D01]'),
     "currency": Invoice.CurrencyCode,
     "amount_minor": $round(Amount * 100),
     "customer": {"system": "xero", "id": Invoice.Contact.ContactID, "name": Invoice.Contact.Name},

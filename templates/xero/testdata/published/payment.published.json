@@ -1,0 +1,55 @@
+{
+  "PaymentID": "99ea7f6b-c513-4066-bc27-b7c65dcd76c2",
+  "BatchPaymentID": "b54aa50c-794c-461b-89d1-846e1b84d9c0",
+  "BatchPayment": {
+    "Account": {
+      "AccountID": "5690f1e8-1d02-4893-90c2-ee1a69eff942"
+    },
+    "BatchPaymentID": "b54aa50c-794c-461b-89d1-846e1b84d9c0",
+    "Date": "/Date(1552521600000+0000)/",
+    "Type": "RECBATCH",
+    "Status": "AUTHORISED",
+    "TotalAmount": "50.00",
+    "UpdatedDateUTC": "/Date(1541176592690+0000)/",
+    "IsReconciled": "false"
+  },
+  "Date": "/Date(1543449600000+0000)/",
+  "BankAmount": 46.0,
+  "Amount": 46.0,
+  "Reference": "",
+  "CurrencyRate": 1.0,
+  "PaymentType": "ACCRECPAYMENT",
+  "Status": "AUTHORISED",
+  "UpdatedDateUTC": "/Date(1541176592690+0000)/",
+  "UpdatedDateUTCString": "2018-11-02 16:36:32+00:00",
+  "HasAccount": true,
+  "IsReconciled": false,
+  "Account": {
+    "AccountID": "5690f1e8-1d02-4893-90c2-ee1a69eff942",
+    "Code": "970"
+  },
+  "Invoice": {
+    "Type": "ACCREC",
+    "InvoiceID": "046d8a6d-1ae1-4b4d-9340-5601bdf41b87",
+    "InvoiceNumber": "INV-0002",
+    "Payments": [],
+    "CreditNotes": [],
+    "Prepayments": [],
+    "Overpayments": [],
+    "HasErrors": false,
+    "IsDiscounted": false,
+    "Contact": {
+      "ContactID": "a3675fc4-f8dd-4f03-ba5b-f1870566bcd7",
+      "ContactNumber": "",
+      "Name": "Barney Rubble-83203",
+      "Addresses": [],
+      "Phones": [],
+      "ContactGroups": [],
+      "ContactPersons": [],
+      "HasValidationErrors": false
+    },
+    "LineItems": [],
+    "CurrencyCode": "NZD"
+  },
+  "HasValidationErrors": false
+}

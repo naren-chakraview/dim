@@ -1,0 +1,145 @@
+package templates
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"testing"
+)
+
+// jsonEqual compares two values by their JSON encoding, so numeric and map types from the mapping
+// engine compare the way the canonical record would serialise them.
+func jsonEqual(a, b interface{}) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(ja) == string(jb)
+}
+
+// publishedCase maps one vendor-published example record through its template and checks the
+// canonical output. The samples are the vendor's own documentation or OpenAPI examples, not sandbox
+// captures, so they are labelled unverified in testdata/published/README.md. They prove field names
+// and shapes; their amounts are mostly zero, so amount arithmetic is covered by the derived cases.
+type publishedCase struct {
+	name      string
+	template  string // key under templates/, e.g. "xero/invoice"
+	canonical string // e.g. "invoice.v1"
+	sample    string // path under templates/, relative to the template's vendor directory
+	record    map[string]interface{}
+	want      map[string]interface{} // subset of the canonical output that must hold
+}
+
+func publishedCases(t *testing.T) []publishedCase {
+	t.Helper()
+	load := func(rel string) map[string]interface{} {
+		t.Helper()
+		v := readJSON(t, filepath.Join(templatesDir, rel))
+		m, ok := v.(map[string]interface{})
+		if !ok {
+			t.Fatalf("%s: not a JSON object", rel)
+		}
+		return m
+	}
+	return []publishedCase{
+		{
+			name:      "xero invoice (published, VOIDED, zero amounts)",
+			template:  "xero/invoice",
+			canonical: "invoice.v1",
+			record:    load("xero/testdata/published/invoice.published.json"),
+			// DateString is the organisation-local YYYY-MM-DD; Date is a Microsoft /Date(ms)/ string.
+			want: map[string]interface{}{
+				"issue_date": "2018-10-20",
+				"due_date":   "2018-12-30",
+				"status":     "void",
+				"currency":   "NZD",
+			},
+		},
+		{
+			name:      "xero payment (published, ACCRECPAYMENT)",
+			template:  "xero/payment",
+			canonical: "payment.v1",
+			record:    load("xero/testdata/published/payment.published.json"),
+			// Date is /Date(1543449600000+0000)/, which is 2018-11-29 UTC.
+			want: map[string]interface{}{
+				"date":         "2018-11-29",
+				"status":       "succeeded",
+				"currency":     "NZD",
+				"amount_minor": float64(4600),
+			},
+		},
+		{
+			name:      "xero contact as customer (published)",
+			template:  "xero/customer",
+			canonical: "customer.v1",
+			record:    load("xero/testdata/published/customer.published.json"),
+			want: map[string]interface{}{
+				"name":  "Katherine Warren",
+				"email": "kat.warren@clampett.com",
+			},
+		},
+		{
+			name:      "stripe invoice (published docs example, draft, zero amounts)",
+			template:  "stripe/invoice",
+			canonical: "invoice.v1",
+			record:    load("stripe/testdata/published/invoice.published.json"),
+			want: map[string]interface{}{
+				"status":     "draft",
+				"issue_date": "2023-04-04",
+				"currency":   "USD",
+				"customer":   map[string]interface{}{"system": "stripe", "id": "cus_NeZwdNtLEOXuvB", "name": "Jenny Rosen"},
+			},
+		},
+		{
+			// DERIVED: the published invoice has total_taxes: []. This adds one tax line to check that
+			// tax is read from total_taxes, which is where Stripe reports it. The top-level "tax" key
+			// does not exist on an invoice object.
+			name:      "stripe invoice with tax (derived from the published example)",
+			template:  "stripe/invoice",
+			canonical: "invoice.v1",
+			record: withFields(load("stripe/testdata/published/invoice.published.json"), map[string]interface{}{
+				"subtotal":   float64(1000),
+				"total":      float64(1500),
+				"amount_due": float64(1500),
+				"total_taxes": []interface{}{
+					map[string]interface{}{"amount": float64(500), "tax_behavior": "exclusive"},
+				},
+			}),
+			want: map[string]interface{}{
+				"subtotal_minor": float64(1000),
+				"tax_minor":      float64(500),
+				"total_minor":    float64(1500),
+			},
+		},
+	}
+}
+
+func withFields(m map[string]interface{}, extra map[string]interface{}) map[string]interface{} {
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
+// TestPublishedSamplesMapToCanonical is the M7.4 follow-up: the synthetic inputs were replaced in
+// their place by the vendors' published examples, and each mapping must still produce a valid
+// standard record with the values the sample implies.
+func TestPublishedSamplesMapToCanonical(t *testing.T) {
+	for _, c := range publishedCases(t) {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			tpl := loadTemplate(t, c.template)
+			schema := compileCanonical(t, c.canonical)
+			out, ok := mapRecord(t, tpl, c.record).(map[string]interface{})
+			if !ok {
+				t.Fatalf("mapping did not produce an object")
+			}
+			if err := validate(t, schema, out); err != nil {
+				t.Fatalf("canonical %s rejects the mapped output: %v\noutput: %v", c.canonical, err, out)
+			}
+			for key, want := range c.want {
+				got := out[key]
+				if !jsonEqual(got, want) {
+					t.Errorf("%s = %v, want %v", key, got, want)
+				}
+			}
+		})
+	}
+}

@@ -1,6 +1,6 @@
 {
   "PaymentID": "b2f1c3d4-0a9e-4f7b-8c21-5d6e7f809a1b",
-  "Date": "2026-01-12T00:00:00",
+  "Date": "/Date(1768176000000+0000)/",
   "Amount": 500.0,
   "CurrencyRate": 1,
   "Reference": "CHK-88121",
