@@ -2,9 +2,10 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
-	"time"
 
 	"github.com/naren-chakraview/dim/internal/observability"
 )
@@ -16,29 +17,31 @@ func truncateVersion(version string) string {
 	return version
 }
 
-// startMetricsServer starts the Prometheus metrics HTTP server
-func startMetricsServer(ctx context.Context, addr string, mc *observability.MetricsCollector) *http.Server {
-	server := &http.Server{
-		Addr: addr,
-	}
-
-	// Register metrics endpoint
-	http.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+// startMetricsServer binds the Prometheus metrics listener and serves it in the background. The
+// listener is bound before it returns, so a scraper can connect at once; a port already in use is
+// returned as an error.
+func startMetricsServer(ctx context.Context, addr string, mc *observability.MetricsCollector) (*http.Server, error) {
+	// Its own mux: registering on the default mux panics on a second start in the same process.
+	mux := http.NewServeMux()
+	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		w.Write([]byte(mc.GetMetrics()))
 	})
+	server := &http.Server{
+		Addr:    addr,
+		Handler: mux,
+	}
 
-	// Start server in a goroutine
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("metrics listener on %s: %w", addr, err)
+	}
 	go func() {
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {
 			log.Printf("[WARN] metrics server error: %v", err)
 		}
 	}()
-
-	// Give server time to start
-	time.Sleep(100 * time.Millisecond)
-
-	return server
+	return server, nil
 }
 
 // runMultiRoute runs a multi-route configuration with coordinated lifecycle and hot reload support.

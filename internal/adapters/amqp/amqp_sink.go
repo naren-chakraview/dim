@@ -67,42 +67,16 @@ func NewAMQPSinkWithConfig(config SinkConfig) (*AMQPSink, error) {
 		return nil, fmt.Errorf("exchange name cannot be empty")
 	}
 
-	// Connect to AMQP broker
-	conn, err := amqp.Dial(config.URL)
-	if err != nil {
-		return nil, fmt.Errorf("failed to connect to AMQP broker: %w", err)
+	if config.ExchangeType == "" {
+		return nil, fmt.Errorf("exchange type cannot be empty")
 	}
 
-	// Create channel
-	channel, err := conn.Channel()
-	if err != nil {
-		conn.Close()
-		return nil, fmt.Errorf("failed to create channel: %w", err)
-	}
-
-	// Declare exchange
-	err = channel.ExchangeDeclare(
-		config.ExchangeName,
-		config.ExchangeType,
-		config.Durable,
-		config.AutoDelete,
-		false, // internal
-		false, // no-wait
-		nil,   // arguments
-	)
-	if err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("failed to declare exchange: %w", err)
-	}
-
+	// No dial here: the first Write connects (see ensureChannel), so an idle sink costs nothing.
 	sink := &AMQPSink{
-		conn:    conn,
-		channel: channel,
-		config:  config,
+		config: config,
 	}
 
-	log.Printf("[INFO] AMQP sink created: url=%s exchange=%s type=%s", config.URL, config.ExchangeName, config.ExchangeType)
+	log.Printf("[INFO] AMQP sink created (connects on first write): url=%s exchange=%s type=%s", config.URL, config.ExchangeName, config.ExchangeType)
 
 	return sink, nil
 }
@@ -121,6 +95,17 @@ func (as *AMQPSink) Write(ctx context.Context, messages ...*engine.Message) []ad
 			}
 		}
 		return results
+	}
+	if len(messages) > 0 {
+		if err := as.ensureChannel(); err != nil {
+			as.mu.Unlock()
+			as.recordError(err)
+			results := make([]adapters.Result, len(messages))
+			for i, msg := range messages {
+				results[i] = adapters.Result{Message: msg, Error: err, Success: false}
+			}
+			return results
+		}
 	}
 	as.mu.Unlock()
 
@@ -231,8 +216,47 @@ func (as *AMQPSink) Close() error {
 	}
 
 	as.closed = true
-	as.channel.Close()
-	return as.conn.Close()
+	if as.channel != nil {
+		as.channel.Close()
+	}
+	if as.conn != nil {
+		return as.conn.Close()
+	}
+	return nil
+}
+
+// ensureChannel connects on first use: it dials, opens a channel, and declares the exchange. The
+// caller holds as.mu. Once connected it is reused.
+func (as *AMQPSink) ensureChannel() error {
+	if as.channel != nil {
+		return nil
+	}
+	conn, err := amqp.DialConfig(as.config.URL, amqp.Config{Dial: amqp.DefaultDial(dialTimeout)})
+	if err != nil {
+		return fmt.Errorf("failed to connect to AMQP broker: %w", err)
+	}
+	channel, err := conn.Channel()
+	if err != nil {
+		conn.Close()
+		return fmt.Errorf("failed to create channel: %w", err)
+	}
+	err = channel.ExchangeDeclare(
+		as.config.ExchangeName,
+		as.config.ExchangeType,
+		as.config.Durable,
+		as.config.AutoDelete,
+		false, // internal
+		false, // no-wait
+		nil,   // arguments
+	)
+	if err != nil {
+		channel.Close()
+		conn.Close()
+		return fmt.Errorf("failed to declare exchange: %w", err)
+	}
+	as.conn = conn
+	as.channel = channel
+	return nil
 }
 
 // recordError records an error for metrics
@@ -258,10 +282,14 @@ func (as *AMQPSink) GetMetrics() map[string]interface{} {
 
 // HealthCheck verifies the AMQP sink connection is alive
 func (as *AMQPSink) HealthCheck(ctx context.Context) error {
-	if as.conn == nil || as.channel == nil {
-		return fmt.Errorf("AMQP connection or channel not initialized")
+	as.mu.Lock()
+	conn, channel := as.conn, as.channel
+	as.mu.Unlock()
+	if conn == nil || channel == nil {
+		// Not connected yet: an idle sink has not needed the broker. That is not a failure.
+		return nil
 	}
-	if as.conn.IsClosed() {
+	if conn.IsClosed() {
 		return fmt.Errorf("AMQP connection is closed")
 	}
 	return nil

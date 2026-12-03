@@ -97,7 +97,11 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 	var metricsServer *http.Server
 	if obsConfig.MetricsEnabled {
 		collector := observability.NewMetricsCollector(obsConfig.PrometheusAddr)
-		metricsServer = startMetricsServer(context.Background(), obsConfig.PrometheusAddr, collector)
+		ms, err := startMetricsServer(context.Background(), obsConfig.PrometheusAddr, collector)
+		if err != nil {
+			return err
+		}
+		metricsServer = ms
 		log.Printf("[INFO] metrics enabled on %s/metrics", obsConfig.PrometheusAddr)
 	}
 

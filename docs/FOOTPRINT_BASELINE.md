@@ -42,6 +42,32 @@ Raw output: `.superpowers/measure/run-committed-fixture.txt` (workspace, not com
 - **Phase 8 targets for scaled-to-zero instances** need a second measurement once
   adapters with eager connections are in the config.
 
+## M8.5 re-measurement: broker-backed output, before and after
+
+The first gap the baseline named was item 1 (eager broker connections). This measured the shape
+that has one: an HTTP source whose output is an AMQP sink (RabbitMQ 3.13 at localhost:5672), with
+the error path on a file. Fixture: `examples/footprint/amqp-output.yaml`. Each binary ran three
+cold starts, with 10 s idle and no traffic after each start.
+
+| Metric | origin/master (eager) | this branch (lazy) |
+|---|---|---|
+| Cold start: process start → listener accepting, runs 1/2/3 | 121 / 124 / 124 ms | 124 / 118 / 141 ms |
+| Idle RSS, runs 1/2/3 | 29.9 / 29.8 / 30.2 MB | 28.8 / 28.8 / 28.8 MB |
+| Established connections to the broker while idle | 2 | 0 |
+
+- **Item 1 (AMQP sink connects on first write):** the idle sink holds no broker connection, and
+  idle RSS is about 1.1 MB lower. Cold start is unchanged: the sink's dial was not on the
+  listener's critical path. The dial is now paid by the first message instead.
+- **Item 2 (100 ms metrics sleep):** removed, and the listener is bound before the start
+  function returns. This shape has metrics off. **Not measured end to end**: the route schema
+  (`schemas/route.schema.json`) has no `observability` key, so a schema-valid config cannot
+  enable metrics. The loader's struct accepts the key. That mismatch predates M8.5.
+- **Item 3 (viewer always on :8081):** deferred; see the ledger.
+
+**Scale-to-zero acceptance is not met by this table.** The milestone requires an instance scaled
+to zero and woken by a real webhook. That needs a hosting target, which the plan does not name.
+The numbers above are the in-repo part only.
+
 ## Measurement pitfalls found along the way (for whoever re-runs this)
 
 - **Connect-probing a not-yet-listening port hangs on WSL2.** A refused TCP connect

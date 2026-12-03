@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	amqp "github.com/rabbitmq/amqp091-go"
+
 	"github.com/naren-chakraview/dim/internal/engine"
 )
 
@@ -12,6 +14,7 @@ import (
 // NOTE: Requires a running AMQP broker (RabbitMQ) at localhost:5672
 // Skipped if broker is not available
 func TestAMQPSourceBasic(t *testing.T) {
+	requireBroker(t, "amqp://guest:guest@localhost:5672/")
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
 	}
@@ -56,8 +59,16 @@ func TestAMQPSourceBasic(t *testing.T) {
 		errChan <- source.Start(ctx)
 	}()
 
+	// The queue is declared and bound when the source connects (in Start), so wait for that: a
+	// message published before the binding is unroutable and the broker drops it.
+	for source.HealthCheck(ctx) != nil {
+		if ctx.Err() != nil {
+			t.Fatal("source did not connect before the test deadline")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
 	// Publish a test message
-	// Publish test message
 	testMsg := engine.NewMessage(`{"test": "data"}`, "test", "v1")
 	// Write returns one result per message, not an error.
 	results := sink.Write(ctx, testMsg)
@@ -88,6 +99,7 @@ func TestAMQPSourceBasic(t *testing.T) {
 
 // TestAMQPSinkMetrics tests sink metrics collection
 func TestAMQPSinkMetrics(t *testing.T) {
+	requireBroker(t, "amqp://guest:guest@localhost:5672/")
 	sink, err := NewAMQPSinkWithConfig(SinkConfig{
 		URL:          "amqp://guest:guest@localhost:5672/",
 		ExchangeName: "metrics-test-exchange",
@@ -124,6 +136,7 @@ func TestAMQPSinkMetrics(t *testing.T) {
 
 // TestAMQPSourceClose tests graceful shutdown
 func TestAMQPSourceClose(t *testing.T) {
+	requireBroker(t, "amqp://guest:guest@localhost:5672/")
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
 	}
@@ -169,6 +182,7 @@ func TestAMQPSourceClose(t *testing.T) {
 
 // BenchmarkAMQPMessageConversion benchmarks message conversion performance
 func BenchmarkAMQPMessageConversion(b *testing.B) {
+	requireBroker(b, "amqp://guest:guest@localhost:5672/")
 	sink, err := NewAMQPSink("amqp://guest:guest@localhost:5672/", "bench-exchange")
 	if err != nil {
 		b.Skipf("AMQP broker not available: %v", err)
@@ -183,4 +197,15 @@ func BenchmarkAMQPMessageConversion(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		_ = sink.Write(context.Background(), msg)
 	}
+}
+
+// requireBroker skips the test when no broker answers at url. The adapters connect lazily now, so
+// a missing broker no longer fails construction; these tests must skip explicitly to stay skipped.
+func requireBroker(tb testing.TB, url string) {
+	tb.Helper()
+	conn, err := amqp.DialConfig(url, amqp.Config{Dial: amqp.DefaultDial(2 * time.Second)})
+	if err != nil {
+		tb.Skipf("AMQP broker not available: %v", err)
+	}
+	conn.Close()
 }
