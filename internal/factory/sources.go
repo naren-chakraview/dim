@@ -13,6 +13,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/adapters/file"
 	"github.com/naren-chakraview/dim/internal/adapters/http"
 	"github.com/naren-chakraview/dim/internal/adapters/kafka"
+	restsrc "github.com/naren-chakraview/dim/internal/adapters/rest"
 	"github.com/naren-chakraview/dim/internal/adapters/s3"
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
@@ -132,6 +133,19 @@ func buildSourceAdapter(ctx context.Context, name string, spec config.SourceSpec
 		src, err := http.NewHTTPSourceWithInboundAuth(getHTTPPort(), "/ingest", out, auth)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create HTTP source: %w", err)
+		}
+		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
+
+	case "rest":
+		opts, err := parseRESTSourceOptions(name, spec, func(field, value string) (string, error) {
+			return resolveSourceSecret(name, field, value, domain, resolver)
+		})
+		if err != nil {
+			return nil, err
+		}
+		src, err := restsrc.NewSource(name, opts, out)
+		if err != nil {
+			return nil, err
 		}
 		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
 

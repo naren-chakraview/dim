@@ -199,9 +199,9 @@ func (s *HTTPSink) deliver(ctx context.Context, msg *engine.Message) adapters.Re
 		}
 		wait := out.retryAfter
 		if !out.hasRetryAfter {
-			wait = backoffDelay(s.retry, attempt, rand.Float64())
+			wait = BackoffDelay(s.retry, attempt, rand.Float64())
 		}
-		if err := sleepCtx(ctx, wait); err != nil {
+		if err := SleepCtx(ctx, wait); err != nil {
 			return adapters.Result{Message: msg, Error: last, Attempts: attempt}
 		}
 	}
@@ -271,9 +271,9 @@ func (s *HTTPSink) attempt(ctx context.Context, msg *engine.Message, body []byte
 	text, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	out := attemptOutcome{
 		err:       fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(text)),
-		retryable: retryableStatus(resp.StatusCode),
+		retryable: RetryableStatus(resp.StatusCode),
 	}
-	if ra, ok := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()); ok {
+	if ra, ok := ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now()); ok {
 		if ra > maxRetryAfter {
 			ra = maxRetryAfter
 		}
@@ -292,9 +292,9 @@ func idempotencyKey(msg *engine.Message, body []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// retryableStatus reports whether a response status means "try again later": timeouts,
+// RetryableStatus reports whether a response status means "try again later": timeouts,
 // throttling, and server-side failures. Other 4xx responses are permanent.
-func retryableStatus(code int) bool {
+func RetryableStatus(code int) bool {
 	switch code {
 	case http.StatusRequestTimeout, http.StatusTooEarly, http.StatusTooManyRequests:
 		return true
@@ -302,9 +302,9 @@ func retryableStatus(code int) bool {
 	return code >= 500 && code <= 599
 }
 
-// backoffDelay returns the wait before the next attempt. jitter is in [0,1); the delay is
+// BackoffDelay returns the wait before the next attempt. jitter is in [0,1); the delay is
 // jitter times the capped exponential ceiling.
-func backoffDelay(p RetryPolicy, attempt int, jitter float64) time.Duration {
+func BackoffDelay(p RetryPolicy, attempt int, jitter float64) time.Duration {
 	ceiling := p.InitialBackoff
 	for i := 1; i < attempt && ceiling < p.MaxBackoff; i++ {
 		ceiling *= 2
@@ -315,8 +315,8 @@ func backoffDelay(p RetryPolicy, attempt int, jitter float64) time.Duration {
 	return time.Duration(jitter * float64(ceiling))
 }
 
-// parseRetryAfter reads a Retry-After header: delay-seconds or an HTTP date.
-func parseRetryAfter(v string, now time.Time) (time.Duration, bool) {
+// ParseRetryAfter reads a Retry-After header: delay-seconds or an HTTP date.
+func ParseRetryAfter(v string, now time.Time) (time.Duration, bool) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0, false
@@ -355,8 +355,8 @@ func parseNonNegativeInt(s string) (int64, error) {
 	return n, nil
 }
 
-// sleepCtx waits for d, or returns early if ctx ends.
-func sleepCtx(ctx context.Context, d time.Duration) error {
+// SleepCtx waits for d, or returns early if ctx ends.
+func SleepCtx(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
 		return ctx.Err()
 	}
