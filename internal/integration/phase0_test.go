@@ -583,6 +583,7 @@ func TestPhase0HotReloadIntegration(t *testing.T) {
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -618,6 +619,7 @@ routes:
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -761,6 +763,7 @@ func TestPhase0CLIEndToEnd(t *testing.T) {
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -972,6 +975,7 @@ func TestPhase0FragmentComposition(t *testing.T) {
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -1029,6 +1033,7 @@ func TestPhase0RouteVersioning(t *testing.T) {
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -1080,6 +1085,7 @@ routes:
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file
@@ -1100,6 +1106,7 @@ routes:
 sources:
   http_input:
     type: http
+    auth: none
 sinks:
   output_file:
     type: file

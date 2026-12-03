@@ -13,9 +13,12 @@ type RouteConfig struct {
 
 // SourceSpec defines a named message input
 type SourceSpec struct {
-	Type  string                 `yaml:"type" json:"type"`
-	Path  string                 `yaml:"path,omitempty" json:"path,omitempty"`
-	URL   string                 `yaml:"url,omitempty" json:"url,omitempty"`
+	Type string `yaml:"type" json:"type"`
+	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+	URL  string `yaml:"url,omitempty" json:"url,omitempty"`
+	// Auth is the source's inbound authentication: the string "none", or an object
+	// (see SourceAuthSpec). An HTTP source without it fails config validation.
+	Auth  interface{}            `yaml:"auth,omitempty" json:"auth,omitempty"`
 	Extra map[string]interface{} `yaml:",inline" json:"extra,omitempty"`
 }
 

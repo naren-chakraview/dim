@@ -6,6 +6,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -94,6 +109,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -182,6 +212,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -270,6 +315,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -358,6 +418,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -446,6 +521,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -534,6 +624,21 @@
       "config_schema": {
         "description": "A named message input (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [

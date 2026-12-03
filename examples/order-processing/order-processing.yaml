@@ -22,6 +22,7 @@ imports:
 sources:
   webhook-in:
     type: http
+    auth: none
     desc: 'HTTP webhook for order ingestion'
 
   sftp-orders:

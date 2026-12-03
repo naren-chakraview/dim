@@ -6,6 +6,7 @@ version: 1
 sources:
   http-source:
     type: http
+    auth: none
     url: http://localhost:8080/ingest
 
 sinks:

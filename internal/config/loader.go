@@ -83,6 +83,11 @@ func LoadRouteConfig(path string) (*RouteConfig, error) {
 		return nil, fmt.Errorf("config validation failed: %w", err)
 	}
 
+	// Every HTTP source must declare inbound auth (fail closed)
+	if err := ValidateSourceAuth(&config); err != nil {
+		return nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
 	// Compute route versions for all routes (deterministic hashing for lineage tracking)
 	if err := computeRouteVersions(&config); err != nil {
 		return nil, fmt.Errorf("failed to compute route versions: %w", err)

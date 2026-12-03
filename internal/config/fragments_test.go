@@ -18,6 +18,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
     path: /ingest
 sinks:
   output:
@@ -81,6 +82,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
     path: /ingest
 sinks:
   output:
@@ -177,6 +179,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
     path: /ingest
 sinks:
   output:
@@ -607,6 +610,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
     path: /ingest
     method: POST
 sinks:
@@ -692,6 +696,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
 sinks:
   output:
     type: file
@@ -720,6 +725,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
 sinks:
   output:
     type: file

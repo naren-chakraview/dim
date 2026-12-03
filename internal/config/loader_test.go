@@ -13,6 +13,7 @@ version: 1
 sources:
   webhook-in:
     type: http
+    auth: none
     path: /ingest
     method: POST
 sinks:
@@ -97,6 +98,7 @@ func TestLoadConfigMissingVersion(t *testing.T) {
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -128,6 +130,7 @@ version: 2
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -187,6 +190,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 routes:
   test:
     from: in
@@ -214,6 +218,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -238,6 +243,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -268,6 +274,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -297,6 +304,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -329,6 +337,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -377,6 +386,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -431,6 +441,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -478,6 +489,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -530,6 +542,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
     - invalid list item in object
 sinks:
   out:

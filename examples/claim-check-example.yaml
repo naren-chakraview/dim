@@ -25,6 +25,7 @@ version: 1
 sources:
   api:
     type: http
+    auth: none
     port: 8080
 
 sinks:

@@ -12,6 +12,7 @@ imports: []
 sources:
   line-items:
     type: http
+    auth: none
     desc: 'HTTP webhook for order line items'
 
 sinks:

@@ -519,6 +519,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file
@@ -570,6 +571,7 @@ version: 1
 sources:
   in:
     type: http
+    auth: none
 sinks:
   out:
     type: file

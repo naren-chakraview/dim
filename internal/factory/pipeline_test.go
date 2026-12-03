@@ -17,6 +17,7 @@ func TestBuildPipelineReturnsExecutor(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -75,6 +76,7 @@ func TestBuildPipelineNoRoutes(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -102,6 +104,7 @@ func TestBuildPipelineNoOutputSink(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{},
@@ -129,6 +132,7 @@ func TestBuildPipelineErrorSinkMissing(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -164,6 +168,7 @@ func TestBuildPipelineInvalidFilterStep(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -202,6 +207,7 @@ func TestBuildPipelineInvalidTranslateStep(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -314,6 +320,7 @@ func TestMultiRouteDualRouteConfigLoads(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -371,6 +378,7 @@ func TestMultiRouteExecutorsCreated(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{
@@ -626,6 +634,7 @@ func TestMultiRouteShutdown(t *testing.T) {
 		Sources: map[string]config.SourceSpec{
 			"http-source": {
 				Type: "http",
+				Auth: "none",
 			},
 		},
 		Sinks: map[string]config.SinkSpec{

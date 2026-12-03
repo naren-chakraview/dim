@@ -124,7 +124,12 @@ func buildSourceAdapter(ctx context.Context, name string, spec config.SourceSpec
 	x := spec.Extra
 	switch spec.Type {
 	case "http", "":
-		src, err := http.NewHTTPSource(getHTTPPort(), "/ingest", out)
+		// Fail closed: the source verifies every request with the auth its config declares.
+		auth, err := buildInboundAuth(name, spec.Auth, domain, resolver)
+		if err != nil {
+			return nil, err
+		}
+		src, err := http.NewHTTPSourceWithInboundAuth(getHTTPPort(), "/ingest", out, auth)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create HTTP source: %w", err)
 		}

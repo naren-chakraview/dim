@@ -1,10 +1,13 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -13,6 +16,10 @@ import (
 	"github.com/naren-chakraview/dim/internal/authz"
 	"github.com/naren-chakraview/dim/internal/engine"
 )
+
+// maxInboundBodyBytes bounds one request body. The body is read whole so a signature can
+// be checked over it before any parsing.
+const maxInboundBodyBytes = 10 << 20
 
 // HTTPSource is an HTTP source adapter that listens for incoming HTTP requests
 // and converts them to messages that are sent to an output channel.
@@ -23,6 +30,24 @@ type HTTPSource struct {
 	listener     net.Listener
 	jwtValidator *authz.JWTValidator
 	requireAuth  bool
+	// inbound, when set, verifies every request (see NewHTTPSourceWithInboundAuth) and
+	// replaces the legacy jwtValidator path.
+	inbound InboundAuth
+}
+
+// NewHTTPSourceWithInboundAuth creates an HTTP source that verifies every request with
+// auth before its body is parsed. A request that fails verification gets 401 and never
+// reaches the output channel. Pass NoAuth() only for a source declared auth: none.
+func NewHTTPSourceWithInboundAuth(port int, path string, outChan *engine.Channel, auth InboundAuth) (*HTTPSource, error) {
+	if auth == nil {
+		return nil, fmt.Errorf("inbound auth is required; pass NoAuth() to accept unauthenticated requests")
+	}
+	src, err := NewHTTPSourceWithAuth(port, path, outChan, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	src.inbound = auth
+	return src, nil
 }
 
 // NewHTTPSource creates a new HTTP source adapter listening on the given port
@@ -132,9 +157,30 @@ func (s *HTTPSource) handleIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Read the raw body first: an inbound signature covers these exact bytes.
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxInboundBodyBytes))
+	if err != nil {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		return
+	}
+
+	// Inbound auth runs before the body is parsed or routed.
+	var inboundPrincipal *authz.Principal
+	if s.inbound != nil {
+		p, err := s.inbound.Verify(r, raw)
+		if err != nil {
+			log.Printf("[WARN] inbound auth rejected request from %s: %v", r.RemoteAddr, err)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized"})
+			return
+		}
+		inboundPrincipal = p
+	}
+
 	// Parse the request body as JSON
 	var body interface{}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(bytes.NewReader(raw)).Decode(&body); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"error": "malformed JSON"})
@@ -147,7 +193,15 @@ func (s *HTTPSource) handleIngest(w http.ResponseWriter, r *http.Request) {
 
 	// Extract principal from Authorization header if JWT validator is configured
 	var principal *engine.Principal
-	if s.jwtValidator != nil {
+	if s.inbound != nil {
+		if inboundPrincipal != nil {
+			principal = &engine.Principal{
+				Subject: inboundPrincipal.Subject,
+				Roles:   inboundPrincipal.Roles,
+				Claims:  convertAttributesToClaims(inboundPrincipal.Attributes),
+			}
+		}
+	} else if s.jwtValidator != nil {
 		authHeader := r.Header.Get("Authorization")
 		authzPrincipal, err := authz.ExtractPrincipalFromHeader(authHeader, s.jwtValidator)
 		if err != nil {
