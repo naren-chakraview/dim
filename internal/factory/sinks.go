@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/naren-chakraview/dim/internal/adapters"
@@ -362,27 +363,66 @@ type channelSink struct {
 	write func(context.Context, *engine.Message) error
 	close func() error
 	dl    *deadLetters
+
+	mu       sync.Mutex
+	stopRecv context.CancelFunc // stops receiving; the loop then delivers what is queued
+	stopped  chan struct{}      // closed when the loop has returned
 }
 
 func (c *channelSink) Start(ctx context.Context) error {
+	recvCtx, cancel := context.WithCancel(ctx)
+	stopped := make(chan struct{})
+	c.mu.Lock()
+	c.stopRecv, c.stopped = cancel, stopped
+	c.mu.Unlock()
+	defer close(stopped)
 	for {
-		msg, err := c.in.Recv(ctx)
+		msg, err := c.in.Recv(recvCtx)
 		if err != nil || msg == nil {
-			// Context cancelled (shutdown) or channel closed.
+			// Receiving stopped: a drain, or shutdown. A drain delivers what is queued; a
+			// cancelled context means shutdown is abandoning the queue.
+			if ctx.Err() == nil {
+				for m := c.in.TryRecv(); m != nil; m = c.in.TryRecv() {
+					c.deliver(ctx, m)
+				}
+			}
 			return nil
 		}
-		if err := c.write(ctx, msg); err != nil {
-			// A sink that retries reports its count. Any other sink made one attempt: the write.
-			attempts := 1
-			var de *deliveryError
-			if errors.As(err, &de) && de.attempts > 0 {
-				attempts = de.attempts
-			}
-			log.Printf("[ERROR] sink %q: delivery failed after %d attempt(s) (correlation_id=%s): %v", c.name, attempts, msg.Metadata.CorrelationID, err)
-			if c.dl != nil {
-				c.dl.route(ctx, c.name, msg, err, attempts)
-			}
+		c.deliver(ctx, msg)
+	}
+}
+
+// deliver writes one message, and routes it to the dead-letter path if the write fails for good.
+func (c *channelSink) deliver(ctx context.Context, msg *engine.Message) {
+	if err := c.write(ctx, msg); err != nil {
+		// A sink that retries reports its count. Any other sink made one attempt: the write.
+		attempts := 1
+		var de *deliveryError
+		if errors.As(err, &de) && de.attempts > 0 {
+			attempts = de.attempts
 		}
+		log.Printf("[ERROR] sink %q: delivery failed after %d attempt(s) (correlation_id=%s): %v", c.name, attempts, msg.Metadata.CorrelationID, err)
+		if c.dl != nil {
+			c.dl.route(ctx, c.name, msg, err, attempts)
+		}
+	}
+}
+
+// Drain stops the sink taking new messages, delivers what is queued, and returns when that is
+// done or when ctx ends first.
+func (c *channelSink) Drain(ctx context.Context) error {
+	c.mu.Lock()
+	cancel, stopped := c.stopRecv, c.stopped
+	c.mu.Unlock()
+	if cancel == nil {
+		return nil // never started
+	}
+	cancel()
+	select {
+	case <-stopped:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

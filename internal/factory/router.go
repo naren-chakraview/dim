@@ -22,6 +22,8 @@ type MessageRouter struct {
 	defaultRoute   string
 	ctx            context.Context
 	cancel         context.CancelFunc
+	recvCtx        context.Context // ends receiving from the inputs; see Drain
+	stopRecv       context.CancelFunc
 	wg             sync.WaitGroup
 }
 
@@ -59,6 +61,7 @@ func NewSourceRouter(inputs []RouterInput, generationMgrs map[string]*engine.Gen
 // Start starts one routing goroutine per input.
 func (r *MessageRouter) Start(ctx context.Context) error {
 	r.ctx, r.cancel = context.WithCancel(ctx)
+	r.recvCtx, r.stopRecv = context.WithCancel(ctx)
 	r.mu.RLock()
 	n := len(r.inputs)
 	r.mu.RUnlock()
@@ -75,6 +78,9 @@ func (r *MessageRouter) Start(ctx context.Context) error {
 
 // Stop gracefully stops the router.
 func (r *MessageRouter) Stop() error {
+	if r.stopRecv != nil {
+		r.stopRecv()
+	}
 	if r.cancel != nil {
 		r.cancel()
 	}
@@ -96,32 +102,63 @@ func (r *MessageRouter) targets(i int, msg *engine.Message) []string {
 	return append([]string(nil), in.Routes...)
 }
 
-// routeMessages reads one input and delivers each message to its target routes.
+// Drain stops receiving from the inputs and forwards what they already hold. It returns when every
+// routing goroutine has finished, or when ctx ends first. The sources must be stopped first:
+// otherwise messages keep arriving and the drain has no end.
+func (r *MessageRouter) Drain(ctx context.Context) error {
+	if r.stopRecv == nil {
+		return nil // never started
+	}
+	r.stopRecv()
+	done := make(chan struct{})
+	go func() {
+		r.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// routeMessages reads one input and delivers each message to its target routes. When receiving
+// stops for a drain, it forwards what the input still holds, then returns.
 func (r *MessageRouter) routeMessages(i int) {
 	r.mu.RLock()
 	ch := r.inputs[i].Ch
 	r.mu.RUnlock()
 	for {
-		msg, err := ch.Recv(r.ctx)
+		msg, err := ch.Recv(r.recvCtx)
 		if err != nil {
-			log.Printf("[DEBUG] MessageRouter: recv error: %v", err)
+			if r.ctx.Err() == nil {
+				for m := ch.TryRecv(); m != nil; m = ch.TryRecv() {
+					r.forward(i, m)
+				}
+			}
+			log.Printf("[DEBUG] MessageRouter: input %d stopped: %v", i, err)
 			return
 		}
 		if msg == nil {
 			return
 		}
+		r.forward(i, msg)
+	}
+}
 
-		targets := r.targets(i, msg)
-		for _, routeName := range targets {
-			out := msg
-			if len(targets) > 1 {
-				// Each route gets its own copy, so one route's steps cannot change another's.
-				cp := *msg
-				cp.Metadata.Route = routeName
-				out = &cp
-			}
-			r.deliver(routeName, out)
+// forward sends one message from input i to each of its target routes.
+func (r *MessageRouter) forward(i int, msg *engine.Message) {
+	targets := r.targets(i, msg)
+	for _, routeName := range targets {
+		out := msg
+		if len(targets) > 1 {
+			// Each route gets its own copy, so one route's steps cannot change another's.
+			cp := *msg
+			cp.Metadata.Route = routeName
+			out = &cp
 		}
+		r.deliver(routeName, out)
 	}
 }
 

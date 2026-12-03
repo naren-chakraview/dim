@@ -31,3 +31,6 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 
 // Close releases the database connections.
 func (s *Store) Close() error { return s.db.Close() }
+
+// Ping reports whether the instance database answers now. Readiness checks use it.
+func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }

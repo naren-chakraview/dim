@@ -80,6 +80,11 @@ func (a *FileSinkAdapter) Stop() error {
 	return a.sink.Close()
 }
 
+// Drain writes what the sink has queued, then returns (see drainableSink).
+func (a *FileSinkAdapter) Drain(ctx context.Context) error {
+	return a.sink.Drain(ctx)
+}
+
 // BuildPipeline constructs the end-to-end pipeline from a RouteConfig.
 // Handles both single-route and multi-route scenarios:
 // - Single route: returns executor, channels, sources, sinks (backward compatible)
