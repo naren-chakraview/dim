@@ -88,22 +88,23 @@ func TestReloadedRouteKeepsRoutingAndSinkOutput(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	gens, router, sources, sinks, err := factory.BuildMultiRoutePipelineWithTracing(ctx, cfg, nil, tenant.NewManager())
+	pipe, err := factory.BuildRuntimePipeline(ctx, cfg, nil, tenant.NewManager())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	_ = sources // the HTTP source is not needed: messages are sent into the route directly
-	for _, sink := range sinks {
+	gens := pipe.Gens // the HTTP source is not needed: messages are sent into the route directly
+	for _, sink := range pipe.Sinks {
 		if err := sink.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := router.Start(ctx); err != nil {
+	if err := pipe.Router.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 
 	state := &reloadState{
 		cfg:     cfg,
+		pipe:    pipe,
 		gens:    gens,
 		exits:   make(chan exitResult, 16),
 		cancels: make(map[*engine.Executor]context.CancelFunc),
@@ -190,19 +191,20 @@ routes:
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	gens, router, _, sinks, err := factory.BuildMultiRoutePipelineWithTracing(ctx, cfg, nil, tenant.NewManager())
+	pipe, err := factory.BuildRuntimePipeline(ctx, cfg, nil, tenant.NewManager())
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	for _, sink := range sinks {
+	gens := pipe.Gens
+	for _, sink := range pipe.Sinks {
 		if err := sink.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := router.Start(ctx); err != nil {
+	if err := pipe.Router.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	state := &reloadState{cfg: cfg, gens: gens, exits: make(chan exitResult, 4), cancels: make(map[*engine.Executor]context.CancelFunc)}
+	state := &reloadState{cfg: cfg, pipe: pipe, gens: gens, exits: make(chan exitResult, 4), cancels: make(map[*engine.Executor]context.CancelFunc)}
 	for name, gm := range gens {
 		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)
 	}

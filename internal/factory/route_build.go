@@ -1,0 +1,148 @@
+package factory
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/naren-chakraview/dim/internal/config"
+	"github.com/naren-chakraview/dim/internal/engine"
+	"github.com/naren-chakraview/dim/internal/observability"
+	"github.com/naren-chakraview/dim/internal/ordering"
+	"github.com/naren-chakraview/dim/internal/steps"
+	"github.com/naren-chakraview/dim/internal/tenant"
+)
+
+// Pipeline is a running multi-route pipeline. It is what startup builds, and what a route added
+// or removed at runtime is wired into.
+type Pipeline struct {
+	Gens    map[string]*engine.GenerationManager
+	Router  *MessageRouter
+	Sources []SourceAdapter
+	Sinks   []SinkAdapter
+
+	// outputCh is the channel every route writes its results to; errorChs holds one channel per
+	// error sink. The sinks read these, so a route added later writes to the same sinks.
+	outputCh       *engine.Channel
+	errorChs       map[string]*engine.Channel
+	sourcesDefined bool
+	deadLetters    *deadLetters
+	tracing        *observability.TracingProvider
+	tenants        *tenant.Manager
+}
+
+// AddRoute builds a route that is not in the running pipeline and connects it to the running
+// sinks. It returns the route's executor, which the caller starts. The route is registered with
+// the router before it returns, so it receives messages once the caller starts the executor.
+//
+// A route can be added only where the running pipeline already has what it needs: its source must
+// be running (or the config must define no sources, so messages name the route), and its error
+// target must be a running sink. Anything else needs a restart, and is refused here.
+func (p *Pipeline) AddRoute(name string, spec config.RouteSpec) (*engine.Executor, error) {
+	if p.Router.Generation(name) != nil {
+		return nil, fmt.Errorf("route %q is already running", name)
+	}
+	source := ""
+	if spec.From != "" && p.Router.HasSource(spec.From) {
+		source = spec.From
+	}
+	if p.sourcesDefined && source == "" {
+		return nil, fmt.Errorf("reads from source %q, which is not running: a source added to the config needs a restart", spec.From)
+	}
+	var errCh *engine.Channel
+	if spec.ErrorPath != nil {
+		ch, ok := p.errorChs[spec.ErrorPath.Target]
+		if !ok {
+			return nil, fmt.Errorf("error_path targets sink %q, which is not running: a sink added to the config needs a restart", spec.ErrorPath.Target)
+		}
+		errCh = ch
+	}
+	gm, err := newRouteGeneration(name, spec, p.outputCh, errCh, p.tracing, p.tenants)
+	if err != nil {
+		return nil, err
+	}
+	if spec.ErrorPath != nil {
+		p.deadLetters.register(name, errCh)
+	}
+	if err := p.Router.AddRoute(name, gm, source); err != nil {
+		return nil, err
+	}
+	return gm.GetActiveGeneration().Executor, nil
+}
+
+// RemoveRoute stops a route receiving messages and returns its generation manager, for the caller to
+// drain. Messages already accepted by the route are finished by its executor.
+func (p *Pipeline) RemoveRoute(name string) (*engine.GenerationManager, error) {
+	gm := p.Router.Generation(name)
+	if gm == nil {
+		return nil, fmt.Errorf("route %q is not running", name)
+	}
+	p.Router.RemoveRoute(name)
+	return gm, nil
+}
+
+// BuildExecutor builds a replacement executor for a running route, writing to the channels the
+// route already uses. A hot reload takes over with it.
+func (p *Pipeline) BuildExecutor(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel) (*engine.Executor, error) {
+	return newRouteExecutor(name, spec, outputCh, errorCh, p.tracing, p.tenants)
+}
+
+// newRouteGeneration builds a route's executor and wraps it in a generation manager. Startup and
+// routes added at runtime both use it.
+func newRouteGeneration(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager) (*engine.GenerationManager, error) {
+	executor, err := newRouteExecutor(name, spec, outputCh, errorCh, tracing, tenants)
+	if err != nil {
+		return nil, err
+	}
+	return engine.NewGenerationManager(name, executor, spec.RouteVersion, 3), nil
+}
+
+// newRouteExecutor is the one place a route's executor is constructed: its contracts, steps,
+// worker count, retry policy, tenant limits and tracing. Startup, SIGHUP reload and runtime
+// additions all build a route here, so they cannot diverge.
+func newRouteExecutor(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager) (*engine.Executor, error) {
+	// Build contract store from route config (M0.3.5)
+	contractStore := config.NewContractStore()
+	if len(spec.Contracts) > 0 {
+		if err := contractStore.LoadContracts(name, spec.Contracts); err != nil {
+			return nil, fmt.Errorf("failed to load contracts for route %q: %w", name, err)
+		}
+	}
+
+	// Build steps from route config (dedupStore is nil for single-instance mode)
+	stepsInstances, stepNames, err := steps.BuildStepsFromSpec(spec.Steps, contractStore, name, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build steps for route %q: %w", name, err)
+	}
+
+	// Default to 4 workers for parallel processing; ordering=required constrains it to 1.
+	numWorkers := ordering.GetWorkerCount(&spec, 4)
+	if ordering.IsOrderingRequired(&spec) {
+		log.Printf("[INFO] Route %q has ordering=required, constraining to 1 worker for serial processing", name)
+	}
+
+	var retryPolicy *engine.RetryPolicy
+	if spec.Retry != nil {
+		retryPolicy = &engine.RetryPolicy{
+			MaxAttempts: spec.Retry.MaxAttempts,
+			BackoffMs:   spec.Retry.BackoffMs,
+			JitterMs:    spec.Retry.JitterMs,
+		}
+	}
+
+	// Tenant isolation (M3.4+) when a tenant manager is provided and the route has a domain.
+	domain := spec.Domain
+	var rateLimiter *tenant.MessageRateLimiter
+	var slotManager *tenant.WorkerSlotManager
+	if tenants != nil && domain != "" {
+		tenantCfg := tenants.GetTenant(domain)
+		rateLimiter = tenant.NewMessageRateLimiter(tenants)
+		slotManager = tenant.NewWorkerSlotManager(tenants)
+		log.Printf("[INFO] Route %q: tenant isolation enabled for domain %q (rate_limit=%d msg/sec, worker_slots=%d)", name, domain, tenantCfg.MessageRateLimit, tenantCfg.WorkerSlots)
+	}
+
+	executorInputCh := engine.NewChannel(fmt.Sprintf("router-to-executor-%s", name), 100)
+	if rateLimiter != nil || slotManager != nil {
+		return engine.NewExecutorWithTenantLimiting(name, executorInputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracing, rateLimiter, slotManager, domain), nil
+	}
+	return engine.NewExecutorWithTracing(name, executorInputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracing), nil
+}
