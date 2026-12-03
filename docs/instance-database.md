@@ -46,6 +46,32 @@ next check. No restart and no SIGHUP are needed.
 - Without `DIM_DATABASE_URL`, nothing changes: routes come from the file, a SIGHUP takes over changed
   routes, and a route the file adds needs a restart.
 
+## Health, readiness and shutdown
+
+`dimd` serves these on the viewer listener (`DIM_VIEWER_ADDR`, default `:8081`):
+
+- `GET /health`: liveness. `200` while the process answers, whatever the database or draining state.
+  Orchestrators should restart on this, not on `/ready`.
+- `GET /ready`: readiness. `200` when the instance is running and, with a database, its own database
+  answers a ping (bounded at 2s). `503` while draining, or when the database check fails. The body
+  names the failed check (`checks.database` or `checks.lifecycle`) and never the cause, because a
+  database error can carry a host or a user name.
+- `GET /version`: `version`, `commit`, `build_date`, `go_version`. Set `version`, `commit` and
+  `build_date` at link time with `-ldflags "-X github.com/naren-chakraview/dim/internal/ops.Version=..."`
+  (likewise `Commit`, `BuildDate`). Unset, `commit` comes from the Go build info when present.
+
+On SIGTERM or SIGINT, the instance stops being ready at once and finishes the work it has accepted:
+
+1. Sources stop taking new input. A message refused after this point gets no `2xx`, so the client
+   knows to retry it.
+2. Routers forward what they hold, and each route's executors finish their queued and in-flight
+   messages.
+3. Sinks write everything they hold, then stop.
+
+Shutdown waits at most 30s for this. Messages that were accepted (`2xx`) reach their sink exactly
+once. The live test `TestShutdownMidProcessingLosesNoAcceptedMessage` checks this with a slow sink
+and a SIGTERM sent mid-flight.
+
 ## Pull-source state
 
 A `rest` source keeps its cursor and dedupe records in `source_checkpoints` and `source_seen`.

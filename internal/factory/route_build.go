@@ -1,8 +1,10 @@
 package factory
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
@@ -145,4 +147,48 @@ func newRouteExecutor(name string, spec config.RouteSpec, outputCh, errorCh *eng
 		return engine.NewExecutorWithTenantLimiting(name, executorInputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracing, rateLimiter, slotManager, domain), nil
 	}
 	return engine.NewExecutorWithTracing(name, executorInputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracing), nil
+}
+
+// drainableSink is a sink that can write what it has queued before it stops.
+type drainableSink interface {
+	Drain(ctx context.Context) error
+}
+
+// Shutdown finishes the work the pipeline has accepted and returns when it is written, or when ctx
+// ends. It cancels nothing: the caller cancels the pipeline's context once Shutdown returns. In
+// pipeline order: sources stop taking input; routers forward what they hold; each route's
+// executors finish what they hold; each sink writes what it holds.
+func (p *Pipeline) Shutdown(ctx context.Context) error {
+	for _, source := range p.Sources {
+		if err := source.Stop(); err != nil {
+			log.Printf("[WARN] error stopping source: %v", err)
+		}
+	}
+	if err := p.Router.Drain(ctx); err != nil {
+		return fmt.Errorf("routers did not drain: %w", err)
+	}
+	for name, gm := range p.Router.Generations() {
+		if err := gm.DrainAll(ctx, drainTimeout(ctx)); err != nil {
+			log.Printf("[WARN] route %q drain error: %v", name, err)
+		}
+	}
+	for _, sink := range p.Sinks {
+		d, ok := sink.(drainableSink)
+		if !ok {
+			log.Printf("[WARN] a sink cannot drain; its queued messages are dropped at stop")
+			continue
+		}
+		if err := d.Drain(ctx); err != nil {
+			return fmt.Errorf("sinks did not drain: %w", err)
+		}
+	}
+	return nil
+}
+
+// drainTimeout is how long a generation may take to finish its in-flight work: the time left on ctx.
+func drainTimeout(ctx context.Context) time.Duration {
+	if d, ok := ctx.Deadline(); ok {
+		return time.Until(d)
+	}
+	return 30 * time.Second
 }

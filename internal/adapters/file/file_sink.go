@@ -20,6 +20,10 @@ type FileSink struct {
 	file      *os.File        // open file handle
 	done      chan struct{}   // signal to stop the main loop
 	closeOnce sync.Once       // ensure Close() can be called multiple times safely
+
+	mu       sync.Mutex
+	stopRecv context.CancelFunc // stops receiving; the loop then writes what is queued
+	stopped  chan struct{}      // closed when the loop has returned
 }
 
 // NewFileSink creates a new file sink that will write to the given path.
@@ -58,12 +62,39 @@ func NewFileSink(path string, inChan *engine.Channel) (*FileSink, error) {
 // The loop continues until ctx is cancelled or an error occurs.
 // Start returns immediately; the goroutine runs in the background.
 func (s *FileSink) Start(ctx context.Context) {
-	go s.run(ctx)
+	recvCtx, cancel := context.WithCancel(ctx)
+	stopped := make(chan struct{})
+	s.mu.Lock()
+	s.stopRecv, s.stopped = cancel, stopped
+	s.mu.Unlock()
+	go func() {
+		defer close(stopped)
+		s.run(ctx, recvCtx)
+	}()
+}
+
+// Drain stops the sink taking new messages and writes the ones already queued, then returns. It
+// returns when the queue is written, or when ctx ends first. Call it before Close: Close does not
+// write what is queued.
+func (s *FileSink) Drain(ctx context.Context) error {
+	s.mu.Lock()
+	cancel, stopped := s.stopRecv, s.stopped
+	s.mu.Unlock()
+	if cancel == nil {
+		return nil // never started
+	}
+	cancel()
+	select {
+	case <-stopped:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // run is the main loop that processes messages from the channel.
 // It blocks until the context is cancelled.
-func (s *FileSink) run(ctx context.Context) {
+func (s *FileSink) run(ctx, recvCtx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -74,9 +105,17 @@ func (s *FileSink) run(ctx context.Context) {
 		}
 
 		// Try to receive a message (this blocks until a message is available or ctx is cancelled)
-		msg, err := s.inChan.Recv(ctx)
+		msg, err := s.inChan.Recv(recvCtx)
 		if err != nil {
-			// Context was cancelled or other error occurred
+			// Receiving stopped: a drain, or shutdown. A drain writes what is queued; a cancelled
+			// context means shutdown is abandoning the queue.
+			if ctx.Err() == nil {
+				for m := s.inChan.TryRecv(); m != nil; m = s.inChan.TryRecv() {
+					if !s.write(m) {
+						return
+					}
+				}
+			}
 			return
 		}
 
@@ -85,26 +124,32 @@ func (s *FileSink) run(ctx context.Context) {
 			return
 		}
 
-		// Marshal the message to JSON
-		data, err := json.Marshal(msg)
-		if err != nil {
-			// Log the error but continue processing (don't crash the sink)
-			// In a real implementation, this might be sent to an error handler
-			fmt.Fprintf(os.Stderr, "failed to marshal message to JSON: %v\n", err)
-			continue
-		}
-
-		// Write the JSON data and a newline to the file
-		if _, err := s.file.Write(data); err != nil {
-			fmt.Fprintf(os.Stderr, "failed to write to file: %v\n", err)
-			return
-		}
-
-		if _, err := s.file.Write([]byte("\n")); err != nil {
-			fmt.Fprintf(os.Stderr, "failed to write newline to file: %v\n", err)
+		if !s.write(msg) {
 			return
 		}
 	}
+}
+
+// write appends one message as a JSON line. It returns false when the file cannot be written,
+// which ends the loop.
+func (s *FileSink) write(msg *engine.Message) bool {
+	// Marshal the message to JSON
+	data, err := json.Marshal(msg)
+	if err != nil {
+		// Log the error but continue processing (don't crash the sink)
+		fmt.Fprintf(os.Stderr, "failed to marshal message to JSON: %v\n", err)
+		return true
+	}
+	// Write the JSON data and a newline to the file
+	if _, err := s.file.Write(data); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to write to file: %v\n", err)
+		return false
+	}
+	if _, err := s.file.Write([]byte("\n")); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to write newline to file: %v\n", err)
+		return false
+	}
+	return true
 }
 
 // Close gracefully shuts down the sink, closes the done channel, and closes the file.

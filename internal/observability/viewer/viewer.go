@@ -349,17 +349,22 @@ func (vs *ViewerServer) HandleRoutePairs(w http.ResponseWriter, r *http.Request)
 	json.NewEncoder(w).Encode(response)
 }
 
-// StartServer starts the HTTP server for the viewer
+// StartServer starts the HTTP server for the viewer.
 func StartServer(addr string) (*ViewerServer, *http.Server, error) {
+	return StartServerWith(addr, nil)
+}
+
+// StartServerWith starts the viewer server and lets mount add routes to it, such as the instance's
+// health and readiness endpoints. mount may be nil.
+func StartServerWith(addr string, mount func(*http.ServeMux)) (*ViewerServer, *http.Server, error) {
 	viewer := NewViewerServer()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/debug/routes", viewer.HandleRoutes)
 	mux.HandleFunc("/debug/route-pairs", viewer.HandleRoutePairs)
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"healthy"}`)
-	})
+	if mount != nil {
+		mount(mux)
+	}
 
 	server := &http.Server{
 		Addr:    addr,

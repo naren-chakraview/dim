@@ -109,7 +109,9 @@ func (g *Generation) drainInBackground(ctx context.Context) {
 	g.mu.RUnlock()
 
 	for {
-		inFlight := g.Executor.InFlightCount()
+		// Messages queued for the executor count as in flight: a generation is drained only when
+		// nothing it accepted is still waiting to be processed.
+		inFlight := g.Executor.InFlightCount() + g.Executor.GetInputChannel().InFlight()
 		if inFlight == 0 {
 			shortVersion := routeVersion
 			if len(routeVersion) > 16 {

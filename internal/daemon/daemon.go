@@ -21,6 +21,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/observability"
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
+	"github.com/naren-chakraview/dim/internal/ops"
 	"github.com/naren-chakraview/dim/internal/pgstore"
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
@@ -72,11 +73,15 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 	if viewerAddr == "" {
 		viewerAddr = ":8081"
 	}
-	viewerSrv, viewerServer, err := viewer.StartServer(viewerAddr)
+	checker := &ops.Checker{}
+	if store != nil {
+		checker.DB = store.Ping
+	}
+	viewerSrv, viewerServer, err := viewer.StartServerWith(viewerAddr, checker.Mount)
 	if err != nil {
 		return fmt.Errorf("failed to start viewer server: %w", err)
 	}
-	log.Printf("[INFO] Tier 1 viewer enabled on http://%s/debug/routes", viewerAddr)
+	log.Printf("[INFO] Tier 1 viewer enabled on http://%s/debug/routes; health at /health, /ready, /version", viewerAddr)
 
 	runErr := Run(Options{
 		ConfigPath: configPath,
@@ -85,6 +90,7 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 		Tenants:    tenant.NewManager(),
 		Viewer:     viewerSrv,
 		Store:      store,
+		Ops:        checker,
 	})
 
 	if metricsServer != nil {
@@ -118,7 +124,12 @@ type Options struct {
 	// Store, if set, is the instance database: it provides pull-source state and records route
 	// versions at start and on each applied reload.
 	Store *pgstore.Store
+	// Ops, if set, is told when shutdown begins, so readiness fails while accepted work drains.
+	Ops *ops.Checker
 }
+
+// shutdownDrainTimeout bounds how long shutdown waits for accepted messages to be written.
+const shutdownDrainTimeout = 30 * time.Second
 
 // Run builds and starts every route in opts.Config and blocks until SIGINT or
 // SIGTERM, or until an executor fails. With a database it also polls the database
@@ -231,6 +242,9 @@ wait:
 		select {
 		case <-sigCh:
 			log.Printf("[INFO] shutdown signal received")
+			if opts.Ops != nil {
+				opts.Ops.StartDraining()
+			}
 			break wait
 		case e := <-state.exits:
 			// An executor that exits with "context canceled" was stopped on purpose
@@ -249,23 +263,15 @@ wait:
 	signal.Stop(hupCh)
 	close(hupCh)
 	<-reloadDone
-	// Routes removed at runtime finish their accepted messages before the process exits.
+	// Finish the work already accepted, then stop. Routes removed at runtime finish first.
+	// Nothing is cancelled until the pipeline has written what it holds.
 	state.drains.Wait()
-
-	// Stop the router and executors, drain in-flight work, then close adapters.
+	drainCtx, drainCancel := context.WithTimeout(context.Background(), shutdownDrainTimeout)
+	if err := pipe.Shutdown(drainCtx); err != nil {
+		log.Printf("[WARN] shutdown drain incomplete: %v", err)
+	}
+	drainCancel()
 	cancel()
-	for name, gm := range state.allGenerations() {
-		drainCtx, drainCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		if err := gm.DrainAll(drainCtx, 10*time.Second); err != nil {
-			log.Printf("[WARN] route %q drain error: %v", name, err)
-		}
-		drainCancel()
-	}
-	for _, source := range pipe.Sources {
-		if err := source.Stop(); err != nil {
-			log.Printf("[WARN] error stopping source: %v", err)
-		}
-	}
 	for _, sink := range pipe.Sinks {
 		if err := sink.Stop(); err != nil {
 			log.Printf("[WARN] error stopping sink: %v", err)
