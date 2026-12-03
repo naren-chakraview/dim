@@ -41,13 +41,13 @@ func (s *Store) RecordRoutes(ctx context.Context, routes map[string]config.Route
 		if name == "" {
 			return fmt.Errorf("record routes: a route has an empty name")
 		}
-		if err := recordOne(ctx, tx, name, routes[name], false); err != nil {
+		if err := recordOne(ctx, tx, name, routes[name], false, originFile); err != nil {
 			return err
 		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `UPDATE route_status SET state = 'stopped', updated_at = now()
-		WHERE state = 'active' AND NOT (route_name = ANY($1))`, pq.Array(names)); err != nil {
+		WHERE state = 'active' AND origin = 'file' AND NOT (route_name = ANY($1))`, pq.Array(names)); err != nil {
 		return fmt.Errorf("record routes: stop removed: %w", err)
 	}
 	return tx.Commit()
@@ -64,7 +64,7 @@ func (s *Store) RecordRoute(ctx context.Context, name string, spec config.RouteS
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, routesLockKey); err != nil {
 		return fmt.Errorf("record route %q: lock: %w", name, err)
 	}
-	if err := recordOne(ctx, tx, name, spec, false); err != nil {
+	if err := recordOne(ctx, tx, name, spec, false, originFile); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -73,7 +73,13 @@ func (s *Store) RecordRoute(ctx context.Context, name string, spec config.RouteS
 // recordOne records a route's current definition inside tx: a new version if its hash differs
 // from the latest recorded one, and its status set with that version. A disabled route stays
 // disabled, unless force is set (the management API re-enabling it). File loads never force.
-func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSpec, force bool) error {
+// The origins a route status can carry. See migration 0003.
+const (
+	originFile = "file"
+	originAPI  = "api"
+)
+
+func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSpec, force bool, origin string) error {
 	rv, err := config.ComputeRouteVersion(&spec)
 	if err != nil {
 		return fmt.Errorf("record route %q: %w", name, err)
@@ -100,11 +106,11 @@ func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSp
 		}
 	}
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO route_status (route_name, current_version, state, updated_at)
-		VALUES ($1, $2, 'active', now())
+	if _, err := tx.ExecContext(ctx, `INSERT INTO route_status (route_name, current_version, state, origin, updated_at)
+		VALUES ($1, $2, 'active', $4, now())
 		ON CONFLICT (route_name) DO UPDATE SET current_version = EXCLUDED.current_version,
 			state = CASE WHEN $3 OR route_status.state <> 'disabled' THEN 'active' ELSE 'disabled' END,
-			updated_at = now()`, name, current, force); err != nil {
+			origin = EXCLUDED.origin, updated_at = now()`, name, current, force, origin); err != nil {
 		return fmt.Errorf("record route %q: status: %w", name, err)
 	}
 	return nil

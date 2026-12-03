@@ -51,10 +51,11 @@ error target are defined). A document must:
 
 A refused document is not written, and the stored version stays as it was.
 
-## What it does not do yet
+## When a change takes effect
 
-- A running `dimd` does not pick up a write until its next reload. Hot reload on database
-  changes is M8.3.
-- The API stores routes, not their sources and sinks. A route written through it must name
-  sources and sinks that exist in the instance's files; that is checked where the document is
-  validated, but the stored record holds only the route.
+A running `dimd` checks the database for route changes every `DIM_ROUTE_POLL_INTERVAL` (default
+`2s`; `0` turns the check off). A route the API creates, changes or disables is applied at the next
+check, with no restart and no SIGHUP. See `docs/instance-database.md`.
+
+A route that needs a restart is refused, and the refusal is logged once: a new source, a new error
+sink, or a changed `error_path` on a running route.

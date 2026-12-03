@@ -31,6 +31,21 @@ advisory lock, so instances starting together do not conflict.
   output is a fragment (`routes: {name: spec}`), not a runnable file, and it does not include the
   sources and sinks the route names. Loaded back, it has the same version hash as the record.
 
+## Runtime changes
+
+With a database, `dimd` checks it every `DIM_ROUTE_POLL_INTERVAL` (default `2s`; `0` disables
+the check). A route written through the management API is started, changed, or stopped at the
+next check. No restart and no SIGHUP are needed.
+
+- A route whose source or error sink is not already running needs a restart. It is refused and
+  logged, not half-started.
+- The YAML file still works. It is read at startup and on SIGHUP, and its routes are recorded as
+  their new versions. Between those reads the database decides what runs.
+- A route the file defines is stopped when the file drops it. A route written through the API is not
+  stopped by a file read that does not list it; disable it through the API instead.
+- Without `DIM_DATABASE_URL`, nothing changes: routes come from the file, a SIGHUP takes over changed
+  routes, and a route the file adds needs a restart.
+
 ## Pull-source state
 
 A `rest` source keeps its cursor and dedupe records in `source_checkpoints` and `source_seen`.

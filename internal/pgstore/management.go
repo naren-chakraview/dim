@@ -83,7 +83,7 @@ func (s *Store) PutRoute(ctx context.Context, name string, spec config.RouteSpec
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, routesLockKey); err != nil {
 		return RouteRecord{}, fmt.Errorf("put route %q: lock: %w", name, err)
 	}
-	if err := recordOne(ctx, tx, name, spec, true); err != nil {
+	if err := recordOne(ctx, tx, name, spec, true, originAPI); err != nil {
 		return RouteRecord{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -122,4 +122,31 @@ func (s *Store) GetRoute(ctx context.Context, name string) (RouteRecord, error) 
 		return RouteRecord{}, fmt.Errorf("get route %q: decode: %w", name, err)
 	}
 	return r, nil
+}
+
+// RouteStates returns every recorded route with its current version and status: active and
+// disabled. The daemon polls it to bring its running routes in line with the database.
+func (s *Store) RouteStates(ctx context.Context) (map[string]RouteRecord, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT st.route_name, v.version, v.version_hash, st.state, v.definition
+		FROM route_status st JOIN routes v ON v.name = st.route_name AND v.version = st.current_version`)
+	if err != nil {
+		return nil, fmt.Errorf("list route states: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[string]RouteRecord)
+	for rows.Next() {
+		var r RouteRecord
+		var def []byte
+		if err := rows.Scan(&r.Name, &r.Version, &r.VersionHash, &r.State, &def); err != nil {
+			return nil, fmt.Errorf("list route states: scan: %w", err)
+		}
+		if err := json.Unmarshal(def, &r.Definition); err != nil {
+			return nil, fmt.Errorf("list route states: decode %q: %w", r.Name, err)
+		}
+		out[r.Name] = r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list route states: %w", err)
+	}
+	return out, nil
 }
