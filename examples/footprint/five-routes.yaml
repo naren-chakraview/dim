@@ -1,0 +1,73 @@
+# Five-route footprint fixture for scripts/measure-footprint.sh (M6.0). HTTP source + file sinks.
+# Expressions read body.* (filter/translate evaluate against {body, headers, metadata}).
+# Translate keys are quoted: a bare key is a JSONata field lookup and fails.
+version: 1
+
+sources:
+  http-source:
+    type: http
+    url: http://localhost:8080/ingest
+
+sinks:
+  output:
+    type: file
+    path: ./output/messages.jsonl
+  errors:
+    type: file
+    path: ./output/errors.jsonl
+
+routes:
+  route-1:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount < 100"
+      - translate:
+          expr: '{"r": 1, "amount": body.amount}'
+
+  route-2:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount >= 100 and body.amount < 200"
+      - translate:
+          expr: '{"r": 2, "amount": body.amount}'
+
+  route-3:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount >= 200 and body.amount < 300"
+      - translate:
+          expr: '{"r": 3, "amount": body.amount}'
+
+  route-4:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount >= 300 and body.amount < 400"
+      - translate:
+          expr: '{"r": 4, "amount": body.amount}'
+
+  route-5:
+    from: http-source
+    auth: none
+    error_path:
+      target: errors
+    steps:
+      - filter:
+          expr: "body.amount >= 400"
+      - translate:
+          expr: '{"r": 5, "amount": body.amount}'
