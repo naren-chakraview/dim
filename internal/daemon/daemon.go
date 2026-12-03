@@ -51,6 +51,11 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 		return fmt.Errorf("observability config validation failed: %w", err)
 	}
 
+	mgmtServer, err := startManagement(context.Background(), store)
+	if err != nil {
+		return err
+	}
+
 	var metricsServer *http.Server
 	if obsConfig.MetricsEnabled {
 		collector := observability.NewMetricsCollector(obsConfig.PrometheusAddr)
@@ -86,6 +91,11 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 	if metricsServer != nil {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		metricsServer.Shutdown(shutdownCtx)
+		cancel()
+	}
+	if mgmtServer != nil {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		mgmtServer.Shutdown(shutdownCtx)
 		cancel()
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

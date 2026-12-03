@@ -1,0 +1,164 @@
+// Package management is the instance's authenticated control API: it creates, updates and
+// disables connections and routes. Every route document is checked by the same two steps the
+// daemon runs on a file: config.LoadRouteConfigBytes (parse, resolve, schema, auth) and
+// factory.ValidateRouteConfig (sink and source types, REST options). Nothing here has its own
+// route validation.
+package management
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/naren-chakraview/dim/internal/config"
+	"github.com/naren-chakraview/dim/internal/factory"
+	"github.com/naren-chakraview/dim/internal/pgstore"
+)
+
+// ValidationError is a document or setting the API refuses. Its text is the same text the file
+// path produces for the same input.
+type ValidationError struct{ Msg string }
+
+func (e *ValidationError) Error() string { return e.Msg }
+
+var nameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
+
+// Service is the management operations. It writes through the instance database.
+type Service struct {
+	store *pgstore.Store
+}
+
+// NewService returns a Service over an open instance database.
+func NewService(store *pgstore.Store) *Service { return &Service{store: store} }
+
+// ValidateRoute checks a route document the way a file is checked and returns the named route.
+// The document must define exactly the route it is submitted under. Imports are refused: the API
+// has no file to resolve them against, so a fragment must be inlined.
+func ValidateRoute(name string, doc []byte) (config.RouteSpec, error) {
+	if !nameRE.MatchString(name) {
+		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("route name %q is not valid: lowercase letters, digits, '-' and '_', starting with a letter", name)}
+	}
+	cfg, err := config.LoadRouteConfigBytes(doc, "")
+	if err != nil {
+		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+	}
+	if err := factory.ValidateRouteConfig(cfg); err != nil {
+		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+	}
+	if len(cfg.Imports) > 0 {
+		return config.RouteSpec{}, &ValidationError{Msg: "imports are not resolved over the management API: inline the fragment"}
+	}
+	if len(cfg.Routes) != 1 {
+		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("a route document defines exactly one route, found %d", len(cfg.Routes))}
+	}
+	spec, ok := cfg.Routes[name]
+	if !ok {
+		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("the document does not define route %q", name)}
+	}
+	return spec, nil
+}
+
+// PutRoute validates a route document and records it as the route's current version.
+func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstore.RouteRecord, error) {
+	spec, err := ValidateRoute(name, doc)
+	if err != nil {
+		return pgstore.RouteRecord{}, err
+	}
+	return s.store.PutRoute(ctx, name, spec)
+}
+
+// DisableRoute marks a route disabled. A file load does not re-enable it.
+func (s *Service) DisableRoute(ctx context.Context, name string) error {
+	return s.store.DisableRoute(ctx, name)
+}
+
+// secretLike names setting keys that must hold a ${SECRET:...} reference, never a literal.
+var secretLike = []string{"password", "passwd", "secret", "token", "api_key", "apikey", "credential", "private_key"}
+
+// ValidateConnection checks a connection's kind and settings. Settings are a JSON object; a key
+// that names a credential must hold a ${SECRET:...} reference, not a value.
+func ValidateConnection(name, kind string, settings json.RawMessage) error {
+	if !nameRE.MatchString(name) {
+		return &ValidationError{Msg: fmt.Sprintf("connection name %q is not valid", name)}
+	}
+	if !contains(factory.BuildableSourceTypes(), kind) && !contains(factory.BuildableSinkTypes(), kind) {
+		return &ValidationError{Msg: fmt.Sprintf("connection kind %q is not a type dim can build", kind)}
+	}
+	var obj map[string]any
+	if len(bytes.TrimSpace(settings)) == 0 {
+		obj = map[string]any{}
+	} else if err := json.Unmarshal(settings, &obj); err != nil || obj == nil {
+		return &ValidationError{Msg: "connection settings must be a JSON object"}
+	}
+	return checkSecrets("", obj)
+}
+
+func checkSecrets(path string, v map[string]any) error {
+	for k, val := range v {
+		full := k
+		if path != "" {
+			full = path + "." + k
+		}
+		lk := strings.ToLower(k)
+		if nested, ok := val.(map[string]any); ok {
+			if err := checkSecrets(full, nested); err != nil {
+				return err
+			}
+			continue
+		}
+		s, isString := val.(string)
+		if !isString || !anyIn(lk, secretLike) {
+			continue
+		}
+		if s != "" && !(strings.HasPrefix(s, "${SECRET:") && strings.HasSuffix(s, "}")) {
+			return &ValidationError{Msg: fmt.Sprintf("connection setting %q holds a literal credential: use a ${SECRET:...} reference", full)}
+		}
+	}
+	return nil
+}
+
+// PutConnection validates and stores a connection, enabling it.
+func (s *Service) PutConnection(ctx context.Context, name, kind string, settings json.RawMessage) error {
+	if err := ValidateConnection(name, kind, settings); err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(settings)) == 0 {
+		settings = json.RawMessage(`{}`)
+	}
+	return s.store.PutConnection(ctx, name, kind, settings)
+}
+
+// DisableConnection marks a connection disabled.
+func (s *Service) DisableConnection(ctx context.Context, name string) error {
+	return s.store.DisableConnection(ctx, name)
+}
+
+// IsValidation reports whether err is a refusal of the input rather than a failure of the store.
+func IsValidation(err error) bool {
+	var v *ValidationError
+	return errors.As(err, &v)
+}
+
+// contains is exact: a kind is a type name, not a fragment of one.
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// anyIn reports whether s contains one of the list's words. Used for credential-named keys.
+func anyIn(s string, list []string) bool {
+	for _, x := range list {
+		if strings.Contains(s, x) {
+			return true
+		}
+	}
+	return false
+}

@@ -28,8 +28,9 @@ func TestMigrateCreatesSchemaAndIsIdempotent(t *testing.T) {
 	if err := db.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	if before != 1 {
-		t.Fatalf("schema_migrations rows = %d after first run, want 1", before)
+	want := expectedMigrations(t)
+	if before != want {
+		t.Fatalf("schema_migrations rows = %d after first run, want %d", before, want)
 	}
 
 	if err := Migrate(ctx, db); err != nil {
@@ -70,8 +71,8 @@ func TestMigrateConcurrentStartsApplyOnce(t *testing.T) {
 	if err := db.QueryRow(`SELECT count(*) FROM schema_migrations`).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 1 {
-		t.Fatalf("schema_migrations rows = %d after concurrent starts, want 1", rows)
+	if want := expectedMigrations(t); rows != want {
+		t.Fatalf("schema_migrations rows = %d after concurrent starts, want %d", rows, want)
 	}
 }
 
@@ -89,4 +90,14 @@ func TestMigrationsLoadInOrder(t *testing.T) {
 			t.Fatalf("migrations out of order: %s after %s", migs[i].name, migs[i-1].name)
 		}
 	}
+}
+
+// expectedMigrations is the number of embedded migration files: one row each once applied.
+func expectedMigrations(t *testing.T) int {
+	t.Helper()
+	migs, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(migs)
 }
