@@ -34,9 +34,9 @@ func TestBrokerSinkTokenEndToEnd(t *testing.T) {
 	defer broker.Close()
 	t.Setenv("DIM_BROKER_URL", broker.URL)
 
-	var gotAuth string
+	var gotAuth atomic.Value // written by the server goroutine, read by the test
 	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotAuth = r.Header.Get("Authorization")
+		gotAuth.Store(r.Header.Get("Authorization"))
 		w.WriteHeader(http.StatusAccepted)
 	}))
 	defer dest.Close()
@@ -62,10 +62,10 @@ func TestBrokerSinkTokenEndToEnd(t *testing.T) {
 	t.Cleanup(func() { _ = sink.Stop() })
 
 	in.Send(ctx, &engine.Message{Body: map[string]interface{}{"a": 1}, Metadata: engine.Metadata{CorrelationID: "c"}})
-	waitFor(t, func() bool { return gotAuth != "" })
+	waitFor(t, func() bool { v, _ := gotAuth.Load().(string); return v != "" })
 
-	if gotAuth != "Bearer broker-token-9" {
-		t.Errorf("endpoint Authorization = %q, want the broker token", gotAuth)
+	if v, _ := gotAuth.Load().(string); v != "Bearer broker-token-9" {
+		t.Errorf("endpoint Authorization = %q, want the broker token", v)
 	}
 	mu.Lock()
 	defer mu.Unlock()
