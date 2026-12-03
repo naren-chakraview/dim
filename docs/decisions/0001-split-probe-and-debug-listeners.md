@@ -54,6 +54,26 @@ examples all point at `localhost:8081/debug/routes`.
 - **Not decided here:** authentication on the debug endpoints. Loopback-only is the current
   control. If debug must be exposed later, it should sit behind authentication first.
 
+## Pending decision: exposing debug endpoints beyond loopback
+
+**Status: open.** Nothing in this record allows the debug endpoints to be reached from another host
+without a further decision. Until that decision is recorded here, the operator opt-in
+(`DIM_VIEWER_ADDR=:8082`) is for local or trusted-network testing only, and the deployment guide
+should not recommend it for production.
+
+Questions the decision must answer before exposure:
+
+1. **Authentication.** The debug endpoints have no login today. Which mechanism (for example the
+   bearer token the management API already uses, or a separate credential) gates them?
+2. **Data.** Route names, traffic figures and correlation IDs are the exposed data. Should any of it
+   be removed or reduced before it leaves loopback?
+3. **Network.** Which interfaces and which clients may reach the port, and how is that enforced
+   (bind address, firewall, or network policy)?
+4. **Owner and review.** Who signs off on exposure, and does it need a new decision record of its
+   own?
+
+Until these are answered, debug stays loopback-only and the startup warning stays in place.
+
 ## Reversal
 
 Revert the change to `internal/daemon/daemon.go` (`listenerAddrs` and `Serve`) and the two new
