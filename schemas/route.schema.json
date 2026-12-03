@@ -143,15 +143,51 @@
         "method": {
           "type": "string",
           "enum": [
-            "GET",
             "POST",
             "PUT",
-            "PATCH",
-            "DELETE",
-            "HEAD"
+            "PATCH"
           ],
           "title": "HTTP Method",
           "description": "HTTP method for HTTP sinks (default: POST)"
+        },
+        "headers": {
+          "type": "object",
+          "title": "Headers",
+          "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+          "additionalProperties": {"type": "string"}
+        },
+        "auth": {
+          "type": "object",
+          "title": "Outbound Auth",
+          "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+          "properties": {
+            "bearer": {"type": "string"}
+          },
+          "additionalProperties": false
+        },
+        "max_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "Max Attempts",
+          "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)"
+        },
+        "initial_backoff_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "title": "Initial Backoff (ms)",
+          "description": "HTTP sinks: base of the jittered exponential backoff (default 200)"
+        },
+        "max_backoff_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "title": "Max Backoff (ms)",
+          "description": "HTTP sinks: cap on the backoff delay (default 10000)"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "title": "Timeout (ms)",
+          "description": "HTTP sinks: per-request timeout (default 5000)"
         }
       }
     },

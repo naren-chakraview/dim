@@ -5,6 +5,7 @@ imports:
 sources:
   input:
     type: http
+    auth: none
 
 contracts:
   data-contract:

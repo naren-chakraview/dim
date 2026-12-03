@@ -105,7 +105,7 @@ func TestBuildSinkAdapterConstructorErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := buildSinkAdapter(ctx, tc.name, tc.spec, ch, "unused.jsonl", "", nil)
+			_, err := buildSinkAdapter(ctx, tc.name, tc.spec, ch, "unused.jsonl", "", nil, nil)
 			if err == nil {
 				t.Fatalf("expected build error for %s", tc.name)
 			}

@@ -416,7 +416,9 @@ func (e *Executor) processMessageIteration(ctx context.Context, workerID int, ms
 		return
 	}
 
-	// Send successful result to output
+	// Send successful result to output. ExecutedBy names this route, so a sink that
+	// cannot deliver it can send it to this route's error path (M7.1).
+	result.Metadata.ExecutedBy = e.name
 	if err := e.outputCh.Send(ctx, result); err != nil {
 		log.Printf("[DEBUG] Executor %q worker %d output send failed: %v", e.name, workerID, err)
 		return

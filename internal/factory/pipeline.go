@@ -367,6 +367,10 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 
 	// Create sinks
 	var sinks []SinkAdapter
+	dl := newDeadLetters()
+	if routeSpec.ErrorPath != nil {
+		dl.register(routeName, errorCh)
+	}
 
 	// Output sink (required)
 	outputSinkSpec, ok := cfg.Sinks["output"]
@@ -374,7 +378,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		return nil, nil, nil, nil, nil, nil, fmt.Errorf("required sink 'output' not configured")
 	}
 
-	outputSink, err := buildSinkAdapter(ctx, "output", outputSinkSpec, outputCh, "./output/messages.jsonl", routeSpec.Domain, resolver)
+	outputSink, err := buildSinkAdapter(ctx, "output", outputSinkSpec, outputCh, "./output/messages.jsonl", routeSpec.Domain, resolver, dl)
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create output sink: %w", err)
 	}
@@ -388,7 +392,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("error sink '%s' not configured", errorSinkName)
 		}
 
-		errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorCh, "./output/errors.jsonl", routeSpec.Domain, resolver)
+		errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorCh, "./output/errors.jsonl", routeSpec.Domain, resolver, nil)
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create error sink: %w", err)
 		}
@@ -466,6 +470,7 @@ func BuildMultiRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteCo
 
 	// Track which sinks we've already created to avoid duplicates
 	createdSinks := make(map[string]bool)
+	dl := newDeadLetters()
 
 	// Every route writes to one shared output channel, and to one shared error
 	// channel per error sink. Each sink is created once and reads its shared
@@ -483,6 +488,7 @@ func BuildMultiRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteCo
 				errorChs[target] = engine.NewChannel(fmt.Sprintf("executors-to-error-sink-%s", target), 100)
 			}
 			errorCh = errorChs[target]
+			dl.register(routeName, errorCh)
 		}
 
 		// Build contract store from route config (M0.3.5)
@@ -553,7 +559,7 @@ func BuildMultiRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteCo
 				return nil, nil, nil, nil, fmt.Errorf("required sink 'output' not configured")
 			}
 
-			outputSink, err := buildSinkAdapter(ctx, outputSinkName, outputSinkSpec, outputCh, "./output/messages.jsonl", sinkDomains(cfg)[outputSinkName], resolver)
+			outputSink, err := buildSinkAdapter(ctx, outputSinkName, outputSinkSpec, outputCh, "./output/messages.jsonl", sinkDomains(cfg)[outputSinkName], resolver, dl)
 			if err != nil {
 				return nil, nil, nil, nil, fmt.Errorf("failed to create output sink for route %q: %w", routeName, err)
 			}
@@ -570,7 +576,7 @@ func BuildMultiRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteCo
 					return nil, nil, nil, nil, fmt.Errorf("error sink '%s' not configured for route %q", errorSinkName, routeName)
 				}
 
-				errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorChs[errorSinkName], "./output/errors.jsonl", sinkDomains(cfg)[errorSinkName], resolver)
+				errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorChs[errorSinkName], "./output/errors.jsonl", sinkDomains(cfg)[errorSinkName], resolver, nil)
 				if err != nil {
 					return nil, nil, nil, nil, fmt.Errorf("failed to create error sink for route %q: %w", routeName, err)
 				}
