@@ -37,7 +37,10 @@ Canonical schemas at version 1: `invoice`, `payment`, `customer`.
   (a draft) and Stripe charge.
   Not covered: QuickBooks and Stripe samples are docs examples, not sandbox captures.
   Replace with scrubbed sandbox captures when accounts exist.
-- **Runnable as routes.** The `source` settings are outlines. QBO query paging, Xero's
-  `If-Modified-Since`, and Stripe's `has_more` cursor are not expressed by the REST source yet.
+- **Runnable as routes.** Xero's sources now use `modified_header: If-Modified-Since`,
+  `modified_format: ms_date`, page paging, `order` by `UpdatedDateUTC`, a 60 s overlap and a
+  `start_from`; the factory builds and validates them (see `internal/factory/xero_template_test.go`).
+  They are not yet verified against a live tenant. QBO query paging and Stripe's `has_more` cursor
+  are not expressed by the REST source yet, so those sources are still outlines.
 - **Canonical schemas** `contact`, `bill`, `vendor`, `order`, `product` are not written.
 - **Stripe customer** is not a template; the Stripe invoice and payment carry the customer name.

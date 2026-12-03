@@ -14,6 +14,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,6 +68,16 @@ type Config struct {
 	ModifiedField string
 	// ModifiedParam is the query parameter that asks for records modified since a time.
 	ModifiedParam string
+	// ModifiedHeader, when set, carries the modified-since value as this request header, as an
+	// HTTP date (for example If-Modified-Since). Exactly one of ModifiedParam and ModifiedHeader is set.
+	ModifiedHeader string
+	// ModifiedFormat is how ModifiedField is encoded: "rfc3339" (the default) or "ms_date", the
+	// Microsoft JSON date /Date(ms+0000)/ that Xero and other .NET APIs send.
+	ModifiedFormat string
+	// ModifiedOverlap re-reads this far before the cursor. Dedupe skips records already emitted,
+	// so the overlap costs repeated reads; it covers a record whose modified time is set just
+	// before a poll reads the window.
+	ModifiedOverlap time.Duration
 	// StartFrom is the first "modified since" value, used on the first poll and again whenever
 	// the checkpoint is missing. It is required and must be a timestamp: a missing checkpoint
 	// must never mean "from now", because that silently skips everything changed in between.
@@ -142,8 +153,21 @@ func validate(cfg *Config) error {
 	if cfg.IDField == "" {
 		return fmt.Errorf("id_field is required")
 	}
-	if cfg.ModifiedField == "" || cfg.ModifiedParam == "" {
-		return fmt.Errorf("modified_field and modified_param are required: the source reads records changed since a cursor")
+	if cfg.ModifiedField == "" {
+		return fmt.Errorf("modified_field is required: the source reads records changed since a cursor")
+	}
+	if (cfg.ModifiedParam == "") == (cfg.ModifiedHeader == "") {
+		return fmt.Errorf("exactly one of modified_param (query) or modified_header (request header) is required")
+	}
+	switch cfg.ModifiedFormat {
+	case "":
+		cfg.ModifiedFormat = "rfc3339"
+	case "rfc3339", "ms_date":
+	default:
+		return fmt.Errorf("modified_format %q is not rfc3339 or ms_date", cfg.ModifiedFormat)
+	}
+	if cfg.ModifiedOverlap < 0 {
+		return fmt.Errorf("modified_overlap must not be negative")
 	}
 	if cfg.StartFrom == "" {
 		return fmt.Errorf("start_from is required: a timestamp (RFC 3339) to read from when there is no checkpoint")
@@ -234,9 +258,9 @@ func (s *Source) poll(ctx context.Context) error {
 	if have {
 		s.checkpointed = true
 	}
-	since := s.cfg.StartFrom
+	since := s.startFrom
 	if have {
-		since = cursor
+		since = parseOrZero(cursor).Add(-s.cfg.ModifiedOverlap)
 	}
 
 	var newest string
@@ -246,7 +270,7 @@ func (s *Source) poll(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		modified, at, err := modifiedOf(rec, s.cfg.ModifiedField)
+		modified, at, err := modifiedOf(rec, s.cfg.ModifiedField, s.cfg.ModifiedFormat)
 		if err != nil {
 			return fmt.Errorf("record %s: %w", id, err)
 		}
@@ -284,17 +308,18 @@ func (s *Source) poll(ctx context.Context) error {
 }
 
 // fetchAll requests every page of records modified since `since` and calls fn for each.
-func (s *Source) fetchAll(ctx context.Context, since string, fn func(map[string]interface{}) error) error {
+func (s *Source) fetchAll(ctx context.Context, since time.Time, fn func(map[string]interface{}) error) error {
 	p := s.cfg.Pagination
 	page := 1
 	cursor := ""
 	next := ""
+	hdr := s.sinceHeaders(since)
 	for i := 0; i < s.cfg.MaxPages; i++ {
 		target := next
 		if target == "" {
 			target = s.pageURL(since, page, cursor)
 		}
-		body, header, err := s.get(ctx, target)
+		body, header, err := s.get(ctx, target, hdr)
 		if err != nil {
 			return err
 		}
@@ -343,13 +368,15 @@ func (s *Source) fetchAll(ctx context.Context, since string, fn func(map[string]
 
 // pageURL builds the request for one page from the static query, the modified-since
 // cursor, and the pagination state.
-func (s *Source) pageURL(since string, page int, cursor string) string {
+func (s *Source) pageURL(since time.Time, page int, cursor string) string {
 	u, _ := url.Parse(s.cfg.URL)
 	q := u.Query()
 	for k, v := range s.cfg.Query {
 		q.Set(k, v)
 	}
-	q.Set(s.cfg.ModifiedParam, since)
+	if s.cfg.ModifiedParam != "" {
+		q.Set(s.cfg.ModifiedParam, since.UTC().Format(time.RFC3339Nano))
+	}
 	switch s.cfg.Pagination.Mode {
 	case "cursor":
 		if cursor != "" {
@@ -365,9 +392,19 @@ func (s *Source) pageURL(since string, page int, cursor string) string {
 	return u.String()
 }
 
+// sinceHeaders carries the modified-since value as an HTTP date when the source sends it in a
+// header. HTTP dates have whole-second precision, so the window floors to the second; the overlap
+// and dedupe already absorb that.
+func (s *Source) sinceHeaders(since time.Time) map[string]string {
+	if s.cfg.ModifiedHeader == "" {
+		return nil
+	}
+	return map[string]string{s.cfg.ModifiedHeader: since.UTC().Truncate(time.Second).Format(http.TimeFormat)}
+}
+
 // get performs one GET, retrying transient failures under the retry policy.
 // A Retry-After header from the vendor sets the wait, capped.
-func (s *Source) get(ctx context.Context, target string) ([]byte, http.Header, error) {
+func (s *Source) get(ctx context.Context, target string, extra map[string]string) ([]byte, http.Header, error) {
 	policy := s.cfg.Retry
 	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
@@ -376,6 +413,9 @@ func (s *Source) get(ctx context.Context, target string) ([]byte, http.Header, e
 		}
 		req.Header.Set("Accept", "application/json")
 		for k, v := range s.cfg.Headers {
+			req.Header.Set(k, v)
+		}
+		for k, v := range extra {
 			req.Header.Set(k, v)
 		}
 		if s.cfg.Tokens != nil {
@@ -524,10 +564,29 @@ func idOf(rec map[string]interface{}, field string) (string, error) {
 	return "", fmt.Errorf("record %q field is not a usable ID", field)
 }
 
-func modifiedOf(rec map[string]interface{}, field string) (string, time.Time, error) {
+// msDate matches the Microsoft JSON date that Xero sends: /Date(ms+0000)/. The offset is
+// informational; the milliseconds are always UTC.
+var msDate = regexp.MustCompile(`^/Date\((-?\d+)(?:[+-]\d{4})?\)/$`)
+
+// modifiedOf reads a record's modified time and returns it as a string (the dedupe key and the
+// stored cursor) and as a time. An ms_date value is stored as RFC 3339 so every key has one form;
+// an rfc3339 value is kept exactly as sent, as it always was.
+func modifiedOf(rec map[string]interface{}, field, format string) (string, time.Time, error) {
 	s, ok := rec[field].(string)
 	if !ok {
 		return "", time.Time{}, fmt.Errorf("%q is not a timestamp string", field)
+	}
+	if format == "ms_date" {
+		m := msDate.FindStringSubmatch(s)
+		if m == nil {
+			return "", time.Time{}, fmt.Errorf("%q %q is not a Microsoft JSON date", field, s)
+		}
+		ms, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil {
+			return "", time.Time{}, fmt.Errorf("%q %q: %w", field, s, err)
+		}
+		t := time.UnixMilli(ms).UTC()
+		return t.Format(time.RFC3339Nano), t, nil
 	}
 	t, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil {

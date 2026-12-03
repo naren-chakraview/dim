@@ -1,6 +1,7 @@
-# Xero template. Source config is an outline: the xero-tenant-id header is set per tenant when the
-# route is created, and Xero's If-Modified-Since header is not expressed by the REST source's query
-# modified_param, so incremental reads are not configured here. Not runnable as a route yet.
+# Xero template. The source reads Xero's documented API shape: the modified-since value is the
+# If-Modified-Since header (an HTTP date), dates are Microsoft JSON /Date(ms)/ values, pages are read
+# with page=N until one is empty, and records are ordered by UpdatedDateUTC so the cursor only moves
+# forward. Unverified against a live tenant: there is no sandbox yet (M7.4).
 # Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
 template: 1
 vendor: xero
@@ -12,6 +13,12 @@ source:
   records_path: Contacts
   id_field: ContactID
   modified_field: UpdatedDateUTC
+  modified_format: ms_date
+  modified_header: If-Modified-Since
+  modified_overlap_ms: 60000   # re-read one minute before the cursor; dedupe skips repeats
+  start_from: "2020-01-01T00:00:00Z"   # first read and any re-read after a lost checkpoint
+  query: {order: "UpdatedDateUTC ASC"}
+  pagination: {mode: page, page_param: page}
   headers: {xero-tenant-id: "{tenant_id}"}
 auth:
   broker:
