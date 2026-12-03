@@ -3,6 +3,7 @@ package templates
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,9 @@ type publishedCase struct {
 	sample    string // path under templates/, relative to the template's vendor directory
 	record    map[string]interface{}
 	want      map[string]interface{} // subset of the canonical output that must hold
+	// rejectWith, when set, asserts the mapped output is refused by the canonical schema with an error
+	// containing this text. It records a published sample that cannot be mapped as published.
+	rejectWith string
 }
 
 func publishedCases(t *testing.T) []publishedCase {
@@ -108,6 +112,83 @@ func publishedCases(t *testing.T) []publishedCase {
 				"total_minor":    float64(1500),
 			},
 		},
+
+		{
+			name:      "quickbooks invoice (published Intuit docs sample, as published)",
+			template:  "quickbooks-online/invoice",
+			canonical: "invoice.v1",
+			record:    load("quickbooks-online/testdata/published/invoice.published.json"),
+			// The published sample has no CurrencyRef. The canonical currency is required, so the
+			// mapping cannot supply one without inventing it. A tenant's home currency has to come from
+			// the route; see the ruling in the PR.
+			rejectWith: "currency",
+		},
+		{
+			// DERIVED: the published sample has no CurrencyRef. This adds USD to check the rest of the mapping.
+			name:      "quickbooks invoice (derived: CurrencyRef USD added to the published sample)",
+			template:  "quickbooks-online/invoice",
+			canonical: "invoice.v1",
+			record: withFields(load("quickbooks-online/testdata/published/invoice.published.json"), map[string]interface{}{
+				"CurrencyRef": map[string]interface{}{"value": "USD"},
+			}),
+			want: map[string]interface{}{
+				"number":           "1037",
+				"status":           "open",
+				"issue_date":       "2014-09-19",
+				"due_date":         "2014-10-19",
+				"customer":         map[string]interface{}{"system": "quickbooks-online", "id": "24", "name": "Sonnenschein Family Store"},
+				"subtotal_minor":   float64(33525),
+				"tax_minor":        float64(2682),
+				"total_minor":      float64(36207),
+				"amount_due_minor": float64(36207),
+			},
+		},
+		{
+			name:       "quickbooks payment (published Intuit docs sample, as published)",
+			template:   "quickbooks-online/payment",
+			canonical:  "payment.v1",
+			record:     load("quickbooks-online/testdata/published/payment.published.json"),
+			rejectWith: "currency",
+		},
+		{
+			// DERIVED: the published payment has no CurrencyRef. This adds USD to check the rest.
+			name:      "quickbooks payment (derived: CurrencyRef USD added to the published sample)",
+			template:  "quickbooks-online/payment",
+			canonical: "payment.v1",
+			record: withFields(load("quickbooks-online/testdata/published/payment.published.json"), map[string]interface{}{
+				"CurrencyRef": map[string]interface{}{"value": "USD"},
+			}),
+			want: map[string]interface{}{
+				"date":         "2015-01-16",
+				"status":       "succeeded",
+				"currency":     "USD",
+				"amount_minor": float64(6500),
+				"customer":     map[string]interface{}{"system": "quickbooks-online", "id": "20", "name": "Red Rock Diner"},
+			},
+		},
+		{
+			name:      "quickbooks customer (published Intuit docs sample)",
+			template:  "quickbooks-online/customer",
+			canonical: "customer.v1",
+			record:    load("quickbooks-online/testdata/published/customer.published.json"),
+			want: map[string]interface{}{
+				"name":  "Bill's Windsurf Shop",
+				"email": "Surf@Intuit.com",
+				"phone": "(415) 444-6538",
+			},
+		},
+		{
+			name:      "stripe charge (published docs example, succeeded)",
+			template:  "stripe/payment",
+			canonical: "payment.v1",
+			record:    load("stripe/testdata/published/charge.published.json"),
+			want: map[string]interface{}{
+				"date":         "2023-03-17",
+				"status":       "succeeded",
+				"currency":     "USD",
+				"amount_minor": float64(1099),
+			},
+		},
 	}
 }
 
@@ -131,7 +212,14 @@ func TestPublishedSamplesMapToCanonical(t *testing.T) {
 			if !ok {
 				t.Fatalf("mapping did not produce an object")
 			}
-			if err := validate(t, schema, out); err != nil {
+			err := validate(t, schema, out)
+			if c.rejectWith != "" {
+				if err == nil || !strings.Contains(err.Error(), c.rejectWith) {
+					t.Fatalf("want canonical rejection containing %q, got %v", c.rejectWith, err)
+				}
+				return
+			}
+			if err != nil {
 				t.Fatalf("canonical %s rejects the mapped output: %v\noutput: %v", c.canonical, err, out)
 			}
 			for key, want := range c.want {
