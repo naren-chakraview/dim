@@ -17,7 +17,7 @@ routes:
 sinks:
   email-service:
     type: http
-    endpoint: "https://api.sendgrid.com/v3/mail/send"
+    url: "https://api.sendgrid.com/v3/mail/send"
   dlq:
     type: file
     path: ./failed-emails.jsonl
