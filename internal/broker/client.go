@@ -179,3 +179,7 @@ func (c *Client) fetch(ctx context.Context, connection, cred string) (string, ti
 		return "", 0, fmt.Errorf("broker returned HTTP %d", resp.StatusCode)
 	}
 }
+
+// MaxCacheForTest reports the cache ceiling in effect. Factory tests use it to confirm a
+// configured value reaches the client.
+func (c *Client) MaxCacheForTest() time.Duration { return c.opts.MaxCache }

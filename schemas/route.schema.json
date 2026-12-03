@@ -259,6 +259,12 @@
                 },
                 "credential": {
                   "type": "string"
+                },
+                "max_cache_ms": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "title": "Max Token Cache (ms)",
+                  "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry."
                 }
               },
               "required": [

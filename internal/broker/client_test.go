@@ -144,6 +144,29 @@ func TestTokenIsCachedOnlyWithinItsExpiry(t *testing.T) {
 	}
 }
 
+// MaxCache is configurable: a longer ceiling keeps a token past the default 60s.
+func TestMaxCacheIsConfigurable(t *testing.T) {
+	f := &fakeBroker{expiresIn: 3600}
+	now := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	srv := httptest.NewServer(http.HandlerFunc(f.serve))
+	defer srv.Close()
+	c, err := NewClient(Options{
+		BaseURL:    srv.URL,
+		Credential: func(context.Context) (string, error) { return "cred", nil },
+		Now:        func() time.Time { return now },
+		MaxCache:   5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Token(context.Background(), "xero", false)
+	now = now.Add(10 * time.Second)
+	c.Token(context.Background(), "xero", false)
+	if n := atomic.LoadInt32(&f.calls); n != 2 {
+		t.Fatalf("broker calls = %d, want 2: a 5s MaxCache must expire after 10s", n)
+	}
+}
+
 // fresh=true bypasses the cache. A retry uses it, so a retry never reuses an earlier token.
 func TestFreshBypassesCache(t *testing.T) {
 	f := &fakeBroker{expiresIn: 3600}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	dimhttp "github.com/naren-chakraview/dim/internal/adapters/http"
 	"github.com/naren-chakraview/dim/internal/broker"
@@ -21,6 +22,8 @@ const envBrokerURL = "DIM_BROKER_URL"
 type brokerRef struct {
 	connection string
 	credential string
+	// maxCache bounds how long a token is reused; zero takes the broker client's default.
+	maxCache time.Duration
 }
 
 // brokerRefFrom reads auth.broker from a sink's or source's auth block. It returns nil when
@@ -44,6 +47,13 @@ func brokerRefFrom(name string, auth map[string]interface{}) (*brokerRef, error)
 	if !strings.Contains(ref.credential, "${SECRET:") {
 		return nil, fmt.Errorf("%q: auth.broker.credential must be a ${SECRET:...} reference to this instance's credential", name)
 	}
+	if _, set := b["max_cache_ms"]; set {
+		ms := intOpt(b, "max_cache_ms", 0)
+		if ms <= 0 {
+			return nil, fmt.Errorf("%q: auth.broker.max_cache_ms must be a positive number of milliseconds", name)
+		}
+		ref.maxCache = time.Duration(ms) * time.Millisecond
+	}
 	return ref, nil
 }
 
@@ -55,7 +65,8 @@ func buildBrokerTokens(name string, ref *brokerRef, domain string, resolver *sec
 		return nil, fmt.Errorf("%q: auth.broker needs %s set to the token broker's address", name, envBrokerURL)
 	}
 	client, err := broker.NewClient(broker.Options{
-		BaseURL: base,
+		BaseURL:  base,
+		MaxCache: ref.maxCache,
 		Credential: func(context.Context) (string, error) {
 			return secrets.ResolveScoped(resolver, domain, ref.credential)
 		},

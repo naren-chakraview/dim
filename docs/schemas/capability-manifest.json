@@ -156,6 +156,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -392,6 +398,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -628,6 +640,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -864,6 +882,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -1100,6 +1124,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -1470,6 +1500,12 @@
                   },
                   "credential": {
                     "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
                   }
                 },
                 "required": [
