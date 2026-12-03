@@ -41,7 +41,7 @@ func (s *Store) RecordRoutes(ctx context.Context, routes map[string]config.Route
 		if name == "" {
 			return fmt.Errorf("record routes: a route has an empty name")
 		}
-		if err := recordOne(ctx, tx, name, routes[name]); err != nil {
+		if err := recordOne(ctx, tx, name, routes[name], false); err != nil {
 			return err
 		}
 	}
@@ -64,15 +64,16 @@ func (s *Store) RecordRoute(ctx context.Context, name string, spec config.RouteS
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, routesLockKey); err != nil {
 		return fmt.Errorf("record route %q: lock: %w", name, err)
 	}
-	if err := recordOne(ctx, tx, name, spec); err != nil {
+	if err := recordOne(ctx, tx, name, spec, false); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 // recordOne records a route's current definition inside tx: a new version if its hash differs
-// from the latest recorded one, and its status set to active with that version.
-func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSpec) error {
+// from the latest recorded one, and its status set with that version. A disabled route stays
+// disabled, unless force is set (the management API re-enabling it). File loads never force.
+func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSpec, force bool) error {
 	rv, err := config.ComputeRouteVersion(&spec)
 	if err != nil {
 		return fmt.Errorf("record route %q: %w", name, err)
@@ -102,7 +103,8 @@ func recordOne(ctx context.Context, tx *sql.Tx, name string, spec config.RouteSp
 	if _, err := tx.ExecContext(ctx, `INSERT INTO route_status (route_name, current_version, state, updated_at)
 		VALUES ($1, $2, 'active', now())
 		ON CONFLICT (route_name) DO UPDATE SET current_version = EXCLUDED.current_version,
-			state = 'active', updated_at = now()`, name, current); err != nil {
+			state = CASE WHEN $3 OR route_status.state <> 'disabled' THEN 'active' ELSE 'disabled' END,
+			updated_at = now()`, name, current, force); err != nil {
 		return fmt.Errorf("record route %q: status: %w", name, err)
 	}
 	return nil

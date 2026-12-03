@@ -1,0 +1,65 @@
+package factory
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/naren-chakraview/dim/internal/config"
+)
+
+// BuildableSourceTypes lists the source types the factory can build.
+func BuildableSourceTypes() []string {
+	return []string{"http", "rest"}
+}
+
+// ValidateRouteConfig is the load-time check every route document passes before it runs: the
+// sink types, the source types, and each REST source's options. dimd validate and dimd start,
+// the management API, and the agent's validator all call it, so a document is accepted or
+// refused by the same rules wherever it arrives. Schema and auth checks happen in
+// config.LoadRouteConfig, which runs first.
+func ValidateRouteConfig(cfg *config.RouteConfig) error {
+	if err := ValidateRouteReferences(cfg); err != nil {
+		return err
+	}
+	if err := ValidateSinkTypes(cfg); err != nil {
+		return err
+	}
+	return ValidateSourceTypes(cfg)
+}
+
+// ValidateRouteReferences checks what a route names: its source must be defined when the config
+// defines sources, its error_path target must be a defined sink, and a source is read by routes
+// in one domain only. The build enforces the same rules later; checking them at load means a
+// broken route is refused where it is written, not when the daemon starts.
+func ValidateRouteReferences(cfg *config.RouteConfig) error {
+	routeNames := sortedKeys(cfg.Routes)
+	domainBySource := make(map[string]string)
+	for _, name := range routeNames {
+		route := cfg.Routes[name]
+		if len(cfg.Sources) > 0 {
+			if _, ok := cfg.Sources[route.From]; !ok {
+				return fmt.Errorf("route %q reads from source %q, which is not defined in sources", name, route.From)
+			}
+		}
+		if route.ErrorPath != nil {
+			if _, ok := cfg.Sinks[route.ErrorPath.Target]; !ok {
+				return fmt.Errorf("route %q error_path targets sink %q, which is not defined in sinks", name, route.ErrorPath.Target)
+			}
+		}
+		if prev, seen := domainBySource[route.From]; seen && prev != route.Domain {
+			return fmt.Errorf("source %q is read by routes in domains %q and %q; a source must belong to one domain", route.From, prev, route.Domain)
+		}
+		domainBySource[route.From] = route.Domain
+	}
+	return nil
+}
+
+// sortedKeys returns the keys of m in order, for deterministic error reporting.
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

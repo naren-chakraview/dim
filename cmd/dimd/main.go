@@ -57,16 +57,8 @@ var validateCmd = &cobra.Command{
 			return err
 		}
 
-		if err := factory.ValidateSinkTypes(cfg); err != nil {
-			fmt.Fprintf(os.Stderr, "sink validation error: %v\n", err)
-			return err
-		}
-		if err := factory.ValidateSourceTypes(cfg); err != nil {
-			fmt.Fprintf(os.Stderr, "source validation error: %v\n", err)
-			return err
-		}
-		if err := factory.ValidateSourceTypes(cfg); err != nil {
-			fmt.Fprintf(os.Stderr, "source validation error: %v\n", err)
+		if err := factory.ValidateRouteConfig(cfg); err != nil {
+			fmt.Fprintf(os.Stderr, "validation error: %v\n", err)
 			return err
 		}
 
@@ -119,10 +111,7 @@ func runDaemon(configPath string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 	// Reject unbuildable sink types before any source binds a port.
-	if err := factory.ValidateSinkTypes(cfg); err != nil {
-		return err
-	}
-	if err := factory.ValidateSourceTypes(cfg); err != nil {
+	if err := factory.ValidateRouteConfig(cfg); err != nil {
 		return err
 	}
 	log.Printf("[INFO] loaded configuration with %d routes", len(cfg.Routes))

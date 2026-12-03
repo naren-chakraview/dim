@@ -33,6 +33,15 @@ func ValidateRoute(ctx context.Context, req ValidateRequest) (*ValidateResponse,
 		}
 	}
 
+	// The same load-time checks dimd runs (sink and source types, REST options), so the
+	// validator and the daemon agree on what a route is.
+	if err := factory.ValidateRouteConfig(cfg); err != nil {
+		return nil, &OperationErr{
+			Code:    "VALIDATION_FAILED",
+			Message: err.Error(),
+		}
+	}
+
 	// Validate auth declarations
 	mode := config.AuthValidationWarn
 	if req.StrictMode {

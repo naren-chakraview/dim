@@ -30,6 +30,13 @@ func LoadRouteConfig(path string) (*RouteConfig, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
+	return LoadRouteConfigBytes(data, filepath.Dir(path))
+}
+
+// LoadRouteConfigBytes is LoadRouteConfig for a document already in memory. dir is the directory
+// that relative imports resolve against. Every route document goes through here, whichever
+// transport it arrived by, so there is one parse and one schema check.
+func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, error) {
 
 	// Parse YAML into a map (for fragment resolution)
 	var rawConfig map[string]interface{}
@@ -50,13 +57,13 @@ func LoadRouteConfig(path string) (*RouteConfig, error) {
 	}
 
 	// First, resolve named imports (imports: directive with fragment: references)
-	namedResolved, unusedImports, err := ResolveNamedImportsDetailed(rawConfig, filepath.Dir(path))
+	namedResolved, unusedImports, err := ResolveNamedImportsDetailed(rawConfig, dir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve named imports: %w", err)
 	}
 
 	// Then resolve $import directives (legacy fragment file merge)
-	resolver := NewFragmentResolver(filepath.Dir(path))
+	resolver := NewFragmentResolver(dir)
 	resolvedConfig, err := resolver.ResolveImports(namedResolved)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve imports: %w", err)
