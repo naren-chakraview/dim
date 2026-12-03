@@ -6,10 +6,15 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
+
+// ErrTransient marks an exchange failure that may succeed on retry, such as an unavailable
+// token service. Any other exchange error is permanent: the same input fails the same way.
+var ErrTransient = errors.New("transient token exchange failure")
 
 // TokenExchanger performs OAuth 2.0 token exchange for OBO (On-Behalf-Of) flows (M1.3.2)
 type TokenExchanger struct {

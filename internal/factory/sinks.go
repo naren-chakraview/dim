@@ -361,9 +361,10 @@ func (c *channelSink) Start(ctx context.Context) error {
 			return nil
 		}
 		if err := c.write(ctx, msg); err != nil {
-			attempts := 0
+			// A sink that retries reports its count. Any other sink made one attempt: the write.
+			attempts := 1
 			var de *deliveryError
-			if errors.As(err, &de) {
+			if errors.As(err, &de) && de.attempts > 0 {
 				attempts = de.attempts
 			}
 			log.Printf("[ERROR] sink %q: delivery failed after %d attempt(s) (correlation_id=%s): %v", c.name, attempts, msg.Metadata.CorrelationID, err)

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand"
 	"net/http"
 	"strings"
@@ -23,6 +24,15 @@ import (
 // more than this is treated as asking for this.
 const maxRetryAfter = 5 * time.Minute
 
+// maxRetryAfterSeconds is the largest seconds count that converts to a Duration without wrapping.
+const maxRetryAfterSeconds = int64(math.MaxInt64 / int64(time.Second))
+
+// tokenExchanger exchanges a caller's token for one scoped to the downstream service.
+// *obo.TokenExchanger satisfies it; tests substitute a scripted exchanger.
+type tokenExchanger interface {
+	Exchange(ctx context.Context, req *obo.ExchangeRequest) (*obo.ExchangeResponse, error)
+}
+
 // HTTPSink implements the Sink interface for HTTP endpoints with OBO support (M1.3.3)
 // and with retries for transient failures (M7.1).
 type HTTPSink struct {
@@ -33,11 +43,11 @@ type HTTPSink struct {
 	retry          RetryPolicy
 	client         *http.Client
 	timeout        time.Duration
-	tokenExchanger *obo.TokenExchanger // For OBO (M1.3.3)
-	oboScope       string              // OBO scope (e.g., "read:orders")
-	oboAudience    string              // OBO audience (e.g., "api.internal")
-	oboTTL         int                 // OBO token TTL in seconds
-	routeVersion   string              // Current route version for OBO token claims
+	tokenExchanger tokenExchanger // For OBO (M1.3.3)
+	oboScope       string         // OBO scope (e.g., "read:orders")
+	oboAudience    string         // OBO audience (e.g., "api.internal")
+	oboTTL         int            // OBO token TTL in seconds
+	routeVersion   string         // Current route version for OBO token claims
 }
 
 // RetryPolicy controls how a failed delivery is retried. A message is attempted at most
@@ -221,7 +231,8 @@ func (s *HTTPSink) attempt(ctx context.Context, msg *engine.Message, body []byte
 			TTL:           s.oboTTL,
 		})
 		if err != nil {
-			return attemptOutcome{err: fmt.Errorf("OBO token exchange failed: %w", err)}
+			// Only a transient exchange failure is worth another attempt; the exchange is redone then.
+			return attemptOutcome{err: fmt.Errorf("OBO token exchange failed: %w", err), retryable: errors.Is(err, obo.ErrTransient)}
 		}
 		authHeader = "Bearer " + exchangeResp.AccessToken
 	} else if msg.Metadata.Principal != nil && msg.Metadata.Principal.Token != "" {
@@ -311,6 +322,10 @@ func parseRetryAfter(v string, now time.Time) (time.Duration, bool) {
 		return 0, false
 	}
 	if secs, err := parseNonNegativeInt(v); err == nil {
+		// Saturate before converting: a count too large for a Duration must not wrap.
+		if secs > maxRetryAfterSeconds {
+			return time.Duration(math.MaxInt64), true
+		}
 		return time.Duration(secs) * time.Second, true
 	}
 	if t, err := http.ParseTime(v); err == nil {
@@ -331,6 +346,9 @@ func parseNonNegativeInt(s string) (int64, error) {
 	for _, r := range s {
 		if r < '0' || r > '9' {
 			return 0, errors.New("not a number")
+		}
+		if n > (math.MaxInt64-int64(r-'0'))/10 {
+			return math.MaxInt64, nil
 		}
 		n = n*10 + int64(r-'0')
 	}
