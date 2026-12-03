@@ -1,0 +1,24 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "312"
+  },
+  "status": "succeeded",
+  "date": "2026-01-12",
+  "currency": "USD",
+  "amount_minor": 50000,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "58",
+    "name": "Acme Ltd"
+  },
+  "applied_to": [
+    {
+      "invoice": {
+        "system": "quickbooks-online",
+        "id": "145"
+      },
+      "amount_minor": 50000
+    }
+  ]
+}

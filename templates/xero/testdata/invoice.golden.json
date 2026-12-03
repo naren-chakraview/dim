@@ -1,0 +1,35 @@
+{
+  "source": {
+    "system": "xero",
+    "id": "7f3c2a10-5b1e-4d0a-9e61-3c2b8a7d1f00"
+  },
+  "number": "INV-1001",
+  "status": "open",
+  "issue_date": "2026-01-05",
+  "due_date": "2026-02-04",
+  "currency": "USD",
+  "customer": {
+    "system": "xero",
+    "id": "a1d4e6f2-8c3b-4e7a-b5d9-0f2e1c4a6b88",
+    "name": "Acme Ltd"
+  },
+  "lines": [
+    {
+      "description": "Consulting, 10h",
+      "quantity": 10,
+      "unit_amount_minor": 15000,
+      "amount_minor": 150000
+    },
+    {
+      "description": "Hosting, January",
+      "quantity": 1,
+      "unit_amount_minor": 4950,
+      "amount_minor": 4950
+    }
+  ],
+  "subtotal_minor": 154950,
+  "tax_minor": 15495,
+  "total_minor": 170445,
+  "amount_paid_minor": 50000,
+  "amount_due_minor": 120445
+}

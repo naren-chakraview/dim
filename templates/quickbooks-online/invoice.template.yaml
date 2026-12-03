@@ -1,0 +1,39 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+template: 1
+vendor: quickbooks-online
+resource: invoice
+canonical: invoice.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20Invoice
+  records_path: QueryResponse.Invoice
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "number": DocNumber,
+    "status": Balance = 0 ? "paid" : "open",
+    "issue_date": TxnDate,
+    "due_date": DueDate,
+    "currency": CurrencyRef.value,
+    "customer": {"system": "quickbooks-online", "id": CustomerRef.value, "name": CustomerRef.name},
+    "lines": Line[DetailType = "SalesItemLineDetail"].{
+      "description": Description,
+      "quantity": SalesItemLineDetail.Qty,
+      "unit_amount_minor": $round(SalesItemLineDetail.UnitPrice * 100),
+      "amount_minor": $round(Amount * 100)
+    },
+    "subtotal_minor": $round($sum(Line[DetailType = "SalesItemLineDetail"].Amount) * 100),
+    "tax_minor": $round(TxnTaxDetail.TotalTax * 100),
+    "total_minor": $round(TotalAmt * 100),
+    "amount_paid_minor": $round((TotalAmt - Balance) * 100),
+    "amount_due_minor": $round(Balance * 100)
+  }

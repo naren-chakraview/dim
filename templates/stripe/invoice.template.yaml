@@ -1,0 +1,37 @@
+# Stripe template. Source config is an outline: Stripe's list paging uses has_more with
+# starting_after, which the REST source's cursor mode does not read, so this template is not
+# runnable as a route until that is added.
+# Auth: a restricted API key, a non-OAuth secret, held in an existing provider (not the broker).
+template: 1
+vendor: stripe
+resource: invoice
+canonical: invoice.v1
+source:
+  type: rest
+  url: https://api.stripe.com/v1/invoices
+  records_path: data
+  id_field: id
+  modified_field: created
+auth:
+  bearer: "${SECRET:stripe-api-key}"
+mapping: |
+  body.{
+    "source": {"system": "stripe", "id": id},
+    "number": number,
+    "status": status,
+    "issue_date": $fromMillis(created * 1000, '[Y0001]-[M01]-[D01]'),
+    "due_date": due_date ? $fromMillis(due_date * 1000, '[Y0001]-[M01]-[D01]') : null,
+    "currency": $uppercase(currency),
+    "customer": {"system": "stripe", "id": customer, "name": customer_name},
+    "lines": lines.data.{
+      "description": description,
+      "quantity": quantity,
+      "unit_amount_minor": price.unit_amount,
+      "amount_minor": amount
+    },
+    "subtotal_minor": subtotal,
+    "tax_minor": tax ? tax : 0,
+    "total_minor": total,
+    "amount_paid_minor": amount_paid,
+    "amount_due_minor": amount_due
+  }

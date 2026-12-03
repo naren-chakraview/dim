@@ -1,0 +1,29 @@
+{
+  "Id": "312",
+  "TxnDate": "2026-01-12",
+  "TotalAmt": 500.0,
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "CustomerRef": {
+    "value": "58",
+    "name": "Acme Ltd"
+  },
+  "PaymentRefNum": "CHK-88121",
+  "Line": [
+    {
+      "Amount": 500.0,
+      "LinkedTxn": [
+        {
+          "TxnId": "145",
+          "TxnType": "Invoice"
+        }
+      ]
+    }
+  ],
+  "MetaData": {
+    "CreateTime": "2026-01-12T14:02:00-08:00",
+    "LastUpdatedTime": "2026-01-12T14:02:00-08:00"
+  }
+}

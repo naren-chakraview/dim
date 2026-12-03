@@ -1,0 +1,16 @@
+{
+  "Id": "58",
+  "DisplayName": "Acme Ltd",
+  "CompanyName": "Acme Ltd",
+  "Active": true,
+  "PrimaryEmailAddr": {
+    "Address": "ap@example.com"
+  },
+  "PrimaryPhone": {
+    "FreeFormNumber": "+1 5550100"
+  },
+  "MetaData": {
+    "CreateTime": "2025-06-02T10:00:00-07:00",
+    "LastUpdatedTime": "2026-01-02T08:30:00-08:00"
+  }
+}

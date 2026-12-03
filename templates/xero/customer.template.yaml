@@ -1,0 +1,26 @@
+# Xero template. Source config is an outline: the xero-tenant-id header is set per tenant when the
+# route is created, and Xero's If-Modified-Since header is not expressed by the REST source's query
+# modified_param, so incremental reads are not configured here. Not runnable as a route yet.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+template: 1
+vendor: xero
+resource: customer
+canonical: customer.v1
+source:
+  type: rest
+  url: https://api.xero.com/api.xro/2.0/Contacts
+  records_path: Contacts
+  id_field: ContactID
+  modified_field: UpdatedDateUTC
+  headers: {xero-tenant-id: "{tenant_id}"}
+auth:
+  broker:
+    connection: xero
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  body.{
+    "source": {"system": "xero", "id": ContactID},
+    "name": Name,
+    "email": EmailAddress ? EmailAddress : null,
+    "phone": Phones[PhoneType = "DEFAULT"] ? "+" & Phones[PhoneType = "DEFAULT"].PhoneCountryCode & " " & Phones[PhoneType = "DEFAULT"].PhoneNumber : null
+  }

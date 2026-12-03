@@ -1,0 +1,62 @@
+{
+  "Id": "145",
+  "SyncToken": "2",
+  "DocNumber": "INV-1001",
+  "TxnDate": "2026-01-05",
+  "DueDate": "2026-02-04",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "CustomerRef": {
+    "value": "58",
+    "name": "Acme Ltd"
+  },
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Consulting, 10h",
+      "Amount": 1500.0,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "1",
+          "name": "Services"
+        },
+        "Qty": 10,
+        "UnitPrice": 150.0
+      }
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Description": "Hosting, January",
+      "Amount": 49.5,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "2",
+          "name": "Hosting"
+        },
+        "Qty": 1,
+        "UnitPrice": 49.5
+      }
+    },
+    {
+      "LineNum": 0,
+      "Amount": 1549.5,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    }
+  ],
+  "TxnTaxDetail": {
+    "TotalTax": 154.95
+  },
+  "TotalAmt": 1704.45,
+  "Balance": 1204.45,
+  "MetaData": {
+    "CreateTime": "2026-01-05T09:12:00-08:00",
+    "LastUpdatedTime": "2026-01-20T10:15:00-08:00"
+  }
+}

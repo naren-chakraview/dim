@@ -1,0 +1,38 @@
+{
+  "Type": "ACCREC",
+  "InvoiceID": "7f3c2a10-5b1e-4d0a-9e61-3c2b8a7d1f00",
+  "InvoiceNumber": "INV-1001",
+  "Reference": "PO 4471",
+  "Status": "AUTHORISED",
+  "Date": "2026-01-05T00:00:00",
+  "DueDate": "2026-02-04T00:00:00",
+  "CurrencyCode": "USD",
+  "Contact": {
+    "ContactID": "a1d4e6f2-8c3b-4e7a-b5d9-0f2e1c4a6b88",
+    "Name": "Acme Ltd"
+  },
+  "LineItems": [
+    {
+      "Description": "Consulting, 10h",
+      "Quantity": 10,
+      "UnitAmount": 150.0,
+      "TaxType": "OUTPUT",
+      "TaxAmount": 150.0,
+      "LineAmount": 1500.0
+    },
+    {
+      "Description": "Hosting, January",
+      "Quantity": 1,
+      "UnitAmount": 49.5,
+      "TaxType": "OUTPUT",
+      "TaxAmount": 4.95,
+      "LineAmount": 49.5
+    }
+  ],
+  "SubTotal": 1549.5,
+  "TotalTax": 154.95,
+  "Total": 1704.45,
+  "AmountDue": 1204.45,
+  "AmountPaid": 500.0,
+  "UpdatedDateUTC": "2026-01-20T18:15:00"
+}

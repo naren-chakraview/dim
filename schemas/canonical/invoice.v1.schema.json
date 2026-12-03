@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/invoice.v1.schema.json",
+  "title": "Invoice",
+  "description": "Standard invoice, version 1. Money fields are integer minor units of the currency (cents for USD). Vendor identity is carried in source and customer.system/id only.",
+  "type": "object",
+  "required": [
+    "source",
+    "number",
+    "status",
+    "issue_date",
+    "currency",
+    "customer",
+    "lines",
+    "subtotal_minor",
+    "tax_minor",
+    "total_minor",
+    "amount_paid_minor",
+    "amount_due_minor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "object",
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "number": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-facing invoice number."
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "open",
+        "paid",
+        "void",
+        "uncollectible"
+      ]
+    },
+    "issue_date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Invoice date."
+    },
+    "due_date": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Payment due date."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217 currency code."
+    },
+    "customer": {
+      "type": "object",
+      "description": "The customer billed. The customer is identified by its own source system and id.",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "description": "Billed lines, in invoice order. Vendor subtotal and tax rows are not lines.",
+      "items": {
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit_amount_minor",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_amount_minor": {
+            "type": "integer",
+            "description": "Price per unit, minor units."
+          },
+          "amount_minor": {
+            "type": "integer",
+            "description": "Line total before tax, minor units."
+          }
+        }
+      }
+    },
+    "subtotal_minor": {
+      "type": "integer",
+      "description": "Sum of line amounts before tax."
+    },
+    "tax_minor": {
+      "type": "integer",
+      "description": "Total tax."
+    },
+    "total_minor": {
+      "type": "integer",
+      "description": "subtotal + tax."
+    },
+    "amount_paid_minor": {
+      "type": "integer",
+      "description": "Amount already paid."
+    },
+    "amount_due_minor": {
+      "type": "integer",
+      "description": "total - amount paid."
+    }
+  }
+}

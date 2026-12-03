@@ -1,0 +1,18 @@
+{
+  "id": "ch_3Q1xYz2eZvKYlo2C0a1b2c3d",
+  "object": "charge",
+  "amount": 50000,
+  "amount_refunded": 0,
+  "currency": "usd",
+  "created": 1768176000,
+  "customer": "cus_Q9xY1aBcD2eF3g",
+  "invoice": "in_1Q1xYz2eZvKYlo2C9z8y7x6w",
+  "description": "Payment for INV-1001",
+  "status": "succeeded",
+  "paid": true,
+  "receipt_email": null,
+  "billing_details": {
+    "name": "Acme Ltd",
+    "email": "ap@example.com"
+  }
+}

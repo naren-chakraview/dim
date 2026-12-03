@@ -1,0 +1,31 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+template: 1
+vendor: quickbooks-online
+resource: payment
+canonical: payment.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20Payment
+  records_path: QueryResponse.Payment
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "status": "succeeded",
+    "date": TxnDate,
+    "currency": CurrencyRef.value,
+    "amount_minor": $round(TotalAmt * 100),
+    "customer": {"system": "quickbooks-online", "id": CustomerRef.value, "name": CustomerRef.name},
+    "applied_to": [Line[LinkedTxn[TxnType = "Invoice"]].{
+      "invoice": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Invoice"].TxnId},
+      "amount_minor": $round(Amount * 100)
+    }]
+  }
