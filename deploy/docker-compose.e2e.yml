@@ -119,6 +119,21 @@ services:
     networks:
       - dim-e2e
 
+  # Message broker: RabbitMQ (AMQP 0-9-1). Used by the amqp source/sink live tests.
+  rabbitmq:
+    image: rabbitmq:3.13-alpine
+    container_name: dim-e2e-rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+    networks:
+      - dim-e2e
+
   # Metrics: Prometheus
   prometheus:
     image: prom/prometheus:v2.40.0

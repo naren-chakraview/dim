@@ -145,14 +145,14 @@ func extractIntentSignals(intent string) IntentSignals {
 
 	// Extract source type. Only adapter types the route schema accepts are
 	// produced; the keyword check is the same for sources and sinks.
-	adapterTypes, err := SchemaAdapterTypes()
+	sourceTypes, sinkTypes, err := SchemaDirectionTypes()
 	if err != nil {
-		adapterTypes = nil // schema problems are reported by GetCapabilities/validate, not here
+		sourceTypes, sinkTypes = nil, nil // schema problems are reported by GetCapabilities/validate, not here
 	}
 	if strings.Contains(intentLower, "webhook") || strings.Contains(intentLower, "request") || strings.Contains(intentLower, "http") {
 		signals.SourceType = "http"
 	} else {
-		for _, t := range adapterTypes {
+		for _, t := range sourceTypes {
 			if strings.Contains(intentLower, t) {
 				signals.SourceType = t
 				break
@@ -161,7 +161,7 @@ func extractIntentSignals(intent string) IntentSignals {
 	}
 
 	// Extract sink type (only schema-valid adapter types)
-	for _, sinkType := range adapterTypes {
+	for _, sinkType := range sinkTypes {
 		if strings.Contains(intentLower, sinkType) {
 			signals.SinkType = sinkType
 			break

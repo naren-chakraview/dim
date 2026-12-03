@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/naren-chakraview/dim/schemas"
@@ -55,12 +56,18 @@ func BuildCapabilities(schemaJSON []byte, filterType string) ([]Capability, erro
 	caps := []Capability{}
 
 	if filterType == "" || filterType == "adapter" {
-		adapters, err := schemaAdapterTypes(defs)
+		sourceTypes, sinkTypes, err := schemaDirectionTypes(defs)
 		if err != nil {
 			return nil, err
 		}
-		for _, adapter := range adapters {
+		// An adapter is served only in the directions its own enum allows: sftp is a
+		// source, so it gets a source entry and no sink entry.
+		allowed := map[string]map[string]bool{"source": toSet(sourceTypes), "sink": toSet(sinkTypes)}
+		for _, adapter := range unionOf(sourceTypes, sinkTypes) {
 			for _, dir := range []string{"source", "sink"} {
+				if !allowed[dir][adapter] {
+					continue
+				}
 				def, ok := defs[dir]
 				if !ok {
 					return nil, fmt.Errorf("route schema has no %q definition", dir)
@@ -138,33 +145,50 @@ func BuildCapabilities(schemaJSON []byte, filterType string) ([]Capability, erro
 	return caps, nil
 }
 
-// SchemaAdapterTypes returns the adapter type names the route schema accepts
-// for sources and sinks. Callers that validate adapter names should use this
-// instead of a local list.
+// SchemaAdapterTypes returns every adapter type name the route schema accepts, for
+// sources or sinks, sorted and de-duplicated. Use SchemaDirectionTypes when the
+// direction matters: a type can be a source without being a sink (sftp).
 func SchemaAdapterTypes() ([]string, error) {
+	sources, sinks, err := SchemaDirectionTypes()
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var union []string
+	for _, t := range append(append([]string(nil), sources...), sinks...) {
+		if !seen[t] {
+			seen[t] = true
+			union = append(union, t)
+		}
+	}
+	sort.Strings(union)
+	return union, nil
+}
+
+// SchemaDirectionTypes returns the source and sink type names the route schema accepts.
+// The two lists may differ: sftp is a source type (the file adapter's SFTP mode) and
+// is not a sink type.
+func SchemaDirectionTypes() (sources, sinks []string, err error) {
 	var schema struct {
 		Definitions map[string]map[string]interface{} `json:"definitions"`
 	}
 	if err := json.Unmarshal(schemas.RouteSchema, &schema); err != nil {
-		return nil, fmt.Errorf("parse route schema: %w", err)
+		return nil, nil, fmt.Errorf("parse route schema: %w", err)
 	}
-	return schemaAdapterTypes(schema.Definitions)
+	return schemaDirectionTypes(schema.Definitions)
 }
 
-// schemaAdapterTypes reads the source and sink "type" enums and requires them to match.
-func schemaAdapterTypes(defs map[string]map[string]interface{}) ([]string, error) {
-	src, err := enumOf(defs, "source")
+// schemaDirectionTypes reads the source and sink "type" enums.
+func schemaDirectionTypes(defs map[string]map[string]interface{}) (sources, sinks []string, err error) {
+	sources, err = enumOf(defs, "source")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	snk, err := enumOf(defs, "sink")
+	sinks, err = enumOf(defs, "sink")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if strings.Join(src, ",") != strings.Join(snk, ",") {
-		return nil, fmt.Errorf("source adapter enum %v does not match sink adapter enum %v", src, snk)
-	}
-	return src, nil
+	return sources, sinks, nil
 }
 
 func enumOf(defs map[string]map[string]interface{}, dir string) ([]string, error) {
@@ -205,4 +229,27 @@ func cloneSchemaMap(in map[string]interface{}) (map[string]interface{}, error) {
 func stringField(m map[string]interface{}, key string) string {
 	s, _ := m[key].(string)
 	return s
+}
+
+// toSet returns the members of list as a set.
+func toSet(list []string) map[string]bool {
+	set := make(map[string]bool, len(list))
+	for _, s := range list {
+		set[s] = true
+	}
+	return set
+}
+
+// unionOf returns the sorted, de-duplicated union of two lists.
+func unionOf(a, b []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range append(append([]string(nil), a...), b...) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

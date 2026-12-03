@@ -144,8 +144,10 @@ func TestServedCatalogCounts(t *testing.T) {
 	for _, c := range resp.Capabilities {
 		counts[c.Type]++
 	}
-	if counts["adapter"] != 14 || counts["step"] != 9 || counts["eip"] != 4 {
-		t.Errorf("counts = %v, want adapter=14 step=9 eip=4", counts)
+	// 7 source types (http, file, sftp, s3, kafka, amqp, database) + 6 sink types
+	// (sftp is not a sink) = 13 adapter entries.
+	if counts["adapter"] != 13 || counts["step"] != 9 || counts["eip"] != 4 {
+		t.Errorf("counts = %v, want adapter=13 step=9 eip=4", counts)
 	}
 }
 

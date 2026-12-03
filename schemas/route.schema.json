@@ -114,14 +114,13 @@
           "enum": [
             "http",
             "file",
-            "sftp",
             "s3",
             "kafka",
             "amqp",
             "database"
           ],
           "title": "Sink Type",
-          "description": "The adapter type for this sink (one of the implemented adapters: http, file, sftp, s3, kafka, amqp, database)"
+          "description": "The adapter type for this sink (one of: http, file, s3, kafka, amqp, database). Must match the factory's buildable sink types; a test enforces this."
         },
         "path": {
           "type": "string",
