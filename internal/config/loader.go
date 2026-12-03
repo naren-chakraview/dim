@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"gopkg.in/yaml.v3"
@@ -81,6 +82,11 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, error) {
 		return nil, fmt.Errorf("failed to parse resolved YAML: %w", err)
 	}
 
+	// Observability is refused on unknown keys before the typed validation below.
+	if err := validateObservabilityBlock(resolvedConfig); err != nil {
+		return nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
 	// Restore the original imports list for validation purposes
 	config.Imports = originalImports
 	config.UnusedImports = unusedImports
@@ -133,13 +139,9 @@ func validateRouteConfig(config *RouteConfig) error {
 
 // loadSchema loads the JSON Schema from the embedded or file-based schema
 func loadSchema() (*jsonschema.Schema, error) {
-	// Try to load from standard location relative to go module root
-	// For now, we'll compile the schema directly from the file system
-	schemaPath := filepath.Join(getSchemaDir(), "route.schema.json")
-
-	data, err := os.ReadFile(schemaPath)
+	data, err := readSchemaBytes()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read schema file at %s: %w", schemaPath, err)
+		return nil, err
 	}
 
 	// Parse and compile the schema
@@ -154,6 +156,54 @@ func loadSchema() (*jsonschema.Schema, error) {
 	}
 
 	return schema, nil
+}
+
+// readSchemaBytes reads the route schema file from the schemas directory.
+func readSchemaBytes() ([]byte, error) {
+	schemaPath := filepath.Join(getSchemaDir(), "route.schema.json")
+	data, err := os.ReadFile(schemaPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read schema file at %s: %w", schemaPath, err)
+	}
+	return data, nil
+}
+
+// validateObservabilityBlock checks the raw observability block against its schema. The typed
+// struct drops keys it does not know, so a typo such as "enabeld" would otherwise disable metrics
+// with no error. Only this block is checked here; the rest of the route config is still validated
+// through the typed struct.
+func validateObservabilityBlock(doc map[string]interface{}) error {
+	block, ok := doc["observability"]
+	if !ok {
+		return nil
+	}
+	data, err := readSchemaBytes()
+	if err != nil {
+		return err
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("route.schema.json", bytes.NewReader(data)); err != nil {
+		return fmt.Errorf("failed to parse schema: %w", err)
+	}
+	if err := compiler.AddResource("observability.json", strings.NewReader(`{"$ref": "route.schema.json#/properties/observability"}`)); err != nil {
+		return fmt.Errorf("failed to add observability schema: %w", err)
+	}
+	schema, err := compiler.Compile("observability.json")
+	if err != nil {
+		return fmt.Errorf("failed to compile observability schema: %w", err)
+	}
+	jsonData, err := json.Marshal(block)
+	if err != nil {
+		return fmt.Errorf("observability: %w", err)
+	}
+	var obj interface{}
+	if err := json.Unmarshal(jsonData, &obj); err != nil {
+		return fmt.Errorf("observability: %w", err)
+	}
+	if err := schema.Validate(obj); err != nil {
+		return fmt.Errorf("observability: schema validation error: %w", err)
+	}
+	return nil
 }
 
 // getSchemaDir returns the path to the schemas directory
