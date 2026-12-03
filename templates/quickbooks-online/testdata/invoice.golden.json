@@ -1,0 +1,35 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "145"
+  },
+  "number": "INV-1001",
+  "status": "open",
+  "issue_date": "2026-01-05",
+  "due_date": "2026-02-04",
+  "currency": "USD",
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "58",
+    "name": "Acme Ltd"
+  },
+  "lines": [
+    {
+      "description": "Consulting, 10h",
+      "quantity": 10,
+      "unit_amount_minor": 15000,
+      "amount_minor": 150000
+    },
+    {
+      "description": "Hosting, January",
+      "quantity": 1,
+      "unit_amount_minor": 4950,
+      "amount_minor": 4950
+    }
+  ],
+  "subtotal_minor": 154950,
+  "tax_minor": 15495,
+  "total_minor": 170445,
+  "amount_paid_minor": 50000,
+  "amount_due_minor": 120445
+}

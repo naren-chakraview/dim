@@ -1,0 +1,19 @@
+{
+  "PaymentID": "b2f1c3d4-0a9e-4f7b-8c21-5d6e7f809a1b",
+  "Date": "2026-01-12T00:00:00",
+  "Amount": 500.0,
+  "CurrencyRate": 1,
+  "Reference": "CHK-88121",
+  "PaymentType": "ACCRECPAYMENT",
+  "Status": "AUTHORISED",
+  "Invoice": {
+    "InvoiceID": "7f3c2a10-5b1e-4d0a-9e61-3c2b8a7d1f00",
+    "InvoiceNumber": "INV-1001",
+    "CurrencyCode": "USD",
+    "Contact": {
+      "ContactID": "a1d4e6f2-8c3b-4e7a-b5d9-0f2e1c4a6b88",
+      "Name": "Acme Ltd"
+    }
+  },
+  "UpdatedDateUTC": "2026-01-12T09:00:00"
+}

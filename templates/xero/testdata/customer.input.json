@@ -1,0 +1,23 @@
+{
+  "ContactID": "a1d4e6f2-8c3b-4e7a-b5d9-0f2e1c4a6b88",
+  "ContactStatus": "ACTIVE",
+  "Name": "Acme Ltd",
+  "EmailAddress": "ap@example.com",
+  "IsCustomer": true,
+  "IsSupplier": false,
+  "Phones": [
+    {
+      "PhoneType": "DEFAULT",
+      "PhoneNumber": "5550100",
+      "PhoneAreaCode": "",
+      "PhoneCountryCode": "1"
+    },
+    {
+      "PhoneType": "MOBILE",
+      "PhoneNumber": "5550199",
+      "PhoneAreaCode": "",
+      "PhoneCountryCode": "1"
+    }
+  ],
+  "UpdatedDateUTC": "2026-01-02T16:30:00"
+}

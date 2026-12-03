@@ -1,0 +1,27 @@
+# Stripe template. Source config is an outline: Stripe's list paging uses has_more with
+# starting_after, which the REST source's cursor mode does not read, so this template is not
+# runnable as a route until that is added.
+# Auth: a restricted API key, a non-OAuth secret, held in an existing provider (not the broker).
+# Amounts are gross: a partial refund does not reduce amount_minor.
+template: 1
+vendor: stripe
+resource: payment
+canonical: payment.v1
+source:
+  type: rest
+  url: https://api.stripe.com/v1/charges
+  records_path: data
+  id_field: id
+  modified_field: created
+auth:
+  bearer: "${SECRET:stripe-api-key}"
+mapping: |
+  body.{
+    "source": {"system": "stripe", "id": id},
+    "status": status = "succeeded" ? (amount_refunded >= amount ? "reversed" : "succeeded") : (status = "pending" ? "pending" : "failed"),
+    "date": $fromMillis(created * 1000, '[Y0001]-[M01]-[D01]'),
+    "currency": $uppercase(currency),
+    "amount_minor": amount,
+    "customer": customer ? {"system": "stripe", "id": customer, "name": billing_details.name} : null,
+    "applied_to": invoice ? [{"invoice": {"system": "stripe", "id": invoice}, "amount_minor": amount}] : []
+  }

@@ -1,0 +1,40 @@
+{
+  "id": "in_1Q1xYz2eZvKYlo2C9z8y7x6w",
+  "object": "invoice",
+  "number": "INV-1001",
+  "status": "paid",
+  "created": 1767571200,
+  "due_date": 1770163200,
+  "currency": "usd",
+  "customer": "cus_Q9xY1aBcD2eF3g",
+  "customer_name": "Acme Ltd",
+  "customer_email": "ap@example.com",
+  "subtotal": 154950,
+  "tax": 15495,
+  "total": 170445,
+  "amount_paid": 170445,
+  "amount_due": 0,
+  "lines": {
+    "object": "list",
+    "data": [
+      {
+        "id": "il_1Q1xYz2eZvKYlo2C",
+        "description": "Consulting, 10h",
+        "quantity": 10,
+        "amount": 150000,
+        "price": {
+          "unit_amount": 15000
+        }
+      },
+      {
+        "id": "il_2Q1xYz2eZvKYlo2C",
+        "description": "Hosting, January",
+        "quantity": 1,
+        "amount": 4950,
+        "price": {
+          "unit_amount": 4950
+        }
+      }
+    ]
+  }
+}

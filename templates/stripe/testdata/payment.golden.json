@@ -1,0 +1,24 @@
+{
+  "source": {
+    "system": "stripe",
+    "id": "ch_3Q1xYz2eZvKYlo2C0a1b2c3d"
+  },
+  "status": "succeeded",
+  "date": "2026-01-12",
+  "currency": "USD",
+  "amount_minor": 50000,
+  "customer": {
+    "system": "stripe",
+    "id": "cus_Q9xY1aBcD2eF3g",
+    "name": "Acme Ltd"
+  },
+  "applied_to": [
+    {
+      "invoice": {
+        "system": "stripe",
+        "id": "in_1Q1xYz2eZvKYlo2C9z8y7x6w"
+      },
+      "amount_minor": 50000
+    }
+  ]
+}
