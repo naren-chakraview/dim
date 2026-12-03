@@ -41,6 +41,11 @@ type Metadata struct {
 	// Stage is the current step in the pipeline (for debugging/observability)
 	Stage string `json:"stage,omitempty"`
 
+	// ExecutedBy is the name of the route whose executor produced this message. It is set
+	// on executor output and is never serialized: a sink that fails to deliver the message
+	// uses it to find the route's error path (M7.1).
+	ExecutedBy string `json:"-"`
+
 	// Principal is the authenticated caller (if available)
 	Principal *Principal `json:"principal,omitempty"`
 

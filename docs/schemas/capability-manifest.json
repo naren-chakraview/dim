@@ -65,15 +65,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -82,6 +116,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -168,15 +208,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -185,6 +259,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -271,15 +351,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -288,6 +402,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -374,15 +494,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -391,6 +545,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -477,15 +637,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -494,6 +688,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -580,15 +780,49 @@
       "config_schema": {
         "description": "A named message output (HTTP, file, etc.)",
         "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sinks (default: POST)",
             "enum": [
-              "GET",
               "POST",
               "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD"
+              "PATCH"
             ],
             "title": "HTTP Method",
             "type": "string"
@@ -597,6 +831,12 @@
             "description": "Path for file/SFTP sinks",
             "title": "File Path",
             "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
           },
           "type": {
             "enum": [

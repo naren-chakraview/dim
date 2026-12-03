@@ -11,6 +11,9 @@ type Result struct {
 	Message *engine.Message
 	Error   error
 	Success bool
+	// Attempts is how many times the sink tried to deliver the message (0 if it did
+	// not try, e.g. the body could not be encoded).
+	Attempts int
 }
 
 // Source is the adapter interface for reading messages from external systems.

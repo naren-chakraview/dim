@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/naren-chakraview/dim/internal/authz"
@@ -296,8 +297,22 @@ func (s *HTTPSource) detectRoute(r *http.Request) string {
 // generateHTTPCorrelationID generates a correlation ID for HTTP ingestion.
 // Using the same strategy as the engine's generateCorrelationID
 func generateHTTPCorrelationID() string {
-	return time.Now().UTC().Format("20060102150405000000")
+	// Strictly increasing within this process: two requests in one microsecond get
+	// different IDs. The IDs are idempotency keys, so a repeat would drop a message.
+	for {
+		last := lastCorrelationMicros.Load()
+		next := time.Now().UTC().UnixMicro()
+		if next <= last {
+			next = last + 1
+		}
+		if lastCorrelationMicros.CompareAndSwap(last, next) {
+			t := time.UnixMicro(next).UTC()
+			return t.Format("20060102150405") + fmt.Sprintf("%06d", t.Nanosecond()/1000)
+		}
+	}
 }
+
+var lastCorrelationMicros atomic.Int64
 
 // convertAttributesToClaims converts string attributes map to interface{} claims map
 func convertAttributesToClaims(attrs map[string]string) map[string]interface{} {

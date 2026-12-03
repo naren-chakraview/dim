@@ -2,9 +2,11 @@ package factory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
+	"time"
 
 	"github.com/naren-chakraview/dim/internal/adapters"
 	"github.com/naren-chakraview/dim/internal/adapters/amqp"
@@ -58,6 +60,11 @@ func ValidateSinkTypes(cfg *config.RouteConfig) error {
 		if _, ok := sinkBuilders[typ]; !ok {
 			return fmt.Errorf("sink %q has type %q, which dim cannot build (buildable types: %v)", name, typ, BuildableSinkTypes())
 		}
+		if typ == "http" {
+			if err := checkHTTPSinkOptions(name, cfg.Sinks[name]); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -94,12 +101,21 @@ func sinkDomains(cfg *config.RouteConfig) map[string]string {
 }
 
 // buildSinkAdapter creates the adapter for one configured sink, from its declared type.
-func buildSinkAdapter(ctx context.Context, name string, spec config.SinkSpec, in *engine.Channel, defaultPath, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {
+// dl receives messages whose delivery failed for good; a nil dl means failures are only
+// logged, which is for tests that do not exercise the error path.
+func buildSinkAdapter(ctx context.Context, name string, spec config.SinkSpec, in *engine.Channel, defaultPath, domain string, resolver *secrets.Resolver, dl *deadLetters) (SinkAdapter, error) {
 	build, ok := sinkBuilders[spec.Type]
 	if !ok {
 		return nil, fmt.Errorf("sink %q has type %q, which dim cannot build (buildable types: %v)", name, spec.Type, BuildableSinkTypes())
 	}
-	return build(ctx, name, spec, in, defaultPath, domain, resolver)
+	adapter, err := build(ctx, name, spec, in, defaultPath, domain, resolver)
+	if err != nil {
+		return nil, err
+	}
+	if bridge, ok := adapter.(*channelSink); ok {
+		bridge.dl = dl
+	}
+	return adapter, nil
 }
 
 // resolveSecret resolves ${SECRET:...} references in one sink config value, in the
@@ -112,14 +128,24 @@ func resolveSecret(name, field, value, domain string, resolver *secrets.Resolver
 	return resolved, nil
 }
 
-// resultErr returns the first failed result's error, or nil when every message landed.
+// deliveryError is a failed delivery together with how many attempts the sink made.
+type deliveryError struct {
+	attempts int
+	err      error
+}
+
+func (d *deliveryError) Error() string { return d.err.Error() }
+func (d *deliveryError) Unwrap() error { return d.err }
+
+// resultErr returns the first failed result as a deliveryError, or nil when every message landed.
 func resultErr(results []adapters.Result) error {
 	for _, r := range results {
 		if !r.Success {
-			if r.Error != nil {
-				return r.Error
+			err := r.Error
+			if err == nil {
+				err = fmt.Errorf("sink reported failure without an error")
 			}
-			return fmt.Errorf("sink reported failure without an error")
+			return &deliveryError{attempts: r.Attempts, err: err}
 		}
 	}
 	return nil
@@ -138,20 +164,90 @@ func buildFileSink(_ context.Context, name string, spec config.SinkSpec, in *eng
 }
 
 func buildHTTPSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, _, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {
-	url, err := resolveSecret(name, "url", spec.URL, domain, resolver)
+	opts, err := parseHTTPSinkOptions(name, spec, func(field, value string) (string, error) {
+		return resolveSecret(name, field, value, domain, resolver)
+	})
 	if err != nil {
 		return nil, err
 	}
-	sink, err := http.NewHTTPSink(&http.HTTPSinkConfig{
-		URL:     url,
-		Timeout: intOpt(spec.Extra, "timeout_ms", 0),
-	})
+	sink, err := http.NewHTTPSink(opts)
 	if err != nil {
 		return nil, fmt.Errorf("sink %q: %w", name, err)
 	}
 	return &channelSink{name: name, in: in, write: func(ctx context.Context, msg *engine.Message) error {
 		return resultErr(sink.Write(ctx, []*engine.Message{msg}))
 	}, close: sink.Close}, nil
+}
+
+// checkHTTPSinkOptions validates an HTTP sink's options without resolving secrets. It runs
+// at load, so a bad option is reported by dimd validate rather than at daemon start.
+func checkHTTPSinkOptions(name string, spec config.SinkSpec) error {
+	opts, err := parseHTTPSinkOptions(name, spec, func(_, value string) (string, error) { return value, nil })
+	if err != nil {
+		return err
+	}
+	// Constructing the sink checks the method, URL and retry policy. It makes no request.
+	if _, err := http.NewHTTPSink(opts); err != nil {
+		return fmt.Errorf("sink %q: %w", name, err)
+	}
+	return nil
+}
+
+// parseHTTPSinkOptions reads an HTTP sink's options. resolve turns each secret-capable value
+// into its final form: a real resolver at build time, the identity at validation time.
+// A malformed option is an error, never ignored: a dropped auth block would send unauthenticated.
+func parseHTTPSinkOptions(name string, spec config.SinkSpec, resolve func(field, value string) (string, error)) (*http.HTTPSinkConfig, error) {
+	x := spec.Extra
+	url, err := resolve("url", spec.URL)
+	if err != nil {
+		return nil, err
+	}
+
+	headers := make(map[string]string)
+	if raw, present := x["headers"]; present {
+		m, ok := raw.(map[string]interface{})
+		if !ok {
+			return nil, fmt.Errorf("sink %q: headers must be a map of header name to value", name)
+		}
+		for k, v := range m {
+			str, ok := v.(string)
+			if !ok {
+				return nil, fmt.Errorf("sink %q: header %q must be a string", name, k)
+			}
+			if headers[k], err = resolve("headers."+k, str); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	bearer := ""
+	if raw, present := x["auth"]; present {
+		auth, ok := raw.(map[string]interface{})
+		if !ok {
+			return nil, fmt.Errorf("sink %q: auth must be an object, for example auth: {bearer: ${SECRET:...}}", name)
+		}
+		if bearer, err = resolve("auth.bearer", stringOpt(auth, "bearer", "")); err != nil {
+			return nil, err
+		}
+	}
+
+	// An explicit max_attempts must be a real count; only an absent key takes the default.
+	if _, present := x["max_attempts"]; present && intOpt(x, "max_attempts", 0) < 1 {
+		return nil, fmt.Errorf("sink %q: max_attempts must be at least 1", name)
+	}
+
+	return &http.HTTPSinkConfig{
+		URL:         url,
+		Timeout:     intOpt(x, "timeout_ms", 0),
+		Method:      stringOpt(x, "method", ""),
+		Headers:     headers,
+		BearerToken: bearer,
+		Retry: http.RetryPolicy{
+			MaxAttempts:    intOpt(x, "max_attempts", 0),
+			InitialBackoff: time.Duration(intOpt(x, "initial_backoff_ms", 0)) * time.Millisecond,
+			MaxBackoff:     time.Duration(intOpt(x, "max_backoff_ms", 0)) * time.Millisecond,
+		},
+	}, nil
 }
 
 func buildKafkaSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, _, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {
@@ -246,13 +342,15 @@ func buildAMQPSink(_ context.Context, name string, spec config.SinkSpec, in *eng
 }
 
 // channelSink drives a sink that does not read a channel itself: it receives each
-// message from its input channel and writes it. A failed write is logged; retries
-// and the error path for sinks belong to later milestones (M7.1).
+// message from its input channel and writes it. A delivery that fails for good (the sink
+// has already retried it under its policy) is sent to its route's error path as a
+// dead-letter envelope, so no message is dropped silently (M7.1).
 type channelSink struct {
 	name  string
 	in    *engine.Channel
 	write func(context.Context, *engine.Message) error
 	close func() error
+	dl    *deadLetters
 }
 
 func (c *channelSink) Start(ctx context.Context) error {
@@ -263,7 +361,15 @@ func (c *channelSink) Start(ctx context.Context) error {
 			return nil
 		}
 		if err := c.write(ctx, msg); err != nil {
-			log.Printf("[ERROR] sink %q: write failed (correlation_id=%s): %v", c.name, msg.Metadata.CorrelationID, err)
+			attempts := 0
+			var de *deliveryError
+			if errors.As(err, &de) {
+				attempts = de.attempts
+			}
+			log.Printf("[ERROR] sink %q: delivery failed after %d attempt(s) (correlation_id=%s): %v", c.name, attempts, msg.Metadata.CorrelationID, err)
+			if c.dl != nil {
+				c.dl.route(ctx, c.name, msg, err, attempts)
+			}
 		}
 	}
 }
