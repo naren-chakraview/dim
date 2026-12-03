@@ -22,16 +22,16 @@ mapping: |
     "source": {"system": "xero", "id": InvoiceID},
     "number": InvoiceNumber,
     "status": Status in ["VOIDED", "DELETED"] ? "void" : Status in ["DRAFT", "SUBMITTED"] ? "draft" : (Status = "PAID" or AmountDue = 0) ? "paid" : "open",
-    "issue_date": $substring(Date, 0, 10),
-    "due_date": DueDate ? $substring(DueDate, 0, 10) : null,
+    "issue_date": $substring(DateString, 0, 10),
+    "due_date": DueDateString ? $substring(DueDateString, 0, 10) : null,
     "currency": CurrencyCode,
     "customer": {"system": "xero", "id": Contact.ContactID, "name": Contact.Name},
-    "lines": LineItems.{
+    "lines": $count(LineItems) ? LineItems.{
       "description": Description,
       "quantity": Quantity,
       "unit_amount_minor": $round(UnitAmount * 100),
       "amount_minor": $round(LineAmount * 100)
-    },
+    } : [],
     "subtotal_minor": $round(SubTotal * 100),
     "tax_minor": $round(TotalTax * 100),
     "total_minor": $round(Total * 100),

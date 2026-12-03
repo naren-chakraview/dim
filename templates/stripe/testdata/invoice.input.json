@@ -10,7 +10,6 @@
   "customer_name": "Acme Ltd",
   "customer_email": "ap@example.com",
   "subtotal": 154950,
-  "tax": 15495,
   "total": 170445,
   "amount_paid": 170445,
   "amount_due": 0,
@@ -36,5 +35,11 @@
         }
       }
     ]
-  }
+  },
+  "total_taxes": [
+    {
+      "amount": 15495,
+      "tax_behavior": "exclusive"
+    }
+  ]
 }

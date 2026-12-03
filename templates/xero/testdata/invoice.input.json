@@ -4,8 +4,10 @@
   "InvoiceNumber": "INV-1001",
   "Reference": "PO 4471",
   "Status": "AUTHORISED",
-  "Date": "2026-01-05T00:00:00",
-  "DueDate": "2026-02-04T00:00:00",
+  "Date": "/Date(1767571200000+0000)/",
+  "DateString": "2026-01-05 00:00:00",
+  "DueDate": "/Date(1770163200000+0000)/",
+  "DueDateString": "2026-02-04 00:00:00",
   "CurrencyCode": "USD",
   "Contact": {
     "ContactID": "a1d4e6f2-8c3b-4e7a-b5d9-0f2e1c4a6b88",

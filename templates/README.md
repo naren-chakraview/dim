@@ -15,7 +15,8 @@ Each template maps one vendor resource to a standard (canonical) record. A templ
 
 Golden tests live beside each vendor in `<vendor>/testdata/`: `<resource>.input.json` is the
 vendor record, `<resource>.golden.json` is the expected canonical output. The tests are in
-`internal/templates/templates_test.go`.
+`internal/templates/templates_test.go`; published vendor examples are mapped in
+`internal/templates/published_test.go`.
 
 ## Coverage
 
@@ -29,8 +30,11 @@ Canonical schemas at version 1: `invoice`, `payment`, `customer`.
 
 ## Not yet done
 
-- **Real payloads.** The inputs are synthetic records shaped after each vendor's documented API,
-  scrubbed. They are not captured from vendor sandboxes. See `testdata/README.md` in each vendor.
+- **Real payloads.** The golden inputs are synthetic and not captured from sandboxes. Published vendor
+  examples are now tested too, in `testdata/published/` (labelled unverified; see the README there).
+  Covered: Xero invoice, payment, contact; Stripe invoice (a draft; the charge example is not obtained).
+  Not covered: any QuickBooks Online sample (the Intuit docs pages did not render), and a Stripe charge.
+  Replace with scrubbed sandbox captures when accounts exist.
 - **Runnable as routes.** The `source` settings are outlines. QBO query paging, Xero's
   `If-Modified-Since`, and Stripe's `has_more` cursor are not expressed by the REST source yet.
 - **Canonical schemas** `contact`, `bill`, `vendor`, `order`, `product` are not written.
