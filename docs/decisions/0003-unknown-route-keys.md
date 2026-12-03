@@ -51,7 +51,7 @@ the engine supports them.
 
 **C. Refuse unknown route keys.** Add `additionalProperties: false` to the route definition and
 validate the raw route map, so an unknown key fails the load. Cost: every example with one of these
-keys fails until it is fixed (about 10 route blocks in 5 files), and any production config with a
+keys fails until it is fixed (13 key occurrences in 4 mapping-style example files, plus any in the 6 list-style files), and any production config with a
 typo fails at startup. This is the behaviour the schema's own comment suggests the project wants.
 
 **D. Warn now, refuse later.** Do B first, fix the examples in the same PR, then switch to C once no
