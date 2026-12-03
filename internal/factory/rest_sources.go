@@ -58,6 +58,9 @@ func parseRESTSourceOptions(name string, spec config.SourceSpec, resolve func(fi
 	cfg.IDField = stringOpt(x, "id_field", "")
 	cfg.ModifiedField = stringOpt(x, "modified_field", "")
 	cfg.ModifiedParam = stringOpt(x, "modified_param", "")
+	cfg.ModifiedHeader = stringOpt(x, "modified_header", "")
+	cfg.ModifiedFormat = stringOpt(x, "modified_format", "")
+	cfg.ModifiedOverlap = time.Duration(intOpt(x, "modified_overlap_ms", 0)) * time.Millisecond
 	cfg.StartFrom = stringOpt(x, "start_from", "")
 	if _, present := x["checkpoint"]; present {
 		return cfg, nil, fmt.Errorf("source %q: checkpoint is no longer configurable: the cursor is kept in the instance database (DIM_DATABASE_URL)", name)

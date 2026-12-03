@@ -65,12 +65,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -307,12 +327,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -549,12 +589,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -791,12 +851,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -1033,12 +1113,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -1275,12 +1375,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -1409,12 +1529,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
@@ -1651,12 +1791,32 @@
             "type": "string"
           },
           "modified_field": {
-            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
             "title": "Modified Field (rest)",
             "type": "string"
           },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
           "modified_param": {
-            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
             "title": "Modified-Since Parameter (rest)",
             "type": "string"
           },
