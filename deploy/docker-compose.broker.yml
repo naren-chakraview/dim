@@ -1,0 +1,21 @@
+# Local token broker for developing the broker client (M7.3). Adds a stub broker to the
+# dev stack. It is not the harness's broker, and Nango is not included: Nango belongs to
+# the harness and its image is not pinned here.
+#
+#   docker compose -f deploy/docker-compose.broker.yml up -d broker-stub
+#   export DIM_BROKER_URL=http://127.0.0.1:8082
+#
+# The instance credential the stub accepts is BROKER_STUB_CREDENTIAL. Store the same value
+# in the secret provider as the route's auth.broker.credential reference.
+services:
+  broker-stub:
+    build:
+      context: ..
+      dockerfile: deploy/broker-stub.Dockerfile
+    environment:
+      BROKER_STUB_ADDR: ":8082"
+      BROKER_STUB_CREDENTIAL: ${BROKER_STUB_CREDENTIAL:-dev-instance-credential}
+      BROKER_STUB_CONNECTIONS: xero,stripe
+      BROKER_STUB_REAUTH: stripe
+    ports:
+      - "127.0.0.1:8082:8082"

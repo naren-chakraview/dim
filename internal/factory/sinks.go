@@ -164,11 +164,16 @@ func buildFileSink(_ context.Context, name string, spec config.SinkSpec, in *eng
 }
 
 func buildHTTPSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, _, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {
-	opts, err := parseHTTPSinkOptions(name, spec, func(field, value string) (string, error) {
+	opts, ref, err := parseHTTPSinkOptions(name, spec, func(field, value string) (string, error) {
 		return resolveSecret(name, field, value, domain, resolver)
 	})
 	if err != nil {
 		return nil, err
+	}
+	if ref != nil {
+		if opts.Tokens, err = buildBrokerTokens(name, ref, domain, resolver); err != nil {
+			return nil, err
+		}
 	}
 	sink, err := http.NewHTTPSink(opts)
 	if err != nil {
@@ -182,7 +187,7 @@ func buildHTTPSink(_ context.Context, name string, spec config.SinkSpec, in *eng
 // checkHTTPSinkOptions validates an HTTP sink's options without resolving secrets. It runs
 // at load, so a bad option is reported by dimd validate rather than at daemon start.
 func checkHTTPSinkOptions(name string, spec config.SinkSpec) error {
-	opts, err := parseHTTPSinkOptions(name, spec, func(_, value string) (string, error) { return value, nil })
+	opts, _, err := parseHTTPSinkOptions(name, spec, func(_, value string) (string, error) { return value, nil })
 	if err != nil {
 		return err
 	}
@@ -196,44 +201,50 @@ func checkHTTPSinkOptions(name string, spec config.SinkSpec) error {
 // parseHTTPSinkOptions reads an HTTP sink's options. resolve turns each secret-capable value
 // into its final form: a real resolver at build time, the identity at validation time.
 // A malformed option is an error, never ignored: a dropped auth block would send unauthenticated.
-func parseHTTPSinkOptions(name string, spec config.SinkSpec, resolve func(field, value string) (string, error)) (*http.HTTPSinkConfig, error) {
+func parseHTTPSinkOptions(name string, spec config.SinkSpec, resolve func(field, value string) (string, error)) (*http.HTTPSinkConfig, *brokerRef, error) {
 	x := spec.Extra
 	url, err := resolve("url", spec.URL)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	headers := make(map[string]string)
 	if raw, present := x["headers"]; present {
 		m, ok := raw.(map[string]interface{})
 		if !ok {
-			return nil, fmt.Errorf("sink %q: headers must be a map of header name to value", name)
+			return nil, nil, fmt.Errorf("sink %q: headers must be a map of header name to value", name)
 		}
 		for k, v := range m {
 			str, ok := v.(string)
 			if !ok {
-				return nil, fmt.Errorf("sink %q: header %q must be a string", name, k)
+				return nil, nil, fmt.Errorf("sink %q: header %q must be a string", name, k)
 			}
 			if headers[k], err = resolve("headers."+k, str); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 	}
 
 	bearer := ""
+	var ref *brokerRef
 	if raw, present := x["auth"]; present {
 		auth, ok := raw.(map[string]interface{})
 		if !ok {
-			return nil, fmt.Errorf("sink %q: auth must be an object, for example auth: {bearer: ${SECRET:...}}", name)
+			return nil, nil, fmt.Errorf("sink %q: auth must be an object, for example auth: {bearer: ${SECRET:...}}", name)
 		}
-		if bearer, err = resolve("auth.bearer", stringOpt(auth, "bearer", "")); err != nil {
-			return nil, err
+		if ref, err = brokerRefFrom(name, auth); err != nil {
+			return nil, nil, err
+		}
+		if ref == nil {
+			if bearer, err = resolve("auth.bearer", stringOpt(auth, "bearer", "")); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 
 	// An explicit max_attempts must be a real count; only an absent key takes the default.
 	if _, present := x["max_attempts"]; present && intOpt(x, "max_attempts", 0) < 1 {
-		return nil, fmt.Errorf("sink %q: max_attempts must be at least 1", name)
+		return nil, nil, fmt.Errorf("sink %q: max_attempts must be at least 1", name)
 	}
 
 	return &http.HTTPSinkConfig{
@@ -247,7 +258,7 @@ func parseHTTPSinkOptions(name string, spec config.SinkSpec, resolve func(field,
 			InitialBackoff: time.Duration(intOpt(x, "initial_backoff_ms", 0)) * time.Millisecond,
 			MaxBackoff:     time.Duration(intOpt(x, "max_backoff_ms", 0)) * time.Millisecond,
 		},
-	}, nil
+	}, ref, nil
 }
 
 func buildKafkaSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, _, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {

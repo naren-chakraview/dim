@@ -6,6 +6,7 @@ package rest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	dimhttp "github.com/naren-chakraview/dim/internal/adapters/http"
+	"github.com/naren-chakraview/dim/internal/broker"
 	"github.com/naren-chakraview/dim/internal/engine"
 )
 
@@ -47,7 +49,10 @@ type Config struct {
 	URL         string
 	Headers     map[string]string
 	BearerToken string
-	Query       map[string]string
+	// Tokens supplies a broker token per request (M7.3), in place of BearerToken. A retry
+	// asks for a fresh token.
+	Tokens dimhttp.TokenSource
+	Query  map[string]string
 
 	// Interval is the time between polls (default 5m).
 	Interval time.Duration
@@ -191,7 +196,11 @@ func (s *Source) Start(ctx context.Context) error {
 
 	for {
 		if err := s.poll(ctx); err != nil && ctx.Err() == nil {
-			log.Printf("[WARN] rest source %q: poll failed, retrying at next interval: %v", s.name, err)
+			if errors.Is(err, broker.ErrReauthRequired) {
+				log.Printf("[ERROR] rest source %q: %v; polling stops until the owner reconnects it (retrying at next interval)", s.name, err)
+			} else {
+				log.Printf("[WARN] rest source %q: poll failed, retrying at next interval: %v", s.name, err)
+			}
 		}
 		t := time.NewTimer(s.cfg.Interval)
 		select {
@@ -361,7 +370,20 @@ func (s *Source) get(ctx context.Context, target string) ([]byte, http.Header, e
 		for k, v := range s.cfg.Headers {
 			req.Header.Set(k, v)
 		}
-		if s.cfg.BearerToken != "" {
+		if s.cfg.Tokens != nil {
+			tok, err := s.cfg.Tokens.Token(ctx, attempt > 1)
+			if err != nil {
+				// A transient broker failure is retried like a 5xx; a reconnect-required one is not.
+				if errors.Is(err, broker.ErrTransient) && attempt < policy.MaxAttempts {
+					if err := dimhttp.SleepCtx(ctx, dimhttp.BackoffDelay(policy, attempt, rand.Float64())); err != nil {
+						return nil, nil, err
+					}
+					continue
+				}
+				return nil, nil, fmt.Errorf("broker token: %w", err)
+			}
+			req.Header.Set("Authorization", "Bearer "+tok)
+		} else if s.cfg.BearerToken != "" {
 			req.Header.Set("Authorization", "Bearer "+s.cfg.BearerToken)
 		}
 

@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/naren-chakraview/dim/internal/broker"
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/secrets"
@@ -199,5 +201,39 @@ func TestNonRetryingSinkFailureRecordsOneAttempt(t *testing.T) {
 	}
 	if env.RetryAttempt != 1 {
 		t.Errorf("retry attempt = %d, want 1 (the sink made one attempt)", env.RetryAttempt)
+	}
+}
+
+// A reconnect-required failure reaches the error path with a machine-readable code, so the
+// harness can prompt the owner to reconnect. The text alone is not enough.
+func TestReauthFailureEnvelopeCarriesCode(t *testing.T) {
+	dl := newDeadLetters()
+	errCh := engine.NewChannel("orders-errors", 10)
+	dl.register("orders", errCh)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in := engine.NewChannel("executor-to-output", 10)
+	defer in.Close()
+	sink := &channelSink{name: "output", in: in, dl: dl, write: func(context.Context, *engine.Message) error {
+		return &deliveryError{attempts: 1, err: fmt.Errorf("broker token: %w", &broker.ReauthRequiredError{Connection: "xero"})}
+	}}
+	go func() { _ = sink.Start(ctx) }()
+
+	in.Send(ctx, &engine.Message{Body: map[string]interface{}{"a": 1}, Metadata: engine.Metadata{
+		CorrelationID: "c", ExecutedBy: "orders",
+	}})
+	recvCtx, cancelRecv := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelRecv()
+	got, err := errCh.Recv(recvCtx)
+	if err != nil || got == nil {
+		t.Fatalf("no dead letter arrived: %v", err)
+	}
+	env := got.Body.(*engine.DeadLetterEnvelope)
+	if env.ErrorCode != "reauth_required" {
+		t.Errorf("error_code = %q, want reauth_required", env.ErrorCode)
+	}
+	if !strings.Contains(env.Error, `connection "xero"`) {
+		t.Errorf("error = %q, want it to name the connection", env.Error)
 	}
 }

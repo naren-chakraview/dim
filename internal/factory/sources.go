@@ -137,11 +137,16 @@ func buildSourceAdapter(ctx context.Context, name string, spec config.SourceSpec
 		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
 
 	case "rest":
-		opts, err := parseRESTSourceOptions(name, spec, func(field, value string) (string, error) {
+		opts, ref, err := parseRESTSourceOptions(name, spec, func(field, value string) (string, error) {
 			return resolveSourceSecret(name, field, value, domain, resolver)
 		})
 		if err != nil {
 			return nil, err
+		}
+		if ref != nil {
+			if opts.Tokens, err = buildBrokerTokens(name, ref, domain, resolver); err != nil {
+				return nil, err
+			}
 		}
 		src, err := restsrc.NewSource(name, opts, out)
 		if err != nil {
