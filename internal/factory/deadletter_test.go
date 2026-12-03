@@ -2,6 +2,7 @@ package factory
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -164,5 +165,39 @@ func TestHTTPSinkBearerFromSecretReference(t *testing.T) {
 	}
 	if v := got.Load().(string); v != "Bearer tok-from-store" {
 		t.Errorf("Authorization = %q, want the secret-store token", v)
+	}
+}
+
+// A sink that does not retry (Kafka, S3, AMQP, database) still made one attempt. The
+// dead-letter envelope must say so, not report zero attempts.
+func TestNonRetryingSinkFailureRecordsOneAttempt(t *testing.T) {
+	dl := newDeadLetters()
+	errCh := engine.NewChannel("orders-errors", 10)
+	dl.register("orders", errCh)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in := engine.NewChannel("executor-to-output", 10)
+	defer in.Close()
+	sink := &channelSink{name: "output", in: in, dl: dl, write: func(context.Context, *engine.Message) error {
+		return errors.New("broker unavailable")
+	}}
+	go func() { _ = sink.Start(ctx) }()
+
+	in.Send(ctx, &engine.Message{Body: map[string]interface{}{"a": 1}, Metadata: engine.Metadata{
+		CorrelationID: "c", ExecutedBy: "orders",
+	}})
+	recvCtx, cancelRecv := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelRecv()
+	got, err := errCh.Recv(recvCtx)
+	if err != nil || got == nil {
+		t.Fatalf("no dead letter arrived: %v", err)
+	}
+	env, ok := got.Body.(*engine.DeadLetterEnvelope)
+	if !ok {
+		t.Fatalf("body is %T", got.Body)
+	}
+	if env.RetryAttempt != 1 {
+		t.Errorf("retry attempt = %d, want 1 (the sink made one attempt)", env.RetryAttempt)
 	}
 }

@@ -49,3 +49,15 @@ func TestRetryableStatusClassification(t *testing.T) {
 		}
 	}
 }
+
+// A Retry-After value too large to represent must still be a long wait, not a wrapped
+// negative or tiny one. A negative duration would make the sink retry immediately.
+func TestParseRetryAfterHugeValuesSaturate(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	for _, v := range []string{"9999999999", "18446744074", "99999999999999999999"} {
+		d, ok := parseRetryAfter(v, now)
+		if !ok || d < maxRetryAfter {
+			t.Errorf("parseRetryAfter(%q) = %v, %v; want a value at or beyond the cap", v, d, ok)
+		}
+	}
+}
