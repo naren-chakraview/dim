@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -38,7 +37,7 @@ func (f *fakeTokens) Token(_ context.Context, fresh bool) (string, error) {
 func TestRESTRetriesTransientBrokerFailureWithFreshToken(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 2, base)
-	cfg := config(v, filepath.Join(t.TempDir(), "cp.db"), Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"})
+	cfg := config(v, newMemState(), Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"})
 	tokens := &fakeTokens{fail: 1, err: fmt.Errorf("%w: broker busy", broker.ErrTransient)}
 	cfg.Tokens = tokens
 	r := startRun(t, "xero", cfg)
@@ -55,7 +54,7 @@ func TestRESTRetriesTransientBrokerFailureWithFreshToken(t *testing.T) {
 func TestReauthRequiredStopsEmissionWithoutMovingCheckpoint(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 2, base)
-	cp := filepath.Join(t.TempDir(), "cp.db")
+	cp := newMemState()
 	cfg := config(v, cp, Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"})
 	cfg.Tokens = &fakeTokens{fail: 1 << 30, err: &broker.ReauthRequiredError{Connection: "xero"}}
 

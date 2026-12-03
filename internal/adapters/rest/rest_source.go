@@ -75,11 +75,22 @@ type Config struct {
 	// MaxPages bounds one poll (default 1000).
 	MaxPages int
 
-	// CheckpointPath is the SQLite file that holds the cursor and the dedupe record.
-	CheckpointPath string
+	// State holds the cursor and the dedupe record. It is required: the instance database
+	// provides it, so no pull source keeps state on local disk.
+	State State
 
 	// Retry governs transient failures (429, 5xx, dropped connections) of one request.
 	Retry dimhttp.RetryPolicy
+}
+
+// State is a pull source's durable state: its cursor, and the records already emitted. A
+// missing cursor means "read from start_from"; a record is already emitted only when that same
+// version (id and modified time) was emitted.
+type State interface {
+	Cursor(ctx context.Context) (string, bool, error)
+	SetCursor(ctx context.Context, cursor string) error
+	AlreadyEmitted(ctx context.Context, id, modified string) (bool, error)
+	MarkEmitted(ctx context.Context, id, modified string) error
 }
 
 // Source polls a REST API and emits records.
@@ -88,16 +99,16 @@ type Source struct {
 	cfg    Config
 	out    *engine.Channel
 	client *http.Client
-	store  *store
+	state  State
 
 	startFrom time.Time
-	polled    bool
+	// checkpointed is set once the source has had a cursor; a cursor that later disappears is
+	// logged, because the source then re-reads from start_from.
+	checkpointed bool
 
-	mu      sync.Mutex
-	cancel  context.CancelFunc
-	done    chan struct{}
-	closeMu sync.Once
-	closed  error
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 // ValidateConfig checks a config without opening anything. It fills in defaults in cfg.
@@ -108,9 +119,8 @@ func NewSource(name string, cfg Config, out *engine.Channel) (*Source, error) {
 	if err := validate(&cfg); err != nil {
 		return nil, fmt.Errorf("rest source %q: %w", name, err)
 	}
-	st, err := openStore(cfg.CheckpointPath, name)
-	if err != nil {
-		return nil, fmt.Errorf("rest source %q: %w", name, err)
+	if cfg.State == nil {
+		return nil, fmt.Errorf("rest source %q: no state: the cursor is kept in the instance database (DIM_DATABASE_URL)", name)
 	}
 	startFrom, _ := time.Parse(time.RFC3339Nano, cfg.StartFrom)
 	return &Source{
@@ -118,7 +128,7 @@ func NewSource(name string, cfg Config, out *engine.Channel) (*Source, error) {
 		cfg:       cfg,
 		out:       out,
 		client:    &http.Client{Timeout: cfg.Timeout},
-		store:     st,
+		state:     cfg.State,
 		startFrom: startFrom,
 	}, nil
 }
@@ -139,9 +149,6 @@ func validate(cfg *Config) error {
 	}
 	if _, err := time.Parse(time.RFC3339Nano, cfg.StartFrom); err != nil {
 		return fmt.Errorf("start_from %q is not an RFC 3339 timestamp (\"now\" is not allowed: it would skip records)", cfg.StartFrom)
-	}
-	if cfg.CheckpointPath == "" {
-		return fmt.Errorf("checkpoint is required: the path of the SQLite file that holds the cursor")
 	}
 	switch cfg.Pagination.Mode {
 	case "", "none":
@@ -215,19 +222,16 @@ func (s *Source) Start(ctx context.Context) error {
 // poll reads every page of changes since the checkpoint, emits what is new, and only then
 // advances the checkpoint to the newest modified time it read.
 func (s *Source) poll(ctx context.Context) error {
-	recreated, err := s.store.ensure()
+	cursor, have, err := s.state.Cursor(ctx)
 	if err != nil {
 		return err
 	}
-	if recreated && s.polled {
-		log.Printf("[WARN] rest source %q: checkpoint file was removed; re-reading from start_from %s",
+	if !have && s.checkpointed {
+		log.Printf("[WARN] rest source %q: checkpoint is gone; re-reading from start_from %s",
 			s.name, s.cfg.StartFrom)
 	}
-	s.polled = true
-
-	cursor, have, err := s.store.cursor()
-	if err != nil {
-		return err
+	if have {
+		s.checkpointed = true
 	}
 	since := s.cfg.StartFrom
 	if have {
@@ -248,7 +252,7 @@ func (s *Source) poll(ctx context.Context) error {
 		if newest == "" || at.After(newestAt) {
 			newest, newestAt = modified, at
 		}
-		done, err := s.store.alreadyEmitted(id, modified)
+		done, err := s.state.AlreadyEmitted(ctx, id, modified)
 		if err != nil {
 			return err
 		}
@@ -262,14 +266,17 @@ func (s *Source) poll(ctx context.Context) error {
 		if err := s.out.Send(ctx, msg); err != nil {
 			return fmt.Errorf("emit record %s: %w", id, err)
 		}
-		return s.store.markEmitted(id, modified)
+		return s.state.MarkEmitted(ctx, id, modified)
 	})
 	if err != nil {
 		return err
 	}
 	if newest != "" {
 		if !have || newestAt.After(parseOrZero(cursor)) {
-			return s.store.setCursor(newest)
+			if err := s.state.SetCursor(ctx, newest); err != nil {
+				return err
+			}
+			s.checkpointed = true
 		}
 	}
 	return nil
@@ -425,7 +432,7 @@ func (s *Source) get(ctx context.Context, target string) ([]byte, http.Header, e
 
 // Checkpoint returns the modified-since cursor the next poll starts from.
 func (s *Source) Checkpoint() (interface{}, error) {
-	c, have, err := s.store.cursor()
+	c, have, err := s.state.Cursor(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +446,8 @@ func (s *Source) Checkpoint() (interface{}, error) {
 // poll is logged and retried at the next interval.
 func (s *Source) HealthCheck(context.Context) error { return nil }
 
-// Close stops polling, waits for the loop to end, and closes the checkpoint.
+// Close stops polling and waits for the loop to end. The state belongs to the instance database
+// and is shared, so Close does not close it.
 func (s *Source) Close() error {
 	s.mu.Lock()
 	if s.cancel != nil {
@@ -450,8 +458,7 @@ func (s *Source) Close() error {
 	if done != nil {
 		<-done
 	}
-	s.closeMu.Do(func() { s.closed = s.store.close() })
-	return s.closed
+	return nil
 }
 
 func decode(body []byte) (interface{}, error) {

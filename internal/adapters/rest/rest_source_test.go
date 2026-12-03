@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -122,19 +120,19 @@ func (v *vendor) sinceValues() []string {
 }
 
 // config returns a source config against the stub with the given pagination.
-func config(v *vendor, checkpoint string, p Pagination) Config {
+func config(v *vendor, st State, p Pagination) Config {
 	return Config{
-		URL:            v.srv.URL + "/invoices",
-		RecordsPath:    "data",
-		IDField:        "id",
-		ModifiedField:  "updated_at",
-		ModifiedParam:  "updated_since",
-		StartFrom:      "2026-01-01T00:00:00Z",
-		Pagination:     p,
-		Interval:       20 * time.Millisecond,
-		Timeout:        2 * time.Second,
-		CheckpointPath: checkpoint,
-		Retry:          dimhttp.RetryPolicy{MaxAttempts: 3, InitialBackoff: time.Millisecond, MaxBackoff: 5 * time.Millisecond},
+		URL:           v.srv.URL + "/invoices",
+		RecordsPath:   "data",
+		IDField:       "id",
+		ModifiedField: "updated_at",
+		ModifiedParam: "updated_since",
+		StartFrom:     "2026-01-01T00:00:00Z",
+		Pagination:    p,
+		Interval:      20 * time.Millisecond,
+		Timeout:       2 * time.Second,
+		State:         st,
+		Retry:         dimhttp.RetryPolicy{MaxAttempts: 3, InitialBackoff: time.Millisecond, MaxBackoff: 5 * time.Millisecond},
 	}
 }
 
@@ -215,7 +213,7 @@ func TestCursorPaginationReadsEveryPage(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 5, base)
 	p := Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"}
-	r := startRun(t, "xero", config(v, filepath.Join(t.TempDir(), "cp.db"), p))
+	r := startRun(t, "xero", config(v, newMemState(), p))
 	r.waitFor(t, 5)
 	got := uniqueCount(r.emitted())
 	if len(got) != 5 {
@@ -232,7 +230,7 @@ func TestPagePaginationReadsEveryPage(t *testing.T) {
 	v := newVendor(t, "page")
 	seed(v, 5, base)
 	p := Pagination{Mode: "page", PageParam: "page"}
-	r := startRun(t, "qbo", config(v, filepath.Join(t.TempDir(), "cp.db"), p))
+	r := startRun(t, "qbo", config(v, newMemState(), p))
 	r.waitFor(t, 5)
 	if got := uniqueCount(r.emitted()); len(got) != 5 {
 		t.Fatalf("unique records = %d, want 5", len(got))
@@ -243,7 +241,7 @@ func TestLinkPaginationReadsEveryPage(t *testing.T) {
 	v := newVendor(t, "link")
 	seed(v, 5, base)
 	p := Pagination{Mode: "link"}
-	r := startRun(t, "stripe", config(v, filepath.Join(t.TempDir(), "cp.db"), p))
+	r := startRun(t, "stripe", config(v, newMemState(), p))
 	r.waitFor(t, 5)
 	if got := uniqueCount(r.emitted()); len(got) != 5 {
 		t.Fatalf("unique records = %d, want 5", len(got))
@@ -255,10 +253,10 @@ func TestLinkPaginationReadsEveryPage(t *testing.T) {
 func TestRestartResumesWithoutSkippingOrDuplicating(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 4, base)
-	cp := filepath.Join(t.TempDir(), "cp.db")
+	st := newMemState()
 	p := Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"}
 
-	a := startRun(t, "xero", config(v, cp, p))
+	a := startRun(t, "xero", config(v, st, p))
 	a.waitFor(t, 4)
 	a.stop()
 
@@ -266,7 +264,7 @@ func TestRestartResumesWithoutSkippingOrDuplicating(t *testing.T) {
 	for i, id := range seed2 {
 		v.add(id, base.Add(time.Duration(10+i)*time.Minute))
 	}
-	b := startRun(t, "xero", config(v, cp, p))
+	b := startRun(t, "xero", config(v, st, p))
 	b.waitFor(t, 2)
 	time.Sleep(100 * time.Millisecond)
 
@@ -292,8 +290,8 @@ func TestMidRunFailureDoesNotSkipRecords(t *testing.T) {
 	v := newVendor(t, "page")
 	seed(v, 5, base)
 	v.failPage = 2
-	cp := filepath.Join(t.TempDir(), "cp.db")
-	r := startRun(t, "qbo", config(v, cp, Pagination{Mode: "page", PageParam: "page"}))
+	st := newMemState()
+	r := startRun(t, "qbo", config(v, st, Pagination{Mode: "page", PageParam: "page"}))
 
 	// Let at least one poll fail on page 2 with page 1 already emitted.
 	time.Sleep(150 * time.Millisecond)
@@ -317,30 +315,56 @@ func TestMidRunFailureDoesNotSkipRecords(t *testing.T) {
 	}
 }
 
-// Release gate: deleting the checkpoint file out from under a running instance must not
-// make it skip forward. It must re-read from start_from, and the records come again.
-func TestCheckpointDeletedUnderRunningInstanceRereadsFromStart(t *testing.T) {
+// requestedFrom reports whether any poll read from the given modified-since value.
+func requestedFrom(v *vendor, since string) bool {
+	for _, s := range v.sinceValues() {
+		if s == since {
+			return true
+		}
+	}
+	return false
+}
+
+// Release gate: losing the checkpoint under a running instance must not make it skip forward.
+// Losing only the cursor, the source re-reads from start_from. Records it already emitted are
+// not emitted again, and the record that arrives meanwhile is emitted: nothing is skipped and
+// nothing is duplicated.
+func TestCursorLostUnderRunningInstanceRereadsWithoutSkippingOrDuplicating(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 3, base)
-	cp := filepath.Join(t.TempDir(), "cp.db")
-	r := startRun(t, "xero", config(v, cp, Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"}))
+	st := newMemState()
+	r := startRun(t, "xero", config(v, st, Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"}))
 	r.waitFor(t, 3)
 
-	if err := os.Remove(cp); err != nil {
-		t.Fatalf("remove checkpoint: %v", err)
+	st.forgetCursor()
+	v.add("inv-04", base.Add(10*time.Minute))
+	r.waitFor(t, 4)
+	r.stop()
+
+	if !requestedFrom(v, "2026-01-01T00:00:00Z") {
+		t.Fatalf("after the cursor was lost, no request used start_from; updated_since values: %v", v.sinceValues())
 	}
-	// The next poll must re-read every record from start_from: 3 more emissions.
+	got := r.emitted()
+	if len(got) != 4 || len(uniqueCount(got)) != 4 {
+		t.Errorf("emitted %v: want 4 records, each exactly once", got)
+	}
+}
+
+// Release gate, full loss: if the cursor and every dedupe record are gone, the source re-reads
+// everything from start_from and re-emits it. That is the safe failure: slow, never a skip.
+func TestAllStateLostUnderRunningInstanceRereadsFromStart(t *testing.T) {
+	v := newVendor(t, "cursor")
+	seed(v, 3, base)
+	st := newMemState()
+	r := startRun(t, "xero", config(v, st, Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"}))
+	r.waitFor(t, 3)
+
+	st.forgetAll()
 	r.waitFor(t, 6)
 	r.stop()
 
-	sawStart := false
-	for _, s := range v.sinceValues() {
-		if s == "2026-01-01T00:00:00Z" {
-			sawStart = true
-		}
-	}
-	if !sawStart {
-		t.Fatalf("after the checkpoint was deleted, no request used start_from; updated_since values: %v", v.sinceValues())
+	if !requestedFrom(v, "2026-01-01T00:00:00Z") {
+		t.Fatalf("after all state was lost, no request used start_from; updated_since values: %v", v.sinceValues())
 	}
 	if got := uniqueCount(r.emitted()); len(got) != 3 {
 		t.Errorf("unique records = %d, want 3 (all re-read, none skipped)", len(got))
@@ -352,7 +376,7 @@ func TestRateLimitedRequestHonorsRetryAfter(t *testing.T) {
 	v := newVendor(t, "cursor")
 	seed(v, 2, base)
 	v.throttle = true
-	cfg := config(v, filepath.Join(t.TempDir(), "cp.db"), Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"})
+	cfg := config(v, newMemState(), Pagination{Mode: "cursor", NextField: "meta.next_cursor", CursorParam: "cursor"})
 	start := time.Now()
 	r := startRun(t, "xero", cfg)
 	r.waitFor(t, 2)
@@ -365,7 +389,7 @@ func TestStartFromIsRequiredAndNotNow(t *testing.T) {
 	v := newVendor(t, "cursor")
 	out := engine.NewChannel("o", 1)
 	for _, sf := range []string{"", "now", "yesterday"} {
-		cfg := config(v, filepath.Join(t.TempDir(), "cp.db"), Pagination{Mode: "cursor", NextField: "x"})
+		cfg := config(v, newMemState(), Pagination{Mode: "cursor", NextField: "x"})
 		cfg.StartFrom = sf
 		if _, err := NewSource("x", cfg, out); err == nil {
 			t.Errorf("start_from %q accepted; a missing or non-timestamp start must be rejected, never treated as now", sf)

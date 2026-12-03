@@ -148,6 +148,11 @@ func buildSourceAdapter(ctx context.Context, name string, spec config.SourceSpec
 				return nil, err
 			}
 		}
+		state := stateFrom(ctx)
+		if state == nil {
+			return nil, fmt.Errorf("a rest source keeps its cursor in the instance database: set DIM_DATABASE_URL")
+		}
+		opts.State = state(name)
 		src, err := restsrc.NewSource(name, opts, out)
 		if err != nil {
 			return nil, err
