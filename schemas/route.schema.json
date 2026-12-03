@@ -89,7 +89,7 @@
         },
         "auth": {
           "title": "Inbound Auth",
-          "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+          "description": "Required for http sources: 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). For rest sources, an object with bearer (a ${SECRET:...} reference) or broker (see sink auth.broker).",
           "oneOf": [
             {
               "type": "string",
@@ -244,10 +244,28 @@
         "auth": {
           "type": "object",
           "title": "Outbound Auth",
-          "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
+          "description": "HTTP sinks: either auth.bearer (a ${SECRET:...} reference, a static token) or auth.broker (a token from the token broker, M7.3). Not both.",
           "properties": {
             "bearer": {
               "type": "string"
+            },
+            "broker": {
+              "type": "object",
+              "title": "Broker Auth",
+              "description": "Token from the harness's token broker. connection is the connection name in the broker; credential is a ${SECRET:...} reference to this instance's credential in the route's domain. Needs DIM_BROKER_URL in the environment.",
+              "properties": {
+                "connection": {
+                  "type": "string"
+                },
+                "credential": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connection",
+                "credential"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

@@ -2,9 +2,11 @@ package factory
 
 import (
 	"context"
+	"errors"
 	"log"
 	"sync"
 
+	"github.com/naren-chakraview/dim/internal/broker"
 	"github.com/naren-chakraview/dim/internal/engine"
 )
 
@@ -41,6 +43,9 @@ func (d *deadLetters) route(ctx context.Context, sink string, msg *engine.Messag
 	}
 
 	env := engine.NewDeadLetterEnvelopeWithRetryAttempt(msg, cause, -1, "sink:"+sink, attempts)
+	if errors.Is(cause, broker.ErrReauthRequired) {
+		env.ErrorCode = "reauth_required"
+	}
 	envMsg := &engine.Message{
 		Headers: make(map[string]interface{}),
 		Body:    env,

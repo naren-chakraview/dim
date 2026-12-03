@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/naren-chakraview/dim/internal/adapters"
+	"github.com/naren-chakraview/dim/internal/broker"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/obo"
 )
@@ -33,6 +34,12 @@ type tokenExchanger interface {
 	Exchange(ctx context.Context, req *obo.ExchangeRequest) (*obo.ExchangeResponse, error)
 }
 
+// TokenSource supplies an access token for an outbound request. fresh is true on a retry: the
+// source must not return a token an earlier attempt used.
+type TokenSource interface {
+	Token(ctx context.Context, fresh bool) (string, error)
+}
+
 // HTTPSink implements the Sink interface for HTTP endpoints with OBO support (M1.3.3)
 // and with retries for transient failures (M7.1).
 type HTTPSink struct {
@@ -40,6 +47,7 @@ type HTTPSink struct {
 	method         string
 	headers        map[string]string
 	bearerToken    string
+	tokens         TokenSource
 	retry          RetryPolicy
 	client         *http.Client
 	timeout        time.Duration
@@ -76,6 +84,9 @@ type HTTPSinkConfig struct {
 	// BearerToken is sent as Authorization when the message carries no caller token.
 	// A caller's token (OBO or principal) takes precedence.
 	BearerToken string
+	// Tokens supplies a token from the broker (M7.3), sent as Authorization in place of
+	// BearerToken. Set one or the other, not both.
+	Tokens TokenSource
 	// Retry overrides DefaultRetryPolicy. Zero fields take the default.
 	Retry RetryPolicy
 }
@@ -94,6 +105,10 @@ func NewHTTPSink(config *HTTPSinkConfig) (*HTTPSink, error) {
 	}
 	if config.URL == "" {
 		return nil, fmt.Errorf("HTTP URL required")
+	}
+
+	if config.Tokens != nil && config.BearerToken != "" {
+		return nil, fmt.Errorf("HTTP sink takes a broker connection or a static bearer token, not both")
 	}
 
 	method := strings.ToUpper(config.Method)
@@ -130,6 +145,7 @@ func NewHTTPSink(config *HTTPSinkConfig) (*HTTPSink, error) {
 		method:      method,
 		headers:     config.Headers,
 		bearerToken: config.BearerToken,
+		tokens:      config.Tokens,
 		retry:       retry,
 		timeout:     timeout,
 		client: &http.Client{
@@ -186,7 +202,7 @@ func (s *HTTPSink) deliver(ctx context.Context, msg *engine.Message) adapters.Re
 
 	var last error
 	for attempt := 1; attempt <= s.retry.MaxAttempts; attempt++ {
-		out := s.attempt(ctx, msg, body, key)
+		out := s.attempt(ctx, msg, body, key, attempt)
 		if out.err == nil {
 			return adapters.Result{Message: msg, Success: true, Attempts: attempt}
 		}
@@ -221,7 +237,7 @@ type attemptOutcome struct {
 
 // attempt sends one request. Any OBO exchange happens here, so every attempt
 // re-fetches its token and a retry never reuses a token that was captured earlier.
-func (s *HTTPSink) attempt(ctx context.Context, msg *engine.Message, body []byte, key string) attemptOutcome {
+func (s *HTTPSink) attempt(ctx context.Context, msg *engine.Message, body []byte, key string, attemptNo int) attemptOutcome {
 	authHeader := ""
 	if s.tokenExchanger != nil && msg.Metadata.Principal != nil && msg.Metadata.Principal.Token != "" {
 		exchangeResp, err := s.tokenExchanger.Exchange(ctx, &obo.ExchangeRequest{
@@ -237,6 +253,13 @@ func (s *HTTPSink) attempt(ctx context.Context, msg *engine.Message, body []byte
 		authHeader = "Bearer " + exchangeResp.AccessToken
 	} else if msg.Metadata.Principal != nil && msg.Metadata.Principal.Token != "" {
 		authHeader = "Bearer " + msg.Metadata.Principal.Token
+	} else if s.tokens != nil {
+		// A retry asks for a fresh token: it never reuses the one an earlier attempt sent.
+		tok, err := s.tokens.Token(ctx, attemptNo > 1)
+		if err != nil {
+			return attemptOutcome{err: fmt.Errorf("broker token: %w", err), retryable: errors.Is(err, broker.ErrTransient)}
+		}
+		authHeader = "Bearer " + tok
 	} else if s.bearerToken != "" {
 		authHeader = "Bearer " + s.bearerToken
 	}

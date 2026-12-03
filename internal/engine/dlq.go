@@ -20,6 +20,10 @@ type DeadLetterEnvelope struct {
 	// FailedStepType is the type of the failed step (e.g., "filter", "translate")
 	FailedStepType string `json:"failed_step_type"`
 
+	// ErrorCode is a machine-readable reason for failures the harness acts on, such as
+	// "reauth_required" (the owner must reconnect a connection). Empty for other failures.
+	ErrorCode string `json:"error_code,omitempty"`
+
 	// RetryAttempt is the number of retry attempts made before giving up (0 if no retries)
 	RetryAttempt int `json:"retry_attempt"`
 
