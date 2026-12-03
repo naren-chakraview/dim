@@ -202,6 +202,13 @@ func applyIntentToTemplate(template string, domain string, signals IntentSignals
 			sourceType = signals.SourceType
 		}
 	}
+	// An HTTP source gets a signed-request auth block that refers to a secret the operator
+	// must provide. A generated route is never an open endpoint.
+	authBlock := ""
+	if sourceType == "http" {
+		authBlock = "\n    auth:\n      mode: hmac\n      header: X-Signature\n      secret: ${SECRET:input-signing-key}"
+	}
+	result = strings.ReplaceAll(result, "    type: {{ SOURCE_TYPE }}", "    type: "+sourceType+authBlock)
 	result = strings.ReplaceAll(result, "{{ SOURCE_TYPE }}", sourceType)
 
 	// Replace sink - use detected type or default

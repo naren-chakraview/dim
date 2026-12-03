@@ -24,6 +24,7 @@ func TestStudioEndToEnd(t *testing.T) {
 sources:
   test-source:
     type: http
+    auth: none
 sinks:
   test-sink:
     type: file

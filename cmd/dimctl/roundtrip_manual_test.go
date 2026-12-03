@@ -14,6 +14,7 @@ version: 1
 sources:
   input-api:  # HTTP source
     type: http
+    auth: none
     port: 8080
 
 # Sink configuration

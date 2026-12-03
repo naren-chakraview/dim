@@ -8,7 +8,11 @@ imports:
 sources:
   input:
     type: {{.SourceType}}
-
+{{if eq .SourceType "http"}}    auth:
+      mode: hmac
+      header: X-Signature
+      secret: ${SECRET:input-signing-key}
+{{end}}
 routes:
   passthrough:
     from: input
@@ -37,7 +41,11 @@ imports:
 sources:
   input:
     type: {{.SourceType}}
-
+{{if eq .SourceType "http"}}    auth:
+      mode: hmac
+      header: X-Signature
+      secret: ${SECRET:input-signing-key}
+{{end}}
 routes:
   with-transform:
     from: input
@@ -66,7 +74,11 @@ imports:
 sources:
   input:
     type: {{.SourceType}}
-
+{{if eq .SourceType "http"}}    auth:
+      mode: hmac
+      header: X-Signature
+      secret: ${SECRET:input-signing-key}
+{{end}}
 routes:
   with-contract:
     from: input

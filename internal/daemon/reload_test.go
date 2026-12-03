@@ -20,6 +20,7 @@ const reloadRouteYAML = `version: 1
 sources:
   in:
     type: http
+    auth: none
     url: http://localhost/ingest
 sinks:
   output:
@@ -152,6 +153,7 @@ func TestTwoRoutesBothReachSharedSink(t *testing.T) {
 sources:
   in:
     type: http
+    auth: none
     url: http://localhost/ingest
 sinks:
   output:

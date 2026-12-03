@@ -8,6 +8,7 @@ version: 1
 sources:
   http-in:
     type: http
+    auth: none
     path: /ingest
     method: POST
 sinks:

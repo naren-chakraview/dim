@@ -86,6 +86,14 @@
           "title": "URL",
           "description": "URL for HTTP sources"
         },
+        "auth": {
+          "title": "Inbound Auth",
+          "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+          "oneOf": [
+            {"type": "string", "enum": ["none"]},
+            {"type": "object"}
+          ]
+        },
         "method": {
           "type": "string",
           "enum": [

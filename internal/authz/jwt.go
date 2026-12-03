@@ -48,6 +48,16 @@ func NewJWTValidator() (*JWTValidator, error) {
 	}, nil
 }
 
+// NewJWTValidatorFromPEM creates a JWT validator that verifies RS256 tokens against an
+// RSA public key in PEM form. It is the config-driven counterpart of JWT_PUBLIC_KEY.
+func NewJWTValidatorFromPEM(publicKeyPEM string) (*JWTValidator, error) {
+	rsaPub, err := parseRSAPublicKey(publicKeyPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse public key: %w", err)
+	}
+	return &JWTValidator{rsaPublicKey: rsaPub, useHMAC: false}, nil
+}
+
 // NewJWTValidatorWithSecret creates a JWT validator with the given HMAC secret (for testing)
 func NewJWTValidatorWithSecret(secret string) *JWTValidator {
 	return &JWTValidator{

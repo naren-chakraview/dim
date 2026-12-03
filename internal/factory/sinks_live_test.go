@@ -95,6 +95,7 @@ func startLiveRoute(t *testing.T, outputSinkYAML, errorSinkYAML string) *liveRou
 sources:
   http-source:
     type: http
+    auth: none
     url: http://localhost:%d/ingest
 sinks:
   output:

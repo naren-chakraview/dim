@@ -17,6 +17,9 @@ func TestSingleRouteWithTenantManager(t *testing.T) {
 	defer cancel()
 
 	cfg := &config.RouteConfig{
+		Sources: map[string]config.SourceSpec{
+			"api": {Type: "http", Auth: "none"},
+		},
 		Routes: map[string]config.RouteSpec{
 			"customer-a-orders": {
 				From:   "api",

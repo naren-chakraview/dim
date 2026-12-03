@@ -4,6 +4,7 @@ version: 1
 sources:
   inbox:
     type: http
+    auth: none
     path: /ingest
 
 # Define message outputs
