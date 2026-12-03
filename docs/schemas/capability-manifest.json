@@ -21,6 +21,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -34,10 +64,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -164,6 +239,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -177,10 +282,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -307,6 +457,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -320,10 +500,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -450,6 +675,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -463,10 +718,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -593,6 +893,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -606,10 +936,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -716,6 +1091,140 @@
       "description": "kafka sink adapter"
     },
     {
+      "name": "rest-source",
+      "type": "adapter",
+      "config_schema": {
+        "description": "A named message input (HTTP, file, etc.)",
+        "properties": {
+          "auth": {
+            "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
+          "method": {
+            "description": "HTTP method for HTTP sources (default: POST)",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "HEAD"
+            ],
+            "title": "HTTP Method",
+            "type": "string"
+          },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
+          "path": {
+            "description": "Path for file/SFTP sources",
+            "title": "File Path",
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "rest"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "URL for HTTP sources",
+            "title": "URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Source Adapter",
+        "type": "object"
+      },
+      "description": "rest source adapter"
+    },
+    {
       "name": "s3-source",
       "type": "adapter",
       "config_schema": {
@@ -736,6 +1245,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -749,10 +1288,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [
@@ -879,6 +1463,36 @@
             ],
             "title": "Inbound Auth"
           },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
           "method": {
             "description": "HTTP method for HTTP sources (default: POST)",
             "enum": [
@@ -892,10 +1506,55 @@
             "title": "HTTP Method",
             "type": "string"
           },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
           "path": {
             "description": "Path for file/SFTP sources",
             "title": "File Path",
             "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
           },
           "type": {
             "enum": [

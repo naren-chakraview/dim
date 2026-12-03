@@ -71,10 +71,11 @@
             "s3",
             "kafka",
             "amqp",
-            "database"
+            "database",
+            "rest"
           ],
           "title": "Source Type",
-          "description": "The adapter type for this source (one of the implemented adapters: http, file, sftp, s3, kafka, amqp, database)"
+          "description": "The adapter type for this source (one of the implemented adapters: http, file, sftp, s3, kafka, amqp, database, rest)"
         },
         "path": {
           "type": "string",
@@ -90,8 +91,15 @@
           "title": "Inbound Auth",
           "description": "Required for http sources. 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). Shared secrets must be ${SECRET:...} references.",
           "oneOf": [
-            {"type": "string", "enum": ["none"]},
-            {"type": "object"}
+            {
+              "type": "string",
+              "enum": [
+                "none"
+              ]
+            },
+            {
+              "type": "object"
+            }
           ]
         },
         "method": {
@@ -106,6 +114,81 @@
           ],
           "title": "HTTP Method",
           "description": "HTTP method for HTTP sources (default: POST)"
+        },
+        "headers": {
+          "type": "object",
+          "title": "Headers (rest)",
+          "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "type": "object",
+          "title": "Query (rest)",
+          "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "records": {
+          "type": "string",
+          "title": "Records Path (rest)",
+          "description": "rest sources: dot path to the array of records in each response (empty = the body itself)"
+        },
+        "id_field": {
+          "type": "string",
+          "title": "ID Field (rest)",
+          "description": "rest sources: the record field that identifies a record; records are deduplicated on it"
+        },
+        "modified_field": {
+          "type": "string",
+          "title": "Modified Field (rest)",
+          "description": "rest sources: the record field holding its last-modified time, RFC 3339"
+        },
+        "modified_param": {
+          "type": "string",
+          "title": "Modified-Since Parameter (rest)",
+          "description": "rest sources: the query parameter that asks for records modified since a time"
+        },
+        "start_from": {
+          "type": "string",
+          "format": "date-time",
+          "title": "Start From (rest)",
+          "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected."
+        },
+        "checkpoint": {
+          "type": "string",
+          "title": "Checkpoint File (rest)",
+          "description": "rest sources: required. SQLite file holding the cursor and dedupe state."
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "Poll Interval (ms) (rest)",
+          "description": "rest sources: time between polls (default 300000)"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "Request Timeout (ms) (rest)",
+          "description": "rest sources: per-request timeout (default 10000)"
+        },
+        "max_pages": {
+          "type": "integer",
+          "minimum": 1,
+          "title": "Max Pages (rest)",
+          "description": "rest sources: bound on pages per poll (default 1000)"
+        },
+        "pagination": {
+          "type": "object",
+          "title": "Pagination (rest)",
+          "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional."
+        },
+        "retry": {
+          "type": "object",
+          "title": "Retry (rest)",
+          "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After."
         }
       }
     },
@@ -154,14 +237,18 @@
           "type": "object",
           "title": "Headers",
           "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
-          "additionalProperties": {"type": "string"}
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "auth": {
           "type": "object",
           "title": "Outbound Auth",
           "description": "HTTP sinks: auth.bearer is a ${SECRET:...} reference, sent as Authorization when a message carries no caller token.",
           "properties": {
-            "bearer": {"type": "string"}
+            "bearer": {
+              "type": "string"
+            }
           },
           "additionalProperties": false
         },

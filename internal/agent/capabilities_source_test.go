@@ -103,7 +103,8 @@ func TestSchemaAdapterEnumMatchesImplementedAdapters(t *testing.T) {
 	}
 	// internal/adapters/{http,file,s3,kafka,amqp,database}: each has a source and a sink.
 	// sftp is a source type served by the file adapter's SFTP mode (file.NewSFTPSource).
-	want := []string{"amqp", "database", "file", "http", "kafka", "s3", "sftp"}
+	// rest is a pull source (internal/adapters/rest, M7.2).
+	want := []string{"amqp", "database", "file", "http", "kafka", "rest", "s3", "sftp"}
 	sorted := append([]string(nil), got...)
 	sort.Strings(sorted)
 	if !reflect.DeepEqual(sorted, want) {
@@ -144,10 +145,10 @@ func TestServedCatalogCounts(t *testing.T) {
 	for _, c := range resp.Capabilities {
 		counts[c.Type]++
 	}
-	// 7 source types (http, file, sftp, s3, kafka, amqp, database) + 6 sink types
-	// (sftp is not a sink) = 13 adapter entries.
-	if counts["adapter"] != 13 || counts["step"] != 9 || counts["eip"] != 4 {
-		t.Errorf("counts = %v, want adapter=13 step=9 eip=4", counts)
+	// 8 source types (http, file, sftp, s3, kafka, amqp, database, rest) + 6 sink types
+	// (sftp and rest are not sinks) = 14 adapter entries.
+	if counts["adapter"] != 14 || counts["step"] != 9 || counts["eip"] != 4 {
+		t.Errorf("counts = %v, want adapter=14 step=9 eip=4", counts)
 	}
 }
 
