@@ -1,7 +1,7 @@
 # M9.2 — Sandboxed execution engine: design for review
 
-Status: **proposed, not implemented.** Questions marked **[Q]** need an answer before the
-implementation branch starts.
+Status: **decided, not implemented.** Every question is answered; implementation can start once
+this PR is merged.
 
 ## What exists today
 
@@ -53,9 +53,10 @@ ceiling, before it reaches the broker (see [Q5]). Effectful functions have no ot
 outside.
 
 **Limits.**
-- Memory: one runtime cap (`WithMemoryLimitPages`), proposed 16 MiB per instance. [Q3]
-- Time: the call deadline, proposed 2 s, applied as a context deadline. Expiry closes the
-  instance through `WithCloseOnContextDone`. [Q2]
+- Memory: one runtime cap (`WithMemoryLimitPages`), 16 MiB per instance by default, set by
+  `DIM_FUNCTION_MEMORY_MB`. One cap applies to every function on the instance. [Q3]
+- Time: the call deadline, 2 s by default, set by `DIM_FUNCTION_DEADLINE_MS`. It is applied as a
+  context deadline; expiry closes the instance through `WithCloseOnContextDone`. [Q2]
 - Output: 1 MiB, enforced on the length the guest returns before any read. [Q6]
 - Concurrency: a semaphore per domain. Proposed 8 concurrent calls per domain, so one workflow
   cannot take every slot the instance has.
@@ -77,29 +78,24 @@ Each runs against the real executor with a real module, and each must be seen to
 4. **Memory cap.** A module that grows memory past the cap is stopped, the call returns an error,
    and a concurrent call completes.
 
-## Fixtures [Q1]
+## Fixtures [Q1: decided, option A]
 
-No WebAssembly toolchain is installed here, and a test that skips without one does not count as
-passing. Options:
-
-- **A. Committed `.wat` sources and their compiled `.wasm`, with a test that checks each `.wasm`
-  against a pinned SHA-256.** Readable, reviewable, needs wabt only when a fixture changes.
-  **Recommended.**
-- **B. Modules assembled in Go test code.** No tool dependency, but the test code is harder to read
-  and review.
+Committed `.wat` sources and their compiled `.wasm`, with a test that checks each `.wasm` against a
+pinned SHA-256. wabt is needed only when a fixture changes. A test that skips without a toolchain
+does not count as passing.
 
 ## Benchmark
 
 The plan asks for a benchmark of instantiate-per-call overhead with a number attached. The
 benchmark compares a single call that reuses an instance against one that instantiates fresh, for a
-small function (the output of the `dim` host function is not measured). Budget **[Q2]**: I propose
-the per-call instantiation overhead must stay under 1 ms on the CI runner, which must be
-stated in the benchmark's output.
+small function (the output of the `dim` host function is not measured). The budget is
+configurable with `DIM_FUNCTION_INSTANTIATE_BUDGET_US` (default 1000, i.e. 1 ms, on the CI
+runner). The benchmark's output states the measured number and the budget it was checked against.
 
-## Invocation
+## Invocation [Q4: decided]
 
 Routes do not call functions in M9.2. The engine is a Go API (`Invoke(ctx, moduleHash, input)`).
-Binding a function into a route step is a later change. [Q4]
+Binding a function into a route step is a later change.
 
 ## Policy for `call_tool` (decided: harness-signed grants, bounded by the instance ceiling)
 
@@ -139,20 +135,33 @@ with no broker call made. A valid grant inside the ceiling reaches the broker on
 harness). Revoking a grant before it expires. The same mechanism could replace the role grant for
 `records:read` in M8.6 later, but that is not part of this milestone.
 
+## Automatic patch upgrades [Q7: decided, included]
+
+M9.1 deferred automatic patch upgrades to this milestone. A route pinned to a module may move to a
+newer **patch** version of the same function (same major and minor) automatically, but only when the
+newer version's recorded test cases pass in this instance's sandbox. The rules:
+
+- Only patch versions qualify: `x.y.z` to `x.y.(z+1)` or later within `x.y`. A minor or major change
+  is never automatic.
+- The newer version's `tests` (in its manifest) run through the executor, with each `expected_output`
+  checked. Any failing test blocks the upgrade, and the pin stays where it is.
+- An upgrade records the previous and the new module hash, like an explicit upgrade (`UpgradePin`).
+- A failed auto-upgrade is recorded, with the failing test, so the route owner can see why it did not move.
+
 ## Not in M9.2
 
 - Route steps and JSONata binding (see [Q4]).
-- Automatic patch upgrades (M9.1 decision Q1 put them in M9.2; see [Q7]).
 - Function-hash lineage (the `records.function_hash` column is filled when a route calls a
   function).
 
-## Open questions
+## Decisions
 
-- **[Q1] Fixture approach:** A (committed .wat and .wasm, with hash checks) or B (Go-assembled)?
-- **[Q2] Time budgets:** deadline 2 s and the 1 ms instantiation budget. Confirm, or set your own.
-- **[Q3] Memory:** 16 MiB per instance, one cap for all functions. Or should a manifest declare its own?
-- **[Q4] Invocation:** Go API only in M9.2 (proposed), with route steps later? Or a route step now?
-- **[Q5] decided** (see above).
-- **[Q6] Output cap and compiled-module cache size:** 1 MiB and 64 modules (proposed).
-- **[Q7] Automatic patch upgrades:** M9.1 deferred them to M9.2, but they need a test runner and
-  the recorded test cases. Include in M9.2, or defer again?
+- **Q1** Fixtures: committed `.wat` and `.wasm` with pinned hashes (option A).
+- **Q2** Deadline: 2 s by default, configurable with `DIM_FUNCTION_DEADLINE_MS`. The instantiation
+  budget (1 ms by default) is configurable with `DIM_FUNCTION_INSTANTIATE_BUDGET_US`.
+- **Q3** Memory: 16 MiB per instance by default, one cap for all functions, set by
+  `DIM_FUNCTION_MEMORY_MB`.
+- **Q4** Invocation: a Go API in M9.2; route steps come later.
+- **Q5** `call_tool` policy: harness-signed grants, bounded by the instance ceiling (see above).
+- **Q6** Output cap 1 MiB, compiled-module cache 64 modules.
+- **Q7** Automatic patch upgrades are in M9.2, under the rules above.
