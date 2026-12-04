@@ -123,3 +123,47 @@ func ids(rs []StoredRecord) string {
 	}
 	return out
 }
+
+// A record remembers the function that produced it, and every read returns that hash. A record
+// with no producing function has an empty hash, not a missing one.
+func TestRecordsCarryTheFunctionHash(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	const hash = "sha256:" + "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12"
+
+	produced := sampleRecord("invoices", "fn-1", now, time.Hour)
+	produced.Schema = "invoice.v1"
+	produced.FunctionHash = hash
+	if err := s.PutRecord(ctx, produced); err != nil {
+		t.Fatal(err)
+	}
+	putRec(t, s, "invoices", "invoice.v1", "fn-2", now, time.Hour)
+
+	byID, err := s.RecordsByID(ctx, "fn-1")
+	if err != nil || len(byID) != 1 {
+		t.Fatalf("RecordsByID = %+v, %v", byID, err)
+	}
+	if byID[0].FunctionHash != hash {
+		t.Fatalf("RecordsByID hash = %q, want %q", byID[0].FunctionHash, hash)
+	}
+
+	listed, err := s.ListRecords(ctx, "invoice.v1", "invoices", time.Time{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range listed {
+		want := ""
+		if r.RecordID == "fn-1" {
+			want = hash
+		}
+		if r.FunctionHash != want {
+			t.Errorf("ListRecords %s hash = %q, want %q", r.RecordID, r.FunctionHash, want)
+		}
+	}
+
+	plain, err := s.RecordsByID(ctx, "fn-2")
+	if err != nil || len(plain) != 1 || plain[0].FunctionHash != "" {
+		t.Fatalf("record with no producing function: %+v, %v", plain, err)
+	}
+}

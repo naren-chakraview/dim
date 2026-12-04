@@ -86,6 +86,6 @@ stays where it was. Run `registry.AutoUpgradeAll` after storing a new version.
 ## Not yet
 
 - Route steps that call functions (decision Q4: later).
-- Lineage filling `records.function_hash`.
+- Route steps that record which function produced a record. The record store keeps the hash and `get_lineage` returns it, but nothing sets it yet.
 - Audit records for tool calls.
 - A dimctl command to run a function.

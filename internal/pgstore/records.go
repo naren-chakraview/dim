@@ -13,6 +13,7 @@ type RecordRow struct {
 	Route           string
 	Schema          string // the route's first contract ID, or "" when it declares none
 	RecordID        string // the message correlation ID: stable for one version of a source record
+	FunctionHash    string // sha256:<hex> of the function that produced the record; "" when none did
 	RouteVersion    string
 	ContractVersion string
 	Headers         map[string]interface{}
@@ -38,11 +39,11 @@ func (s *Store) PutRecord(ctx context.Context, rec RecordRow) error {
 	}
 	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO records (route, schema_name, record_id, route_version, contract_version,
-		                     headers, body, ingested_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		                     headers, body, ingested_at, expires_at, function_hash)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, ''))
 		ON CONFLICT (route, schema_name, record_id) DO NOTHING`,
 		rec.Route, rec.Schema, rec.RecordID, rec.RouteVersion, rec.ContractVersion,
-		hb, bb, rec.IngestedAt.UTC(), rec.ExpiresAt.UTC())
+		hb, bb, rec.IngestedAt.UTC(), rec.ExpiresAt.UTC(), rec.FunctionHash)
 	if err != nil {
 		return fmt.Errorf("store record %s/%s: %w", rec.Route, rec.RecordID, err)
 	}

@@ -202,6 +202,7 @@ func lineageJSON(rows []pgstore.StoredRecord) []map[string]any {
 			"route":            r.Route,
 			"route_version":    r.RouteVersion,
 			"contract_version": r.ContractVersion,
+			"function_hash":    r.FunctionHash,
 			"ingested_at":      r.IngestedAt.Format(time.RFC3339Nano),
 			"basis":            "dim_capture",
 		})
