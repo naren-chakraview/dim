@@ -20,3 +20,12 @@ func TestRequireFunctionTrust(t *testing.T) {
 		t.Fatalf("none: %v", err)
 	}
 }
+
+// A bad sandbox setting also refuses to start, so a misconfigured limit never runs silently.
+func TestRequireFunctionTrustRefusesABadSandboxSetting(t *testing.T) {
+	t.Setenv(functions.TrustEnv, "none")
+	t.Setenv("DIM_FUNCTION_DEADLINE_MS", "soon")
+	if err := requireFunctionTrust(); err == nil || !strings.Contains(err.Error(), "DIM_FUNCTION_DEADLINE_MS") {
+		t.Fatalf("bad deadline: err = %v", err)
+	}
+}

@@ -8,7 +8,7 @@ import (
 )
 
 var wantTables = []string{
-	"connections", "function_modules", "function_pins", "function_usage", "function_versions", "functions",
+	"connections", "function_modules", "function_pins", "function_upgrade_attempts", "function_usage", "function_versions", "functions",
 	"records", "route_status", "routes", "schema_migrations", "source_checkpoints", "source_seen",
 }
 

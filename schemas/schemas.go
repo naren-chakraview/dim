@@ -32,3 +32,12 @@ func CanonicalIDs() map[string]bool {
 	}
 	return out
 }
+
+// CanonicalSchema returns the JSON schema for a canonical ID such as "invoice.v1".
+func CanonicalSchema(id string) ([]byte, bool) {
+	b, err := canonical.ReadFile("canonical/" + id + ".schema.json")
+	if err != nil {
+		return nil, false
+	}
+	return b, true
+}

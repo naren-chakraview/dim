@@ -39,12 +39,53 @@ over `invoice.v1[]`.
 ## Pins
 
 A route pins a function to one exact module, written `name@sha256:<hash>`. A newer version does not
-move a pin. Only an explicit upgrade does. The store records the pin and the upgrade; the route
-document does not reference functions until M9.2 adds execution.
+move a pin. Only an explicit upgrade, or an automatic patch upgrade that passes its tests, does.
 
-## Not in M9.1
+## Running functions
 
-- Running a function (M9.2). Usage counters exist but nothing increments them yet.
-- Automatic patch upgrades (decision Q1: M9.2).
-- The central catalog transport (decision Q3: signed bundles from a file for now).
-- Prompt text: the manifest holds `origin.prompt_sha256` only. The harness keeps the text (decision Q5).
+`internal/sandbox` runs a stored function (`sandbox.Engine.Invoke`). Routes do not call functions yet;
+that is a later change.
+
+- **A fresh instance per call.** Each call instantiates the module again, so no state survives
+  between calls. Compiled modules are cached (64 at most).
+- **Limits.** Each call has a deadline and each instance a memory cap. A call that runs past its
+  deadline is stopped; a module that grows past its cap traps.
+- **No I/O.** The sandbox provides no WASI and no host imports except `dim.call_tool`. A module that
+  imports anything else does not instantiate.
+- **Input and output** are JSON, checked against the manifest's canonical input and output schemas.
+- **`call_tool`** needs a harness-signed grant for the run, and the tool in the instance ceiling
+  (see below). Without both, the call is denied and no tool is called.
+
+Settings (all optional; defaults shown):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DIM_FUNCTION_DEADLINE_MS` | 2000 | per-call deadline |
+| `DIM_FUNCTION_MEMORY_MB` | 16 | memory cap per instance, for every function (max 1024) |
+| `DIM_FUNCTION_INSTANTIATE_BUDGET_US` | 1000 | budget the instantiation benchmark checks against |
+| `DIM_FUNCTION_CONCURRENCY` | 8 | calls in flight per domain |
+| `DIM_TOOL_CEILING` | (none) | comma-separated tools this instance may call at all |
+| `DIM_POLICY_TRUST` | `none` | keys whose signatures make a grant valid (same format as `DIM_FUNCTION_TRUST`) |
+
+A bad value stops the daemon from starting.
+
+### Tool grants
+
+The harness signs a grant per run, naming the tools allowed, an expiry and the run ID
+(`internal/policy`). The effective permission is the grant **and** the ceiling. A grant can narrow
+the ceiling; it cannot widen it. With no grant, an unset ceiling, or an unset `DIM_POLICY_TRUST`,
+every tool call is denied.
+
+## Automatic patch upgrades
+
+A route's pin moves to a newer **patch** version of the same minor (`x.y.z` to `x.y.(z+1)` or later)
+when that version's manifest tests all pass in the sandbox. Minor and major versions are never moved
+automatically. A passing move is recorded; a blocked one is recorded with the failing test, and the pin
+stays where it was. Run `registry.AutoUpgradeAll` after storing a new version.
+
+## Not yet
+
+- Route steps that call functions (decision Q4: later).
+- Lineage filling `records.function_hash`.
+- Audit records for tool calls.
+- A dimctl command to run a function.
