@@ -45,7 +45,7 @@ Validated against a new `schemas/function.schema.json`, the same way routes are 
 | Field | Rule |
 |---|---|
 | `name`, `description` | required; name is a slug; description is plain language |
-| `inputs`, `output` | a schema reference: a canonical schema ID (`schemas/canonical/*.v1`) or a registry ID; checked to exist at storage time |
+| `input`, `output` | a schema reference (`invoice.v1`, or `invoice.v1[]` for an array): a canonical schema ID (`schemas/canonical/*.v1`) or a registry ID; checked to exist at storage time |
 | `side_effects` | `pure` or `effectful` (required). Effectful functions may only act through `call_tool` (M9.2) |
 | `required_tools` | list of tool names; empty for pure functions |
 | `risk_class` | `low`, `medium`, `high` |
@@ -57,6 +57,8 @@ Validated against a new `schemas/function.schema.json`, the same way routes are 
 `origin.prompt_sha256` stores a hash, not the prompt text. Whether text is also kept is open ([Q5]).
 
 ## Storage-time verification
+
+Implemented as `functions.Admit` (checks) and `registry.Install` (admit, then store). The `dimctl function store` command is the only write path.
 
 Every module enters through one function, `Store(manifest, module, signature)`, and every step
 happens before the row is written:
