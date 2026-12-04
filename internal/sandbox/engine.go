@@ -49,6 +49,24 @@ type ToolBroker interface {
 	Call(ctx context.Context, tool string, args json.RawMessage) (json.RawMessage, error)
 }
 
+// RecordReader reads records the instance has kept. It returns the body of each record with the
+// schema and ID. The registry's store implements it; an engine with none refuses get_record.
+type RecordReader interface {
+	RecordBodies(ctx context.Context, schema, recordID string) ([]json.RawMessage, error)
+}
+
+// ReservedTool is the host function a grant names for reading records. It cannot be reached
+// through call_tool: the store is read only by dim.get_record, which takes its own arguments.
+const ReservedTool = "get_record"
+
+// Option configures an engine at construction.
+type Option func(*Engine)
+
+// WithRecords gives the engine a record store for dim.get_record.
+func WithRecords(r RecordReader) Option {
+	return func(e *Engine) { e.records = r }
+}
+
 // Call is one invocation.
 type Call struct {
 	Domain     string          // concurrency is capped per domain
@@ -60,11 +78,12 @@ type Call struct {
 
 // Engine runs functions. It is safe for concurrent use.
 type Engine struct {
-	cfg    Config
-	rt     wazero.Runtime
-	source Source
-	broker ToolBroker
-	now    func() time.Time
+	cfg     Config
+	rt      wazero.Runtime
+	source  Source
+	broker  ToolBroker
+	records RecordReader
+	now     func() time.Time
 
 	mu      sync.Mutex
 	cache   map[string]*list.Element // module hash -> element holding *cacheEntry
@@ -88,7 +107,7 @@ type callState struct {
 }
 
 // New starts an engine with cfg. broker may be nil: then every allowed tool call fails.
-func New(ctx context.Context, cfg Config, source Source, broker ToolBroker) (*Engine, error) {
+func New(ctx context.Context, cfg Config, source Source, broker ToolBroker, opts ...Option) (*Engine, error) {
 	rc := wazero.NewRuntimeConfig().
 		WithCloseOnContextDone(true).
 		WithMemoryLimitPages(cfg.Pages())
@@ -98,12 +117,19 @@ func New(ctx context.Context, cfg Config, source Source, broker ToolBroker) (*En
 		cache: map[string]*list.Element{}, lru: list.New(),
 		sems: map[string]chan struct{}{}, schemas: map[string]*jsonschema.Schema{},
 	}
+	for _, opt := range opts {
+		opt(e)
+	}
+	i32, i64 := api.ValueTypeI32, api.ValueTypeI64
 	if _, err := rt.NewHostModuleBuilder("dim").
 		NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(e.hostCallTool),
-			[]api.ValueType{api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32, api.ValueTypeI32},
-			[]api.ValueType{api.ValueTypeI64}).
+			[]api.ValueType{i32, i32, i32, i32}, []api.ValueType{i64}).
 		Export("call_tool").
+		NewFunctionBuilder().
+		WithGoModuleFunction(api.GoModuleFunc(e.hostGetRecord),
+			[]api.ValueType{i32, i32}, []api.ValueType{i64}).
+		Export("get_record").
 		Instantiate(ctx); err != nil {
 		rt.Close(ctx)
 		return nil, fmt.Errorf("host module: %w", err)
@@ -213,12 +239,13 @@ func (e *Engine) run(ctx context.Context, mod api.Module, input json.RawMessage,
 // and the ceiling allow the tool, and records the refusal so Invoke returns it.
 func (e *Engine) hostCallTool(ctx context.Context, mod api.Module, stack []uint64) {
 	st, _ := ctx.Value(callKey{}).(*callState)
+	// The parameters sit in stack[0..3] until the result is written, so they are read first.
+	namePtr, nameLen := uint32(stack[0]), uint32(stack[1])
+	argsPtr, argsLen := uint32(stack[2]), uint32(stack[3])
 	stack[0] = 0
 	if st == nil {
 		return
 	}
-	namePtr, nameLen := uint32(stack[0]), uint32(stack[1])
-	argsPtr, argsLen := uint32(stack[2]), uint32(stack[3])
 	nameB, ok1 := mod.Memory().Read(namePtr, nameLen)
 	argsB, ok2 := mod.Memory().Read(argsPtr, argsLen)
 	if !ok1 || !ok2 {
@@ -228,6 +255,10 @@ func (e *Engine) hostCallTool(ctx context.Context, mod api.Module, stack []uint6
 	tool := string(nameB)
 	args := append(json.RawMessage(nil), argsB...)
 
+	if tool == ReservedTool {
+		st.deny = fmt.Errorf("%w: %s is read through dim.get_record, not call_tool", ErrDenied, tool)
+		return
+	}
 	if err := policy.Verify(st.call.Grant, e.cfg.PolicyTrust, e.cfg.Ceiling, st.call.RunID, tool, args, e.now()); err != nil {
 		st.deny = fmt.Errorf("%w: %s: %v", ErrDenied, tool, err)
 		return
@@ -241,21 +272,85 @@ func (e *Engine) hostCallTool(ctx context.Context, mod api.Module, stack []uint6
 		st.tool = fmt.Errorf("%w: %s: %v", ErrTool, tool, err)
 		return
 	}
+	packed, err := writeGuest(ctx, mod, res)
+	if err != nil {
+		st.tool = err
+		return
+	}
+	stack[0] = packed
+}
+
+// hostGetRecord is dim.get_record(args) -> packed result. args is JSON {"schema", "id"}. It is
+// authorized exactly like a tool call, under the reserved name, and reads only the instance's
+// own record store.
+func (e *Engine) hostGetRecord(ctx context.Context, mod api.Module, stack []uint64) {
+	st, _ := ctx.Value(callKey{}).(*callState)
+	argsPtr, argsLen := uint32(stack[0]), uint32(stack[1])
+	stack[0] = 0
+	if st == nil {
+		return
+	}
+	argsB, ok := mod.Memory().Read(argsPtr, argsLen)
+	if !ok {
+		st.deny = fmt.Errorf("%w: get_record arguments are outside guest memory", ErrDenied)
+		return
+	}
+	args := append(json.RawMessage(nil), argsB...)
+	if err := policy.Verify(st.call.Grant, e.cfg.PolicyTrust, e.cfg.Ceiling, st.call.RunID, ReservedTool, args, e.now()); err != nil {
+		st.deny = fmt.Errorf("%w: %s: %v", ErrDenied, ReservedTool, err)
+		return
+	}
+	if e.records == nil {
+		st.deny = fmt.Errorf("%w: %s: no record store is configured", ErrDenied, ReservedTool)
+		return
+	}
+	var q struct {
+		Schema string `json:"schema"`
+		ID     string `json:"id"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(args))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&q); err != nil || q.Schema == "" || q.ID == "" {
+		st.tool = fmt.Errorf("%w: get_record needs a schema and an id", ErrTool)
+		return
+	}
+	bodies, err := e.records.RecordBodies(ctx, q.Schema, q.ID)
+	if err != nil {
+		st.tool = fmt.Errorf("%w: get_record: %v", ErrTool, err)
+		return
+	}
+	out, err := json.Marshal(bodies)
+	if err != nil {
+		st.tool = fmt.Errorf("%w: encode records: %v", ErrTool, err)
+		return
+	}
+	if len(out) > OutputCap {
+		st.tool = fmt.Errorf("%w: get_record result exceeds the output cap", ErrTool)
+		return
+	}
+	packed, err := writeGuest(ctx, mod, out)
+	if err != nil {
+		st.tool = err
+		return
+	}
+	stack[0] = packed
+}
+
+// writeGuest copies b into guest memory through the guest's alloc and returns the packed pointer
+// and length the guest reads.
+func writeGuest(ctx context.Context, mod api.Module, b []byte) (uint64, error) {
 	alloc := mod.ExportedFunction("alloc")
 	if alloc == nil {
-		st.tool = ErrABI
-		return
+		return 0, ErrABI
 	}
-	r, err := alloc.Call(ctx, uint64(len(res)))
+	r, err := alloc.Call(ctx, uint64(len(b)))
 	if err != nil {
-		st.tool = fmt.Errorf("%w: alloc for result: %v", ErrTrap, err)
-		return
+		return 0, fmt.Errorf("%w: alloc for result: %v", ErrTrap, err)
 	}
-	if !mod.Memory().Write(uint32(r[0]), res) {
-		st.tool = fmt.Errorf("%w: result does not fit in guest memory", ErrTrap)
-		return
+	if !mod.Memory().Write(uint32(r[0]), b) {
+		return 0, fmt.Errorf("%w: result does not fit in guest memory", ErrTrap)
 	}
-	stack[0] = r[0]<<32 | uint64(len(res))
+	return r[0]<<32 | uint64(len(b)), nil
 }
 
 // compile returns the compiled module for hash, compiling it once and keeping at most CacheSize.

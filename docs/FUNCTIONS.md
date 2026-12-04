@@ -50,11 +50,16 @@ that is a later change.
   between calls. Compiled modules are cached (64 at most).
 - **Limits.** Each call has a deadline and each instance a memory cap. A call that runs past its
   deadline is stopped; a module that grows past its cap traps.
-- **No I/O.** The sandbox provides no WASI and no host imports except `dim.call_tool`. A module that
+- **No I/O.** The sandbox provides no WASI and no host imports except `dim.call_tool` and `dim.get_record`. A module that
   imports anything else does not instantiate.
 - **Input and output** are JSON, checked against the manifest's canonical input and output schemas.
 - **`call_tool`** needs a harness-signed grant for the run, and the tool in the instance ceiling
   (see below). Without both, the call is denied and no tool is called.
+- **`get_record(args)`** reads the instance's own kept records by `{"schema", "id"}` and returns an
+  array of their bodies. It is authorized like a tool call under the reserved name `get_record`, so a
+  grant must name it, with constraints on schema and ID if wanted, and the ceiling must allow it. It
+  cannot be reached through `call_tool`. Without a record store configured it is denied.
+- **`lookup_term`** is not provided. It needs the term registry, which is M10.3 and on hold.
 
 Settings (all optional; defaults shown):
 
