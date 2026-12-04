@@ -129,6 +129,7 @@ func ExtractAllReferences(route config.RouteSpec, routeName string) []ImpactRefe
 				refs = append(refs, ImpactReference{
 					SourceType:  "step",
 					SourcePath:  stepPath + ".translate.expr",
+					SourceName:  fmt.Sprintf("%s.steps[%d]", routeName, i),
 					TargetType:  "connection",
 					IsStatic:    false,
 					Uncertainty: "expression contains JSONata; actual references cannot be determined statically",

@@ -54,7 +54,9 @@ func QueryImpact(req ImpactQueryRequest, index *lineage.RouteImpactIndex) (*Impa
 	case "source":
 		refs = index.SourceReferences[req.ChangeName]
 	case "connection":
-		refs = index.ConnectionReferences[req.ChangeName]
+		// A dynamic reference has no connection name, so it is indexed under "". It may point at any
+		// connection, so every named connection's answer includes it as uncertain.
+		refs = append(append([]lineage.ImpactReference{}, index.ConnectionReferences[req.ChangeName]...), index.ConnectionReferences[""]...)
 	case "step-type":
 		refs = index.StepTypeReferences[req.ChangeName]
 	default:
