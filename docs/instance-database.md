@@ -20,7 +20,7 @@ dimd start route.yaml
 | `route_status` | Each route's current version, and whether it is `active` or `stopped` in its file. |
 | `source_checkpoints`, `source_seen` | A pull source's cursor and the records it has emitted. This replaces the SQLite checkpoint file. |
 | `records` | Messages delivered to a route's output sink, kept for routes with a `records` block, for their retention window. Read by the management API's record tools (`records:read` role). |
-| `function_modules`, `functions`, `function_versions`, `function_usage`, `function_pins` | The function registry (M9.1): content-addressed signed modules, their versions, usage counters, and route pins to exact module hashes. See [FUNCTIONS.md](FUNCTIONS.md). |
+| `function_modules`, `functions`, `function_versions`, `function_usage`, `function_pins`, `function_upgrade_attempts` | The function registry (M9.1): content-addressed signed modules, their versions, usage counters, route pins to exact module hashes, and automatic patch-upgrade attempts. See [FUNCTIONS.md](FUNCTIONS.md). |
 
 Migrations run on every start. They are idempotent, applied in order, and serialised by an
 advisory lock, so instances starting together do not conflict.

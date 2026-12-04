@@ -25,6 +25,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
 	"github.com/naren-chakraview/dim/internal/ops"
 	"github.com/naren-chakraview/dim/internal/pgstore"
+	"github.com/naren-chakraview/dim/internal/sandbox"
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
 
@@ -393,6 +394,9 @@ func purgeRecordsLoop(ctx context.Context, store *pgstore.Store) {
 func requireFunctionTrust() error {
 	if _, err := functions.ParseTrust(os.Getenv(functions.TrustEnv)); err != nil {
 		return fmt.Errorf("function registry: %w", err)
+	}
+	if _, err := sandbox.ConfigFromEnv(os.Getenv); err != nil {
+		return fmt.Errorf("function sandbox: %w", err)
 	}
 	return nil
 }

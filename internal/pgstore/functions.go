@@ -274,3 +274,101 @@ func (s *Store) requireVersion(ctx context.Context, name, moduleHash string) err
 	}
 	return nil
 }
+
+// VersionForModule returns a stored version that uses module hash, with its canonical manifest. A
+// module shared by several versions returns one of them: the module is what matters to the caller.
+func (s *Store) VersionForModule(ctx context.Context, moduleHash string) (FunctionVersion, error) {
+	var v FunctionVersion
+	err := s.db.QueryRowContext(ctx, `
+		SELECT name, version, scope, description, input_ref, output_ref, side_effects, risk_class,
+		       manifest_hash, module_hash, manifest::text, signer, signature
+		  FROM function_versions WHERE module_hash = $1
+		 ORDER BY stored_at, name, version LIMIT 1`, moduleHash).Scan(
+		&v.Name, &v.Version, &v.Scope, &v.Description, &v.Input, &v.Output, &v.SideEffects, &v.RiskClass,
+		&v.ManifestHash, &v.ModuleHash, &v.Manifest, &v.Signer, &v.Signature)
+	if errors.Is(err, sql.ErrNoRows) {
+		return FunctionVersion{}, fmt.Errorf("%s: %w", moduleHash, ErrFunctionNotFound)
+	}
+	if err != nil {
+		return FunctionVersion{}, fmt.Errorf("version for module: %w", err)
+	}
+	return v, nil
+}
+
+// ListVersions returns every stored version of name, oldest first (without module bytes).
+func (s *Store) ListVersions(ctx context.Context, name string) ([]FunctionVersion, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT name, version, scope, description, input_ref, output_ref, side_effects, risk_class,
+		       manifest_hash, module_hash, manifest::text, signer, signature
+		  FROM function_versions WHERE name = $1
+		 ORDER BY major, minor, patch`, name)
+	if err != nil {
+		return nil, fmt.Errorf("list versions: %w", err)
+	}
+	defer rows.Close()
+	var out []FunctionVersion
+	for rows.Next() {
+		var v FunctionVersion
+		if err := rows.Scan(&v.Name, &v.Version, &v.Scope, &v.Description, &v.Input, &v.Output, &v.SideEffects,
+			&v.RiskClass, &v.ManifestHash, &v.ModuleHash, &v.Manifest, &v.Signer, &v.Signature); err != nil {
+			return nil, fmt.Errorf("read version: %w", err)
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// PinnedRoutes returns the routes that pin name, in name order.
+func (s *Store) PinnedRoutes(ctx context.Context, name string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT route FROM function_pins WHERE name = $1 ORDER BY route`, name)
+	if err != nil {
+		return nil, fmt.Errorf("pinned routes: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var r string
+		if err := rows.Scan(&r); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// UpgradeAttempt is one automatic patch-upgrade attempt.
+type UpgradeAttempt struct {
+	Route, Name, FromHash, ToHash, Outcome, Detail string
+	AttemptedAt                                    time.Time
+}
+
+// RecordUpgradeAttempt records an attempt as "upgraded" or "blocked", with the reason.
+func (s *Store) RecordUpgradeAttempt(ctx context.Context, a UpgradeAttempt) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO function_upgrade_attempts (route, name, from_hash, to_hash, outcome, detail)
+		VALUES ($1, $2, $3, $4, $5, $6)`, a.Route, a.Name, a.FromHash, a.ToHash, a.Outcome, a.Detail)
+	if err != nil {
+		return fmt.Errorf("record upgrade attempt: %w", err)
+	}
+	return nil
+}
+
+// UpgradeAttempts returns a route's attempts for name, oldest first.
+func (s *Store) UpgradeAttempts(ctx context.Context, route, name string) ([]UpgradeAttempt, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT route, name, from_hash, to_hash, outcome, detail, attempted_at
+		  FROM function_upgrade_attempts WHERE route = $1 AND name = $2 ORDER BY id`, route, name)
+	if err != nil {
+		return nil, fmt.Errorf("upgrade attempts: %w", err)
+	}
+	defer rows.Close()
+	var out []UpgradeAttempt
+	for rows.Next() {
+		var a UpgradeAttempt
+		if err := rows.Scan(&a.Route, &a.Name, &a.FromHash, &a.ToHash, &a.Outcome, &a.Detail, &a.AttemptedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
