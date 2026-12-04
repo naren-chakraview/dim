@@ -2,6 +2,9 @@
 # route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
 # pagination modes, so this template is not runnable as a route until paging is added.
 # Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# Home-currency stub: QuickBooks invoices and payments may omit CurrencyRef (the published
+# sample does). Until a per-company currency lookup exists, a missing CurrencyRef maps to USD. The
+# fallback is the only "USD" in this file; replace it when the lookup exists.
 template: 1
 vendor: quickbooks-online
 resource: payment
@@ -21,7 +24,7 @@ mapping: |
     "source": {"system": "quickbooks-online", "id": Id},
     "status": "succeeded",
     "date": TxnDate,
-    "currency": CurrencyRef.value,
+    "currency": CurrencyRef.value ? CurrencyRef.value : "USD",
     "amount_minor": $round(TotalAmt * 100),
     "customer": {"system": "quickbooks-online", "id": CustomerRef.value, "name": CustomerRef.name},
     "applied_to": [Line[LinkedTxn[TxnType = "Invoice"]].{
