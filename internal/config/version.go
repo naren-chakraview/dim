@@ -92,6 +92,11 @@ func routeToSortedMap(route *RouteSpec) map[string]interface{} {
 		m["ordering"] = route.Ordering
 	}
 
+	// Records: a changed retention window is a changed route definition.
+	if route.Records != nil {
+		m["records"] = map[string]interface{}{"retention_days": route.Records.RetentionDays}
+	}
+
 	// Retry policy at route level
 	if route.Retry != nil {
 		retryMap := make(map[string]interface{})

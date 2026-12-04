@@ -197,6 +197,15 @@ func Run(opts Options) error {
 	if opts.Store != nil {
 		store := opts.Store
 		ctx = factory.WithState(ctx, func(source string) restsrc.State { return store.Source(source) })
+		ctx = factory.WithRecords(ctx, func(ctx context.Context, rec factory.Record) error {
+			return store.PutRecord(ctx, pgstore.RecordRow{
+				Route: rec.Route, Schema: rec.Schema, RecordID: rec.RecordID,
+				RouteVersion: rec.RouteVersion, ContractVersion: rec.ContractVersion,
+				Headers: rec.Headers, Body: rec.Body,
+				IngestedAt: rec.IngestedAt, ExpiresAt: rec.ExpiresAt,
+			})
+		})
+		go purgeRecordsLoop(ctx, store)
 	}
 
 	pipe, err := factory.BuildRuntimePipeline(ctx, opts.Config, opts.Tracing, opts.Tenants)
@@ -350,4 +359,26 @@ func attachViewer(v *viewer.ViewerServer, route string, ex *engine.Executor) {
 		return
 	}
 	ex.SetObserver(v.GetOrCreateViewer(route, viewerRingSize))
+}
+
+// recordPurgeInterval is how often expired records are deleted. Retention is measured in days,
+// so an hourly sweep keeps rows at most an hour past their window.
+const recordPurgeInterval = time.Hour
+
+// purgeRecordsLoop deletes expired records until ctx ends.
+func purgeRecordsLoop(ctx context.Context, store *pgstore.Store) {
+	t := time.NewTicker(recordPurgeInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			if n, err := store.PurgeExpiredRecords(ctx, now); err != nil {
+				log.Printf("[ERROR] purge expired records: %v", err)
+			} else if n > 0 {
+				log.Printf("[INFO] purged %d expired record(s)", n)
+			}
+		}
+	}
 }

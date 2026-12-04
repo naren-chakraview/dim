@@ -363,6 +363,9 @@ type channelSink struct {
 	write func(context.Context, *engine.Message) error
 	close func() error
 	dl    *deadLetters
+	// onDelivered, when set, runs after each successful write (the record store, M8.6). Its error
+	// is logged, not failed: the message was delivered, and only its record was not kept.
+	onDelivered func(context.Context, *engine.Message) error
 
 	mu       sync.Mutex
 	stopRecv context.CancelFunc // stops receiving; the loop then delivers what is queued
@@ -404,6 +407,12 @@ func (c *channelSink) deliver(ctx context.Context, msg *engine.Message) {
 		log.Printf("[ERROR] sink %q: delivery failed after %d attempt(s) (correlation_id=%s): %v", c.name, attempts, msg.Metadata.CorrelationID, err)
 		if c.dl != nil {
 			c.dl.route(ctx, c.name, msg, err, attempts)
+		}
+		return
+	}
+	if c.onDelivered != nil {
+		if err := c.onDelivered(ctx, msg); err != nil {
+			log.Printf("[ERROR] sink %q: record not kept (correlation_id=%s): %v", c.name, msg.Metadata.CorrelationID, err)
 		}
 	}
 }

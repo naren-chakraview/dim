@@ -423,6 +423,21 @@
         "error_path": {
           "$ref": "#/definitions/error_path"
         },
+        "records": {
+          "type": "object",
+          "title": "Record Store",
+          "description": "Keep every message delivered to the output sink in the instance database for the retention window. Absent: nothing is kept.",
+          "required": ["retention_days"],
+          "additionalProperties": false,
+          "properties": {
+            "retention_days": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Retention (days)",
+              "description": "How long a kept record is retained. Required: the route owner sets it."
+            }
+          }
+        },
         "steps": {
           "type": "array",
           "title": "Pipeline Steps",
