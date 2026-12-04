@@ -33,7 +33,7 @@ Canonical schemas at version 1: `invoice`, `payment`, `customer`.
 - **Real payloads.** The golden inputs are synthetic and not captured from sandboxes. Published vendor
   examples are now tested too, in `testdata/published/` (labelled unverified; see the README there).
   Covered: Xero invoice, payment, contact; QuickBooks invoice, payment, customer (Intuit's rendered docs
-  samples; the invoice and payment omit CurrencyRef, so they are refused as published); Stripe invoice
+  samples; the invoice and payment omit CurrencyRef and fall back to the USD stub); Stripe invoice
   (a draft) and Stripe charge.
   Not covered: QuickBooks and Stripe samples are docs examples, not sandbox captures.
   Replace with scrubbed sandbox captures when accounts exist.
