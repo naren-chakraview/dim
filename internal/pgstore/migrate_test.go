@@ -8,8 +8,8 @@ import (
 )
 
 var wantTables = []string{
-	"connections", "records", "route_status", "routes", "schema_migrations",
-	"source_checkpoints", "source_seen",
+	"connections", "function_modules", "function_pins", "function_usage", "function_versions", "functions",
+	"records", "route_status", "routes", "schema_migrations", "source_checkpoints", "source_seen",
 }
 
 // A fresh database gets every table; a second run applies nothing and changes nothing.

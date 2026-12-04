@@ -1,6 +1,8 @@
 # Instance database
 
-Each dim instance has its own Postgres database, set by `DIM_DATABASE_URL`. dim creates its
+Each dim instance has its own Postgres database, set by `DIM_DATABASE_URL`. When it is set,
+`DIM_FUNCTION_TRUST` must be set too: a list of signer keys, or `none`. dim refuses to start
+otherwise (see [FUNCTIONS.md](FUNCTIONS.md)). dim creates its
 tables there; it does not create the database. Without the variable, a config with a pull
 (`rest`) source fails to build and names the setting. Other configs run as before.
 
@@ -17,6 +19,8 @@ dimd start route.yaml
 | `routes` | Each route's versions. A version is recorded when a route's canonical hash changes, so a route that changes and changes back gets a new version. |
 | `route_status` | Each route's current version, and whether it is `active` or `stopped` in its file. |
 | `source_checkpoints`, `source_seen` | A pull source's cursor and the records it has emitted. This replaces the SQLite checkpoint file. |
+| `records` | Messages delivered to a route's output sink, kept for routes with a `records` block, for their retention window. Read by the management API's record tools (`records:read` role). |
+| `function_modules`, `functions`, `function_versions`, `function_usage`, `function_pins` | The function registry (M9.1): content-addressed signed modules, their versions, usage counters, and route pins to exact module hashes. See [FUNCTIONS.md](FUNCTIONS.md). |
 
 Migrations run on every start. They are idempotent, applied in order, and serialised by an
 advisory lock, so instances starting together do not conflict.

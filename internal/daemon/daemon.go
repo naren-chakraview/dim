@@ -20,6 +20,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/factory"
+	"github.com/naren-chakraview/dim/internal/functions"
 	"github.com/naren-chakraview/dim/internal/observability"
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
 	"github.com/naren-chakraview/dim/internal/ops"
@@ -80,6 +81,9 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 			return fmt.Errorf("instance database: %w", err)
 		}
 		defer st.Close()
+		if err := requireFunctionTrust(); err != nil {
+			return err
+		}
 		store = st
 		log.Printf("[INFO] instance database ready (migrations applied)")
 	}
@@ -381,4 +385,14 @@ func purgeRecordsLoop(ctx context.Context, store *pgstore.Store) {
 			}
 		}
 	}
+}
+
+// requireFunctionTrust refuses to start an instance with a database whose signer trust list is
+// unset. The list must be named, even if empty ("none"), so the instance decides which signers it
+// trusts before it runs.
+func requireFunctionTrust() error {
+	if _, err := functions.ParseTrust(os.Getenv(functions.TrustEnv)); err != nil {
+		return fmt.Errorf("function registry: %w", err)
+	}
+	return nil
 }
