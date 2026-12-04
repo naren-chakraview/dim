@@ -1,7 +1,6 @@
 # M9.1 — Function registry and metadata: design for review
 
-Status: **proposed, not implemented.** Decisions marked **[Q]** need an answer before the
-implementation branch starts.
+Status: **decided except Q5 (prompt storage).** Implementation starts once Q5 is decided.
 
 ## What exists today
 
@@ -20,7 +19,7 @@ implementation branch starts.
 In: the tables, the manifest, content-addressed module storage, signature verification at
 storage time, search, pinning by hash, usage counters (schema only), and the lineage field.
 Out: running any function (M9.2), the central catalog transport (see [Q3]), and automatic
-upgrades (see [Q1]).
+upgrades (deferred to M9.2, see [Q1]).
 
 ## Data model (migration 0005)
 
@@ -55,7 +54,7 @@ Validated against a new `schemas/function.schema.json`, the same way routes are 
 | `scope` | `run`, `tenant`, `shared`, `platform` |
 | `version` | semver |
 
-`origin.prompt_sha256` stores a hash, not the prompt text (see [Q5]).
+`origin.prompt_sha256` stores a hash, not the prompt text. Whether text is also kept is open ([Q5]).
 
 ## Storage-time verification
 
@@ -64,18 +63,16 @@ happens before the row is written:
 
 1. Parse and validate the manifest against the schema.
 2. Recompute the module hash and the manifest hash. Mismatch with the declared hashes is refused.
-3. For `scope = shared` or `platform`: the signature must verify against a key in the instance's
-   trust list. No key, bad signature or unknown signer → refused. An unsigned shared module never
-   reaches the table, so it cannot run.
+3. The signature must verify against a key in the instance's trust list. No key, bad signature or
+   unknown signer → refused. An unsigned module never reaches the table, so it cannot run.
 4. Check every `inputs`/`output` schema reference resolves.
 5. Insert in one transaction.
 
-Local functions (`scope = run` or `tenant`) are not signed. They come from the harness's own
-authoring path, which records origin. Signing them is an open question ([Q2]).
+Local functions are signed with the instance's own authoring key ([Q2]).
 
-**Trust list.** A new setting, `DIM_FUNCTION_TRUST`, names Ed25519 public keys (inline or a file).
-Empty means no shared module can be stored. This is the default. Key rotation means adding a key,
-not editing modules.
+**Trust list.** A new required setting, `DIM_FUNCTION_TRUST`, names Ed25519 public keys (inline or a
+file). The daemon refuses to start with function modules enabled and no trust list named ([Q7]).
+Key rotation means adding a key, not editing modules.
 
 ## Search
 
@@ -94,9 +91,7 @@ not editing modules.
   the route document, so changing it changes the route version and is recorded by the existing
   route-version machinery. A workflow keeps the exact module it was pinned to.
 - Upgrading is an explicit route edit. No runtime resolution of "latest".
-- **[Q1]** The plan also allows automatic upgrades for patch versions that pass the tenant's test
-  cases. That needs a test runner, and running a function is M9.2. Proposed: M9.1 implements
-  explicit upgrades only, and the automatic rule moves to M9.2 with the executor.
+- **[Q1] decided:** automatic patch upgrades wait for M9.2, so M9.1 implements explicit upgrades only.
 
 ## Usage counters
 
@@ -122,18 +117,40 @@ in M9.2. M9.1 adds the column and nothing else.
 
 All live-database tests use `DIM_TEST_DATABASE_URL`, like the existing pgstore tests.
 
-## Open questions
+## Decisions
 
-- **[Q1] Automatic patch upgrades.** Defer to M9.2 with the executor (proposed), or keep in M9.1?
-- **[Q2] Signing local functions.** Local functions are unsigned (proposed), trusting the instance's
-  own authoring path. Or sign everything, including local ones?
-- **[Q3] Central catalog transport.** M9.1 imports a signed bundle from a file (proposed, testable
-  offline). An HTTP catalog client comes later, once the harness says what the catalog serves.
-- **[Q4] What "tenant" scope means.** Each dim serves one tenant, so `tenant` and `run` are both
-  local to the instance. Proposed: `tenant` means functions the instance's own authors wrote and
-  shared across its routes; `run` means one run's scratch function. Confirm, or name the difference.
-- **[Q5] Prompt storage.** Store only `prompt_sha256` (proposed; the prompt may contain record
-  data), or the prompt text too?
-- **[Q6] Module size limit.** Proposed 5 MiB per module (stored as bytea in Postgres). Confirm.
-- **[Q7] Trust key ownership.** Who issues the Ed25519 keys for shared and platform modules: the
-  harness team, per instance? The trust list's contents depend on it.
+- **[Q1] Automatic patch upgrades: deferred to M9.2.** M9.1 implements explicit upgrades only.
+  The automatic rule ships with the executor and its test runner.
+- **[Q2] Local functions are signed too.** Every stored module carries a signature. Local
+  functions use the instance's own authoring key. The authoring path therefore needs a signing
+  key, and the trust list must include it.
+- **[Q3] Catalog transport: signed bundle import from a file in M9.1.** The HTTP catalog client
+  waits until the harness defines what the catalog serves.
+- **[Q4] "Tenant" scope means** functions the instance's own authors wrote and shared across its
+  routes. "Run" means one run's scratch function.
+- **[Q6] Module size limit: 5 MiB** per module, stored as bytea in Postgres.
+- **[Q7] Trust keys.** Dim issues and holds the keys for the platform's own modules. Customer
+  modules use keys the customer supplies. The instance's trust list is a **required**
+  configuration parameter: the daemon will not start with shared or local modules enabled and no
+  trust list named. An instance with no shared modules names the trust list explicitly as empty.
+
+## Open question
+
+### [Q5] Prompt storage and audit
+
+The prompt is recorded as `origin.prompt_sha256`. Whether the text is also kept is a governance
+decision, because prompts can contain record data. The options:
+
+| Option | What dim holds | Audit can do | Risks |
+|---|---|---|---|
+| A. Hash only | SHA-256 only | Show that a stored function came from a prompt with this hash. Verify a prompt text someone already holds. **Cannot show what the prompt said.** | An audit can't reconstruct intent without a copy of the text elsewhere. |
+| B. Hash in dim, text in the harness's prompt store | Hash only; the harness keeps text keyed by the same hash, under its own retention and access rules | Resolve hash to text through the harness, under its access control | Two systems must keep the link; dim has no text if the harness purges it |
+| C. Hash and text in dim, encrypted | Hash plus ciphertext; the key is held by governance | Decrypt on authorised request. Deleting the key erases the text (crypto-shredding) | Key management; dim holds sensitive data |
+| D. Hash and text in dim, plaintext | Full text in the instance database | Simplest; reads directly | Prompts that quote records put personal data in the database, under retention rules that apply to the whole row |
+
+**Recommendation: B.** It keeps dim from holding prompt text, lets the harness apply retention and
+access rules to text it already governs, and still lets an audit go from a stored function to the
+prompt that produced it. It needs one thing from the harness: a store that resolves a hash to text.
+
+Decision needed: A, B, C or D.
+
