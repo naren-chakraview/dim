@@ -21,6 +21,9 @@ var errNoDatabase = errors.New("records are kept in the instance database: this 
 // ListRecords returns the unexpired records of one schema, oldest first. An empty route matches
 // every route. A zero since means no lower bound.
 func (s *Service) ListRecords(ctx context.Context, schema, route string, since time.Time, limit int) ([]pgstore.StoredRecord, error) {
+	if err := s.allowRead(); err != nil {
+		return nil, err
+	}
 	if s.store == nil {
 		return nil, errNoDatabase
 	}
@@ -38,6 +41,9 @@ func (s *Service) ListRecords(ctx context.Context, schema, route string, since t
 
 // GetRecord returns the unexpired records with this schema and record ID.
 func (s *Service) GetRecord(ctx context.Context, schema, recordID string) ([]pgstore.StoredRecord, error) {
+	if err := s.allowRead(); err != nil {
+		return nil, err
+	}
 	if s.store == nil {
 		return nil, errNoDatabase
 	}
@@ -51,6 +57,9 @@ func (s *Service) GetRecord(ctx context.Context, schema, recordID string) ([]pgs
 // contract version dim recorded when it delivered the record. Vendor lineage is not recorded, so
 // this is dim's first observation, not the source's own chain.
 func (s *Service) Lineage(ctx context.Context, recordID string) ([]pgstore.StoredRecord, error) {
+	if err := s.allowRead(); err != nil {
+		return nil, err
+	}
 	if s.store == nil {
 		return nil, errNoDatabase
 	}

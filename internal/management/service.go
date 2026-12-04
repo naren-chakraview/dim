@@ -30,10 +30,18 @@ var nameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 // Service is the management operations. It writes through the instance database.
 type Service struct {
 	store *pgstore.Store
+	roles []string // roles the management credential holds; see policy.go
 }
 
-// NewService returns a Service over an open instance database.
+// NewService returns a Service over an open instance database. It holds no roles: reads are
+// denied until WithRoles grants them.
 func NewService(store *pgstore.Store) *Service { return &Service{store: store} }
+
+// WithRoles returns the service with the given roles granted to the management credential.
+func (s *Service) WithRoles(roles []string) *Service {
+	s.roles = append([]string(nil), roles...)
+	return s
+}
 
 // ValidateRoute checks a route document the way a file is checked and returns the named route.
 // The document must define exactly the route it is submitted under. Imports are refused: the API

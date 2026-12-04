@@ -96,6 +96,7 @@ func TestOfficialSDKClientReadsAKeptRecord(t *testing.T) {
 		t.Skip("DIM_TEST_DATABASE_URL not set: live SDK read skipped")
 	}
 	svc, _ := liveService(t)
+	svc.WithRoles([]string{RecordsReadRole})
 	t.Cleanup(func() { cleanupRecords(t) })
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()

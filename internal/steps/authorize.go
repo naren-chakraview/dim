@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/naren-chakraview/dim/internal/authz"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/expr"
 )
@@ -112,14 +113,9 @@ func (as *AuthorizeStep) Execute(ctx context.Context, msg *engine.Message) (*eng
 
 // executeRBAC checks if the principal has any of the required roles
 func (as *AuthorizeStep) executeRBAC(principal *engine.Principal, msg *engine.Message) (*engine.Message, error) {
-	// Check if any principal role matches any required role
-	for _, principalRole := range principal.Roles {
-		for _, requiredRole := range as.requireRoles {
-			if principalRole == requiredRole {
-				// Match found - authorized
-				return msg, nil
-			}
-		}
+	// Any principal role that is also a required role authorizes the message.
+	if authz.HasAnyRole(principal.Roles, as.requireRoles) {
+		return msg, nil
 	}
 
 	// No matching role found - denied

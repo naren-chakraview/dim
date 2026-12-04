@@ -33,7 +33,7 @@ func callRead(t *testing.T, srv *httptest.Server, name, args string) (string, bo
 
 // With no instance database the read tools refuse, and say why, rather than reporting no records.
 func TestReadToolsWithoutDatabaseSayWhy(t *testing.T) {
-	srv := httptest.NewServer(Handler(&Service{}, static(testToken, nil)))
+	srv := httptest.NewServer(Handler((&Service{}).WithRoles([]string{RecordsReadRole}), static(testToken, nil)))
 	defer srv.Close()
 	for _, c := range []struct{ name, args string }{
 		{"list_records", `{"schema":"invoice.v1"}`},
@@ -50,6 +50,7 @@ func TestReadToolsWithoutDatabaseSayWhy(t *testing.T) {
 // The read tools return what the daemon kept, and only what is still within retention.
 func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 	svc, st := liveService(t)
+	svc.WithRoles([]string{RecordsReadRole})
 	ctx := context.Background()
 	t.Cleanup(func() { cleanupRecords(t) })
 	now := time.Now().UTC()
@@ -86,6 +87,7 @@ func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 // Bad input is refused with a clear tool error.
 func TestReadToolsRefuseBadInput(t *testing.T) {
 	svc, _ := liveService(t)
+	svc.WithRoles([]string{RecordsReadRole})
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()
 	for _, c := range []struct{ name, args, want string }{
@@ -107,5 +109,37 @@ func cleanupRecords(t *testing.T) {
 	db := cleanupDB(t)
 	if _, err := db.Exec(`DELETE FROM records WHERE route LIKE 'mg-%'`); err != nil {
 		t.Errorf("cleanup records: %v", err)
+	}
+}
+
+// A credential that holds no read role is refused before the database is consulted: with no
+// database at all, the refusal is the policy's, which shows the check runs first.
+func TestReadsDeniedWithoutTheRecordsRole(t *testing.T) {
+	srv := httptest.NewServer(Handler(&Service{}, static(testToken, nil)))
+	defer srv.Close()
+	for _, c := range []struct{ name, args string }{
+		{"list_records", `{"schema":"invoice.v1"}`},
+		{"get_record", `{"schema":"invoice.v1","id":"r1"}`},
+		{"get_lineage", `{"record_id":"r1"}`},
+	} {
+		text, isErr := callRead(t, srv, c.name, c.args)
+		if !isErr || !strings.Contains(text, "read denied") || !strings.Contains(text, RecordsReadRole) {
+			t.Errorf("%s with no roles: isError=%v text=%s; want a policy denial naming %s", c.name, isErr, text, RecordsReadRole)
+		}
+		if strings.Contains(text, "instance database") {
+			t.Errorf("%s: the denial reached the database check: %s", c.name, text)
+		}
+	}
+}
+
+// Other roles do not grant reads: only records:read does.
+func TestReadsDeniedForOtherRoles(t *testing.T) {
+	svc, _ := liveService(t)
+	svc.WithRoles([]string{"ops", "admin"})
+	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
+	defer srv.Close()
+	text, isErr := callRead(t, srv, "list_records", `{"schema":"invoice.v1"}`)
+	if !isErr || !strings.Contains(text, "read denied") {
+		t.Fatalf("list_records with other roles = %s (isError %v); want a policy denial", text, isErr)
 	}
 }
