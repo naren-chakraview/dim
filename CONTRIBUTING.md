@@ -68,7 +68,7 @@ GOOS=windows GOARCH=amd64 go build ./cmd/dimd
 
 ## Why These Gates Exist
 
-The project once shipped code that didn't compile (see `COMPILATION_ERRORS_POSTMORTEM.md`). These gates prevent that:
+The project once shipped code that didn't compile (see `docs/history/COMPILATION_ERRORS_POSTMORTEM.md`). These gates prevent that:
 
 - **Build check** catches all compilation errors immediately
 - **Vet + Lint** catch type mismatches, unused variables, API incompatibilities
@@ -96,7 +96,7 @@ Every PR must pass all CI checks before merge. The CI workflow is defined in `.g
 ## Questions?
 
 Refer to:
-- `COMPILATION_ERRORS_POSTMORTEM.md` - Why these standards exist
+- `docs/history/COMPILATION_ERRORS_POSTMORTEM.md` - Why these standards exist
 - `.github/workflows/ci.yml` - Full CI pipeline definition
 - `.githooks/pre-commit` - Local pre-commit checks
 - `.golangci.yml` - Linter configuration

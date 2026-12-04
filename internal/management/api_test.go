@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/naren-chakraview/dim/internal/factory"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -212,4 +213,14 @@ func fileVerdictText(t *testing.T, doc string) string {
 		t.Fatal("fixture unexpectedly accepted")
 	}
 	return err.Error()
+}
+
+// Every source and sink type the factory can build is a valid connection kind. Refusing kafka or
+// s3 here would stop an operator from configuring a source dim runs.
+func TestValidateConnectionAcceptsEveryBuildableKind(t *testing.T) {
+	for _, kind := range append(factory.BuildableSourceTypes(), factory.BuildableSinkTypes()...) {
+		if err := ValidateConnection("conn-"+kind, kind, json.RawMessage(`{}`)); err != nil {
+			t.Errorf("ValidateConnection kind %q: %v", kind, err)
+		}
+	}
 }

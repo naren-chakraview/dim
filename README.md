@@ -2,7 +2,7 @@
 
 A declarative, configuration-driven integration middleware for routing, transforming, and auditing messages between systems — without code, configuration-first.
 
-**Status:** ✅ **Phase 0 Production Ready (v0.5.0)** | ✅ **Phase 1 Complete (v0.6.0)** | ✅ **Phase 2 Complete (v0.7.0-beta)** | ✅ **Phase 3 Complete (v0.8.0-beta)** | ✅ **Phase 4 Complete (v0.9.0-beta)** | ✅ **Phase 4 Remediation Complete (v0.10.0, 2026-09-17)**
+**Status:** ✅ **Phase 0 Production Ready (v0.5.0)** | ✅ **Phase 1 Complete (v0.6.0)** | ✅ **Phase 2 Complete (v0.7.0-beta)** | ✅ **Phase 3 Complete (v0.8.0-beta)** | ✅ **Phase 4 Complete (v0.9.0-beta)** | ✅ **Phase 4 Remediation Complete (v0.10.0, 2026-09-17)** | ✅ **Phase 5 merged** | Phases 6–10: see [design/phase-6-10-implementation-plan.md](design/phase-6-10-implementation-plan.md)
 
 - Phase 0: Complete. 440+ tests, security audit passed.
 - Phase 1 Track A: Complete (R1-R21). Governance, CLI, daemon, observability, schema registry, SFTP, OpenLineage dead-letter.
@@ -29,6 +29,34 @@ A declarative, configuration-driven integration middleware for routing, transfor
 - Horizontal scaling with distributed clustering
 
 ---
+
+## What runs today
+
+This table is checked in CI against the factory's buildable-type registries and the agent's served transports (`internal/docscheck`). A type listed here that dim cannot build, or a buildable type missing from here, fails the build.
+
+<!-- runs-today:start -->
+| Role | Type |
+|---|---|
+| source | http |
+| source | rest |
+| source | file |
+| source | sftp |
+| source | kafka |
+| source | amqp |
+| source | s3 |
+| source | database |
+| sink | file |
+| sink | http |
+| sink | kafka |
+| sink | database |
+| sink | s3 |
+| sink | amqp |
+| agent transport | mcp |
+| agent transport | a2a |
+| agent transport | rest |
+<!-- runs-today:end -->
+
+Sources and sinks are configured by `type` in the route config. The `rest` source needs `DIM_DATABASE_URL` for its checkpoint. The agent serves the same operations over MCP (`/mcp`), A2A (`/a2a`), and REST (`POST /call`).
 
 ## Complete Feature Set
 
