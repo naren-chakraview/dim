@@ -48,8 +48,9 @@ random call — fails at instantiation. That is the refusal the plan asks for, a
 not a silent no-op. Module stdout is discarded.
 
 **Host functions.** Exactly one host module, `dim`, with `call_tool(name_ptr, name_len, args_ptr,
-args_len) -> i64`. It goes to a `ToolBroker` interface. Effectful functions have no other path to
-the outside (see [Q5]).
+args_len) -> i64`. Every call is checked against a harness-signed grant, and against the instance
+ceiling, before it reaches the broker (see [Q5]). Effectful functions have no other path to the
+outside.
 
 **Limits.**
 - Memory: one runtime cap (`WithMemoryLimitPages`), proposed 16 MiB per instance. [Q3]
@@ -100,6 +101,44 @@ stated in the benchmark's output.
 Routes do not call functions in M9.2. The engine is a Go API (`Invoke(ctx, moduleHash, input)`).
 Binding a function into a route step is a later change. [Q4]
 
+## Policy for `call_tool` (decided: harness-signed grants, bounded by the instance ceiling)
+
+The caller supplies the policy, but dim decides whether it counts. A policy sent as a plain
+request field is not trusted, because the caller could grant itself any tool.
+
+**Grant.** The harness signs a JSON grant with an Ed25519 key. It names:
+
+- `grant_id`, `issuer` (the signer's key ID), `issued_at`, and a required `expires_at`;
+- `run_id`, so a grant covers one run and cannot be used elsewhere;
+- `tools`: the tool names allowed, each with optional argument constraints (proposed: exact-match
+  fields only in M9.2).
+
+**Verification, on each `call_tool`:**
+
+1. The grant's signature verifies against a key in the policy trust list, `DIM_POLICY_TRUST`.
+2. The issuer is in that list. A key that signs function modules (`DIM_FUNCTION_TRUST`) is not
+   accepted here, and the reverse, so a function-signing key cannot authorise tools.
+3. The grant has not expired and its `run_id` matches the run making the call.
+4. The tool is in the grant **and** in the instance ceiling. The effective permission is the
+   intersection, so a grant can narrow the ceiling and never widen it.
+
+Any failure is a denial, with no tool call made. An absent grant is a denial.
+
+**Ceiling.** `DIM_TOOL_CEILING` lists the tools this instance may ever call. Unset means none,
+so the default denies every tool call.
+
+**Trust list.** `DIM_POLICY_TRUST` uses the same format as `DIM_FUNCTION_TRUST`. Unset means
+no grant can verify, so every tool call is denied. It is optional, unlike the function trust list,
+because an instance that calls no tools needs no grant key.
+
+**Tests (added to the gate).** A call with no grant, an unsigned grant, a grant from an untrusted
+key, an expired grant, a grant for another run, and a tool outside the ceiling are each denied,
+with no broker call made. A valid grant inside the ceiling reaches the broker once.
+
+**Not in M9.2.** Audit records for tool calls (the plan's audit obligations, to define with the
+harness). Revoking a grant before it expires. The same mechanism could replace the role grant for
+`records:read` in M8.6 later, but that is not part of this milestone.
+
 ## Not in M9.2
 
 - Route steps and JSONata binding (see [Q4]).
@@ -113,11 +152,7 @@ Binding a function into a route step is a later change. [Q4]
 - **[Q2] Time budgets:** deadline 2 s and the 1 ms instantiation budget. Confirm, or set your own.
 - **[Q3] Memory:** 16 MiB per instance, one cap for all functions. Or should a manifest declare its own?
 - **[Q4] Invocation:** Go API only in M9.2 (proposed), with route steps later? Or a route step now?
-- **[Q5] Policy for `call_tool`:** this is the gap from M8.6 again. Options:
-  1. **Default-deny broker in M9.2**, with a named policy decision point still to choose (proposed).
-  2. The existing PBAC mode: each `call_tool` asks an external PDP endpoint. Reuses an existing
-     mechanism, adds an external dependency on the call path.
-  3. A new per-instance tool allow-list in configuration, like `DIM_MANAGEMENT_ROLES`, default empty.
+- **[Q5] decided** (see above).
 - **[Q6] Output cap and compiled-module cache size:** 1 MiB and 64 modules (proposed).
 - **[Q7] Automatic patch upgrades:** M9.1 deferred them to M9.2, but they need a test runner and
   the recorded test cases. Include in M9.2, or defer again?
