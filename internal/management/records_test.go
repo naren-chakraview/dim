@@ -66,6 +66,15 @@ func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 	}
 	put("mg-invoices", "kept", now, time.Hour)
 	put("mg-invoices", "expired", now.Add(-48*time.Hour), time.Hour)
+	const producedBy = "sha256:" + "cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34cd34"
+	err := st.PutRecord(ctx, pgstore.RecordRow{
+		Route: "mg-invoices", Schema: "invoice.v1", RecordID: "produced",
+		RouteVersion: "rv-1", ContractVersion: "sha256:abc", FunctionHash: producedBy,
+		Body: map[string]interface{}{"number": "INV-produced"}, IngestedAt: now, ExpiresAt: now.Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()
@@ -81,6 +90,16 @@ func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 	text, _ = callRead(t, srv, "get_lineage", `{"record_id":"kept"}`)
 	if !strings.Contains(text, `"basis":"dim_capture"`) || !strings.Contains(text, `"route_version":"rv-1"`) {
 		t.Fatalf("get_lineage = %s; want dim_capture basis with the route version", text)
+	}
+	// The function that produced a record is part of its lineage; a record no function produced
+	// shows an empty hash.
+	text, _ = callRead(t, srv, "get_lineage", `{"record_id":"produced"}`)
+	if !strings.Contains(text, `"function_hash":"`+producedBy+`"`) {
+		t.Fatalf("get_lineage for a function-produced record = %s; want its function_hash", text)
+	}
+	text, _ = callRead(t, srv, "get_lineage", `{"record_id":"kept"}`)
+	if !strings.Contains(text, `"function_hash":""`) {
+		t.Fatalf("get_lineage for a record with no producing function = %s; want an empty function_hash", text)
 	}
 }
 

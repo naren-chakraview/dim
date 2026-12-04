@@ -18,13 +18,14 @@ type StoredRecord struct {
 	Headers         map[string]interface{}
 	Body            interface{}
 	IngestedAt      time.Time
+	FunctionHash    string // the producing function's module hash; "" when no function produced it
 }
 
 // ListRecords returns the unexpired records of one schema, oldest first. An empty route matches
 // every route; since includes records ingested at that instant. limit bounds the page.
 func (s *Store) ListRecords(ctx context.Context, schema, route string, since time.Time, limit int) ([]StoredRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at
+		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at, COALESCE(function_hash, '')
 		  FROM records
 		 WHERE schema_name = $1
 		   AND ($2 = '' OR route = $2)
@@ -42,7 +43,7 @@ func (s *Store) ListRecords(ctx context.Context, schema, route string, since tim
 // RecordsByID returns the unexpired records with this record ID, across schemas and routes.
 func (s *Store) RecordsByID(ctx context.Context, recordID string) ([]StoredRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at
+		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at, COALESCE(function_hash, '')
 		  FROM records
 		 WHERE record_id = $1 AND expires_at > now()
 		 ORDER BY ingested_at, route`, recordID)
@@ -62,7 +63,7 @@ func scanStored(rows interface {
 	for rows.Next() {
 		var r StoredRecord
 		var headers, body string
-		if err := rows.Scan(&r.Route, &r.Schema, &r.RecordID, &r.RouteVersion, &r.ContractVersion, &headers, &body, &r.IngestedAt); err != nil {
+		if err := rows.Scan(&r.Route, &r.Schema, &r.RecordID, &r.RouteVersion, &r.ContractVersion, &headers, &body, &r.IngestedAt, &r.FunctionHash); err != nil {
 			return nil, fmt.Errorf("read record: %w", err)
 		}
 		if err := json.Unmarshal([]byte(headers), &r.Headers); err != nil {
@@ -84,7 +85,7 @@ func scanStored(rows interface {
 // route as well, so one schema and ID can match more than one route.
 func (s *Store) RecordsByKey(ctx context.Context, schema, recordID string) ([]StoredRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at
+		SELECT route, schema_name, record_id, route_version, contract_version, headers::text, body::text, ingested_at, COALESCE(function_hash, '')
 		  FROM records
 		 WHERE schema_name = $1 AND record_id = $2 AND expires_at > now()
 		 ORDER BY ingested_at, route`, schema, recordID)
