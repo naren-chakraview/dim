@@ -1,12 +1,12 @@
-# Graph Report - m91-lineage-fn  (2026-12-04)
+# Graph Report - m92-get-record  (2026-12-04)
 
 ## Corpus Check
-- 413 files · ~524,469 words
+- 416 files · ~526,351 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 3825 nodes · 11403 edges · 43 communities detected
-- Extraction: 49% EXTRACTED · 51% INFERRED · 0% AMBIGUOUS · INFERRED: 5857 edges (avg confidence: 0.8)
+- 3849 nodes · 11503 edges · 43 communities detected
+- Extraction: 49% EXTRACTED · 51% INFERRED · 0% AMBIGUOUS · INFERRED: 5910 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -57,8 +57,8 @@
 ## God Nodes (most connected - your core abstractions)
 1. `NewMessage()` - 257 edges
 2. `NewChannel()` - 174 edges
-3. `contains()` - 119 edges
-4. `is()` - 71 edges
+3. `contains()` - 120 edges
+4. `is()` - 78 edges
 5. `NewInMemoryStore()` - 49 edges
 6. `LoadRouteConfig()` - 49 edges
 7. `NewExecutor()` - 48 edges
@@ -86,15 +86,15 @@ Nodes (479): _0(), _a(), A0(), a1(), Aa(), ac(), Ad(), Ae() (+471 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.02
-Nodes (263): BenchmarkAMQPMessageConversion(), requireBroker(), TestAMQPSinkMetrics(), TestAMQPSourceBasic(), TestAMQPSourceClose(), NewAMQPSink(), NewAMQPSinkWithConfig(), SinkConfig (+255 more)
+Nodes (257): BenchmarkAMQPMessageConversion(), requireBroker(), TestAMQPSinkMetrics(), TestAMQPSourceBasic(), TestAMQPSourceClose(), NewAMQPSink(), NewAMQPSinkWithConfig(), SinkConfig (+249 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.02
-Nodes (187): CritiquePattern, ImpactQueryRequest, ImpactQueryResponse, marshalPayload(), ResolveClaimCheck(), AuthorizeSpec, ClaimCheckSpec, ClaimResolveSpec (+179 more)
+Nodes (190): TestCredentialComesFromTheSecretProvider(), NewAWSProvider(), TestAWSProviderLiveLocalStack(), TestAWSProviderUnreachableIsUnavailable(), brokerRefFrom(), buildBrokerTokens(), TestBrokerMaxCacheReachesClient(), namedImportResolver (+182 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.02
-Nodes (170): TestCredentialComesFromTheSecretProvider(), brokerRefFrom(), buildBrokerTokens(), TestBrokerAuthConfigRules(), TestBrokerMaxCacheConfig(), TestBrokerMaxCacheReachesClient(), namedImportResolver, NewDatabaseSourceWithDomain() (+162 more)
+Cohesion: 0.01
+Nodes (194): CritiquePattern, ImpactQueryRequest, ImpactQueryResponse, marshalPayload(), ResolveClaimCheck(), AuthorizeSpec, ClaimCheckSpec, ClaimResolveSpec (+186 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.02
@@ -102,59 +102,59 @@ Nodes (194): TestAggregatorIntegration(), TestAggregatorMultipleOrdersIntegratio
 
 ### Community 5 - "Community 5"
 Cohesion: 0.02
-Nodes (136): bundleJSON(), known(), newKey(), TestAdmitAcceptsASignedModule(), TestAdmitRefusesAnOversizeModule(), TestAdmitRefusesAnUnsignedModule(), TestAdmitRefusesAnUntrustedSigner(), TestAdmitRefusesATamperedManifest() (+128 more)
+Nodes (128): AMQPSink, TestValidateConnectionAcceptsEveryBuildableKind(), TestBrokerAuthConfigRules(), TestBrokerMaxCacheConfig(), ClaimCheckMetadata, ClaimCheckStore, InMemoryClaimCheckStore, S3ClaimCheckStore (+120 more)
 
 ### Community 6 - "Community 6"
 Cohesion: 0.03
-Nodes (99): likeEscape(), fnVersion(), TestFunctionVersionRoundTrip(), TestPinKeepsItsModuleUntilExplicitlyUpgraded(), TestPinsAreCheckedAgainstTheRegistry(), TestSameVersionIsIdempotentAndImmutable(), TestSearchByTypeFindsLocalAndSharedLatest(), TestUsageCountersAccumulate() (+91 more)
+Nodes (128): bundleJSON(), known(), newKey(), TestAdmitAcceptsASignedModule(), TestAdmitRefusesAnOversizeModule(), TestAdmitRefusesAnUnsignedModule(), TestAdmitRefusesAnUntrustedSigner(), TestAdmitRefusesATamperedManifest() (+120 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.03
-Nodes (107): fakeBroker, TestBrokerAndStaticBearerConflict(), TestBrokerTokenIsRefetchedOnRetry(), TestReauthRequiredIsNotRetried(), failStep, passStep, recordingObserver, FileSink (+99 more)
+Nodes (108): fakeBroker, TestBrokerAndStaticBearerConflict(), TestBrokerTokenIsRefetchedOnRetry(), TestReauthRequiredIsNotRetried(), failStep, passStep, recordingObserver, FileSink (+100 more)
 
 ### Community 8 - "Community 8"
 Cohesion: 0.03
-Nodes (108): CritiqueFinding, CritiqueRouteRequest, CritiqueRouteResponse, init(), IntentSignals, MCPOperation, MCPServer, OperationSchema (+100 more)
+Nodes (88): TestConnectionRefusesLiteralCredentials(), likeEscape(), fnVersion(), TestFunctionVersionRoundTrip(), TestPinKeepsItsModuleUntilExplicitlyUpgraded(), TestPinsAreCheckedAgainstTheRegistry(), TestSameVersionIsIdempotentAndImmutable(), TestSearchByTypeFindsLocalAndSharedLatest() (+80 more)
 
 ### Community 9 - "Community 9"
 Cohesion: 0.03
-Nodes (57): ClaimCheckMetadata, ClaimCheckStore, InMemoryClaimCheckStore, S3ClaimCheckStore, S3StoreConfig, DefaultConfig(), FromRouteConfig(), attachViewer() (+49 more)
+Nodes (88): CalculateBackoff(), NewManager(), parseTenanConfig(), TestManagerDefaultTenant(), TestManagerMultipleTenants(), TestManagerRegisterTenant(), TestParseTenanConfig(), TestUsageUnlimitedQuota() (+80 more)
 
 ### Community 10 - "Community 10"
 Cohesion: 0.03
-Nodes (80): CalculateBackoff(), NewManager(), parseTenanConfig(), TestManagerDefaultTenant(), TestManagerMultipleTenants(), TestManagerRegisterTenant(), TestParseTenanConfig(), TestUsageUnlimitedQuota() (+72 more)
+Nodes (102): CritiqueFinding, CritiqueRouteRequest, CritiqueRouteResponse, IntentSignals, MCPOperation, MCPServer, OperationSchema, QueryImpactRequest (+94 more)
 
 ### Community 11 - "Community 11"
 Cohesion: 0.04
-Nodes (77): TestAuthValidationAllRoutesHaveAuth(), TestAuthValidationAuthNonePassesValidation(), TestAuthValidationAuthorizeStepPassesValidation(), TestAuthValidationEmptyRoutes(), TestAuthValidationErrorMessageContainsGuidance(), TestAuthValidationMissingAuthStrictMode(), TestAuthValidationMissingAuthWarnMode(), TestAuthValidationMultipleRoutesMixed() (+69 more)
+Nodes (74): AMQPSource, do(), fileVerdictText(), newAPI(), static(), TestCredentialRotationTakesEffectWithoutRestart(), TestEveryEntryPointRequiresTheInstanceCredential(), TestMCPListsTheOperations() (+66 more)
 
 ### Community 12 - "Community 12"
 Cohesion: 0.03
-Nodes (58): Cluster, ClusterConfig, CoordinatedGenerationTracker, DedupStore, GenerationTracker, InMemoryDedupStore, Instance, LineageBackend (+50 more)
+Nodes (92): AuthValidationMode, FragmentResolver, RouteVersion, sortedMap, extractParams(), hasImport(), NewFragmentResolver(), TestConfigMergingOverride() (+84 more)
 
 ### Community 13 - "Community 13"
-Cohesion: 0.04
-Nodes (68): AMQPSource, do(), fileVerdictText(), newAPI(), static(), TestConnectionRefusesLiteralCredentials(), TestCredentialRotationTakesEffectWithoutRestart(), TestEveryEntryPointRequiresTheInstanceCredential() (+60 more)
+Cohesion: 0.03
+Nodes (56): Cluster, ClusterConfig, CoordinatedGenerationTracker, DedupStore, GenerationTracker, InMemoryDedupStore, Instance, LineageBackend (+48 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.06
-Nodes (58): waitFor(), TestReauthRequiredStopsEmissionWithoutMovingCheckpoint(), TestRESTRetriesTransientBrokerFailureWithFreshToken(), TestAlreadyEmittedIsPerVersion(), TestCursorRoundTripAndOverwrite(), TestDeletedCheckpointReadsAsNoCursor(), TestSourcesAreIsolated(), fakeState (+50 more)
+Nodes (58): waitFor(), TestReauthRequiredStopsEmissionWithoutMovingCheckpoint(), TestRESTRetriesTransientBrokerFailureWithFreshToken(), TestAlreadyEmittedIsPerVersion(), TestCursorRoundTripAndOverwrite(), TestDeletedCheckpointReadsAsNoCursor(), TestSourcesAreIsolated(), DeadLetterEnvelope (+50 more)
 
 ### Community 15 - "Community 15"
 Cohesion: 0.04
 Nodes (49): NewAlternativeRegistry(), TestApicurioDefaultGroup(), TestApicurioHealth(), TestApicurioRegisterAndFetch(), fetchRoutes(), handleStepConfigChange(), loadRoute(), cachedToken (+41 more)
 
 ### Community 16 - "Community 16"
-Cohesion: 0.04
-Nodes (52): Export(), exportCSV(), exportNDJSON(), TestExportCSV(), TestExportEmptyRecords(), TestExportInvalidFormat(), TestExportNDJSON(), ExportRecord (+44 more)
+Cohesion: 0.05
+Nodes (43): PostgresLineageBackend, Export(), exportCSV(), exportNDJSON(), TestExportCSV(), TestExportEmptyRecords(), TestExportInvalidFormat(), TestExportNDJSON() (+35 more)
 
 ### Community 17 - "Community 17"
-Cohesion: 0.06
-Nodes (62): SourceAuthSpec, contains(), liveRoute, TailOptions, Result, TestResultSummary(), TestResultSummaryLargeNumbers(), TestResultSummaryZeros() (+54 more)
-
-### Community 18 - "Community 18"
 Cohesion: 0.07
 Nodes (57): ContractStore, SchemaDatasetFacet, SchemaField, GetContractViolation(), IsContractViolation(), NewContractStep(), setupContractStoreWithPaymentSchema(), setupContractStoreWithStrictContract() (+49 more)
+
+### Community 18 - "Community 18"
+Cohesion: 0.05
+Nodes (34): init(), serveAgent(), DefaultConfig(), FromRouteConfig(), attachViewer(), debugExposed(), exitResult, listenerAddrs() (+26 more)
 
 ### Community 19 - "Community 19"
 Cohesion: 0.06
@@ -162,39 +162,39 @@ Nodes (53): JWTValidator, TestHTTPCorrelationIDsAreUnique(), hmacAuth, HMACConfi
 
 ### Community 20 - "Community 20"
 Cohesion: 0.06
-Nodes (48): RouteVersion, sortedMap, LoadRouteConfig(), TestLoadConfigFileNotFound(), TestLoadConfigInvalidYAML(), TestLoadConfigMissingAuth(), TestLoadConfigMissingErrorPath(), TestLoadConfigMissingErrorPathTarget() (+40 more)
+Nodes (35): TestAuthValidationAllRoutesHaveAuth(), TestAuthValidationAuthNonePassesValidation(), TestAuthValidationAuthorizeStepPassesValidation(), TestAuthValidationEmptyRoutes(), TestAuthValidationErrorMessageContainsGuidance(), TestAuthValidationMissingAuthStrictMode(), TestAuthValidationMissingAuthWarnMode(), TestAuthValidationMultipleRoutesMixed() (+27 more)
 
 ### Community 21 - "Community 21"
-Cohesion: 0.11
-Nodes (33): FragmentResolver, extractParams(), hasImport(), NewFragmentResolver(), TestConfigMergingOverride(), TestConfigMergingSourcesAndSinks(), TestConfigMergingSteps(), TestCycleDetection() (+25 more)
-
-### Community 22 - "Community 22"
 Cohesion: 0.13
 Nodes (27): startMetricsServer(), freeAddr(), TestMetricsListenerBoundWhenStartReturns(), TestMetricsPortInUseIsReturned(), getPercentile(), NewMetricsCollector(), BenchmarkMetricsCollector_GetMetrics(), BenchmarkMetricsCollector_RecordMessageSuccess() (+19 more)
 
-### Community 23 - "Community 23"
+### Community 22 - "Community 22"
 Cohesion: 0.08
 Nodes (18): TestToJSONObjectMapsStructFieldsByJSONName(), TestToJSONObjectRejectsNonObjects(), toJSONObject(), DatabaseSink, envelopeLike, SinkConfig, Dataset, Job (+10 more)
 
-### Community 24 - "Community 24"
+### Community 23 - "Community 23"
 Cohesion: 0.1
 Nodes (26): Message, Metadata, Principal, ReplayEntry, bearerTransport, generateCorrelationID(), jsonEqual(), publishedCases() (+18 more)
 
-### Community 25 - "Community 25"
+### Community 24 - "Community 24"
 Cohesion: 0.11
 Nodes (30): TestFixtureValidationMissingInput(), TestFixtureValidationMissingName(), TestFixtureValidationNoExpectation(), LoadFixturesFromDirectory(), LoadFixturesFromFile(), TestFixtureWithDroppedExpectation(), TestFixtureWithErrorExpectation(), TestLoadFixturesFromDirectory() (+22 more)
 
-### Community 26 - "Community 26"
+### Community 25 - "Community 25"
 Cohesion: 0.08
 Nodes (22): CapabilitiesRequest, CapabilitiesResponse, Capability, LineageRecord, LineageRequest, LineageResponse, OperationErr, OperationError (+14 more)
 
-### Community 27 - "Community 27"
+### Community 26 - "Community 26"
 Cohesion: 0.11
 Nodes (14): isTruthy(), redactFields(), redactInNested(), redactPath(), HasAnyRole(), TestHasAnyRoleFailsClosed(), AuthorizeStep, PDPContext (+6 more)
 
+### Community 27 - "Community 27"
+Cohesion: 0.13
+Nodes (16): WithRecords(), channelSink, errString, Record, recordPolicy, recordsKey, RecordWriter, attachRecorder() (+8 more)
+
 ### Community 28 - "Community 28"
-Cohesion: 0.15
-Nodes (16): channelSink, errString, Record, recordPolicy, recordsKey, RecordWriter, attachRecorder(), recordPolicies() (+8 more)
+Cohesion: 0.17
+Nodes (11): Checker, get(), TestDrainingIsNotReadyButStaysLive(), TestLivenessIgnoresTheDatabase(), TestReadyBoundsAHungDatabaseCheck(), TestReadyFailsWhenDatabaseUnreachableAndHidesTheCause(), TestReadyFollowsTheRealInstanceDatabase(), TestReadyWhenRunningAndDatabaseAnswers() (+3 more)
 
 ### Community 29 - "Community 29"
 Cohesion: 0.16
@@ -205,8 +205,8 @@ Cohesion: 0.23
 Nodes (6): extractStepSchemaFromFull(), fetchRouteSchema(), formatLabel(), getDefaultStepSchema(), getStepSchema(), getStepSchemaSync()
 
 ### Community 31 - "Community 31"
-Cohesion: 0.44
-Nodes (8): ResolveNamedImports(), containsErrorString(), TestResolveNamedImports_CircularImports(), TestResolveNamedImports_DuplicateFragmentNames(), TestResolveNamedImports_MissingFragmentFile(), TestResolveNamedImports_NoImports(), TestResolveNamedImports_SingleImport(), TestResolveNamedImports_UnknownFragment()
+Cohesion: 0.36
+Nodes (1): DatabaseSource
 
 ### Community 32 - "Community 32"
 Cohesion: 0.33
@@ -253,8 +253,10 @@ Cohesion: 1.0
 Nodes (1): Principal
 
 ## Knowledge Gaps
-- **235 isolated node(s):** `OperationError`, `OperationMetadata`, `ConformanceTest`, `ConformanceResult`, `ConformanceSuite` (+230 more)
+- **237 isolated node(s):** `OperationError`, `OperationMetadata`, `ConformanceTest`, `ConformanceResult`, `ConformanceSuite` (+232 more)
   These have ≤1 connection - possible missing edges or undocumented components.
+- **Thin community `Community 31`** (8 nodes): `DatabaseSource`, `.Close()`, `.GetLastPollTime()`, `.GetWatermark()`, `.HealthCheck()`, `.poll()`, `.SetWatermark()`, `.Start()`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 32`** (6 nodes): `checkpoint.go`, `SourceState`, `.AlreadyEmitted()`, `.Cursor()`, `.MarkEmitted()`, `.SetCursor()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 35`** (5 nodes): `ResizeObserverStub`, `.disconnect()`, `.observe()`, `.unobserve()`, `setup.ts`
@@ -273,17 +275,17 @@ Nodes (1): Principal
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `is()` connect `Community 5` to `Community 0`, `Community 1`, `Community 3`, `Community 4`, `Community 6`, `Community 7`, `Community 9`, `Community 13`, `Community 14`, `Community 17`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
-- **Why does `NewMessage()` connect `Community 1` to `Community 3`, `Community 4`, `Community 5`, `Community 7`, `Community 9`, `Community 13`, `Community 14`, `Community 16`, `Community 18`, `Community 24`, `Community 28`, `Community 29`?**
-  _High betweenness centrality (0.040) - this node is a cross-community bridge._
-- **Why does `contains()` connect `Community 17` to `Community 0`, `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 8`, `Community 9`, `Community 11`, `Community 12`, `Community 13`, `Community 14`, `Community 16`, `Community 20`, `Community 22`, `Community 23`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+- **Why does `NewMessage()` connect `Community 1` to `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 11`, `Community 14`, `Community 17`, `Community 18`, `Community 23`, `Community 27`, `Community 29`, `Community 31`?**
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `is()` connect `Community 6` to `Community 0`, `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 7`, `Community 8`, `Community 11`, `Community 14`, `Community 18`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Why does `copy()` connect `Community 1` to `Community 0`, `Community 2`, `Community 3`, `Community 5`, `Community 7`, `Community 12`, `Community 19`, `Community 21`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Are the 255 inferred relationships involving `NewMessage()` (e.g. with `mapRecord()` and `TestRecordLineage()`) actually correct?**
   _`NewMessage()` has 255 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 173 inferred relationships involving `NewChannel()` (e.g. with `TestWiretapMessageCopiedToTapSink()` and `TestWiretapOriginalContinuesDownstream()`) actually correct?**
   _`NewChannel()` has 173 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 118 inferred relationships involving `contains()` (e.g. with `TestAdmitRefusesAnOversizeModule()` and `TestManifestRefusals()`) actually correct?**
-  _`contains()` has 118 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 67 inferred relationships involving `is()` (e.g. with `TestAdmitRefusesATamperedModule()` and `TestAdmitRefusesATamperedManifest()`) actually correct?**
-  _`is()` has 67 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 119 inferred relationships involving `contains()` (e.g. with `TestAdmitRefusesAnOversizeModule()` and `TestManifestRefusals()`) actually correct?**
+  _`contains()` has 119 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 74 inferred relationships involving `is()` (e.g. with `TestAdmitRefusesATamperedModule()` and `TestAdmitRefusesATamperedManifest()`) actually correct?**
+  _`is()` has 74 INFERRED edges - model-reasoned connections that need verification._
