@@ -134,7 +134,7 @@ func TestRefusalTextIsTheFilePathTextOverRESTAndMCP(t *testing.T) {
 }
 
 // The MCP surface lists exactly the four operations the REST routes expose.
-func TestMCPListsTheFourOperations(t *testing.T) {
+func TestMCPListsTheOperations(t *testing.T) {
 	srv := newAPI(static(testToken, nil))
 	defer srv.Close()
 	_, body := do(t, srv, "POST", "/mcp", "Bearer "+testToken, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
@@ -150,13 +150,13 @@ func TestMCPListsTheFourOperations(t *testing.T) {
 	for _, tl := range resp.Result.Tools {
 		got[tl.Name] = true
 	}
-	for _, name := range []string{"put_connection", "disable_connection", "put_route", "disable_route"} {
+	for _, name := range []string{"put_connection", "disable_connection", "put_route", "disable_route", "list_records", "get_record", "get_lineage"} {
 		if !got[name] {
 			t.Errorf("tool %q missing from tools/list: %v", name, got)
 		}
 	}
-	if len(got) != 4 {
-		t.Errorf("tools/list has %d tools, want 4", len(got))
+	if len(got) != 7 {
+		t.Errorf("tools/list has %d tools, want 7", len(got))
 	}
 }
 

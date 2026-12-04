@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
+
+	"github.com/naren-chakraview/dim/internal/pgstore"
 )
 
 // The MCP surface exposes the same four operations as the REST routes, and calls the same Service.
@@ -48,6 +51,12 @@ var tools = []tool{
 		InputSchema: objSchema(map[string]any{"name": str, "document": str}, "name", "document")},
 	{Name: "disable_route", Description: "Disable a route. Its versions are kept; file loads do not re-enable it.",
 		InputSchema: objSchema(map[string]any{"name": str}, "name")},
+	{Name: "list_records", Description: "List kept records of one schema, oldest first. Only records still within their route's retention. Optional route filter, since (RFC 3339, inclusive) and limit (default 100, max 500).",
+		InputSchema: objSchema(map[string]any{"schema": str, "route": str, "since": str, "limit": map[string]any{"type": "integer"}}, "schema")},
+	{Name: "get_record", Description: "Get the kept records with this schema and record ID. Empty when the record is unknown or past its retention.",
+		InputSchema: objSchema(map[string]any{"schema": str, "id": str}, "schema", "id")},
+	{Name: "get_lineage", Description: "Where each kept record with this record ID came from: the route, route version and contract version dim recorded on delivery. This is dim's first observation; vendor lineage is not recorded.",
+		InputSchema: objSchema(map[string]any{"record_id": str}, "record_id")},
 }
 
 var str = map[string]any{"type": "string"}
@@ -102,6 +111,12 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 		Kind     string          `json:"kind"`
 		Settings json.RawMessage `json:"settings"`
 		Document string          `json:"document"`
+		Schema   string          `json:"schema"`
+		Route    string          `json:"route"`
+		Since    string          `json:"since"`
+		Limit    int             `json:"limit"`
+		ID       string          `json:"id"`
+		RecordID string          `json:"record_id"`
 	}
 	if err := json.Unmarshal(call.Arguments, &args); err != nil {
 		return fail(err)
@@ -128,8 +143,68 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 			return fail(err)
 		}
 		return text(map[string]any{"name": args.Name, "state": "disabled"})
+	case "list_records":
+		var since time.Time
+		if args.Since != "" {
+			t, err := time.Parse(time.RFC3339, args.Since)
+			if err != nil {
+				return fail(&ValidationError{Msg: "since must be RFC 3339"})
+			}
+			since = t
+		}
+		rows, err := a.svc.ListRecords(ctx, args.Schema, args.Route, since, args.Limit)
+		if err != nil {
+			return fail(err)
+		}
+		return text(map[string]any{"records": recordsJSON(rows)})
+	case "get_record":
+		rows, err := a.svc.GetRecord(ctx, args.Schema, args.ID)
+		if err != nil {
+			return fail(err)
+		}
+		return text(map[string]any{"records": recordsJSON(rows)})
+	case "get_lineage":
+		rows, err := a.svc.Lineage(ctx, args.RecordID)
+		if err != nil {
+			return fail(err)
+		}
+		return text(map[string]any{"record_id": args.RecordID, "lineage": lineageJSON(rows)})
 	}
 	return fail(errUnknownTool)
 }
 
 var errUnknownTool = &ValidationError{Msg: "unknown tool"}
+
+// recordsJSON renders kept records for a tool result.
+func recordsJSON(rows []pgstore.StoredRecord) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, map[string]any{
+			"record_id":        r.RecordID,
+			"schema":           r.Schema,
+			"route":            r.Route,
+			"route_version":    r.RouteVersion,
+			"contract_version": r.ContractVersion,
+			"ingested_at":      r.IngestedAt.Format(time.RFC3339Nano),
+			"headers":          r.Headers,
+			"body":             r.Body,
+		})
+	}
+	return out
+}
+
+// lineageJSON renders where a record came from. The basis says it is dim's own capture.
+func lineageJSON(rows []pgstore.StoredRecord) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, map[string]any{
+			"schema":           r.Schema,
+			"route":            r.Route,
+			"route_version":    r.RouteVersion,
+			"contract_version": r.ContractVersion,
+			"ingested_at":      r.IngestedAt.Format(time.RFC3339Nano),
+			"basis":            "dim_capture",
+		})
+	}
+	return out
+}
