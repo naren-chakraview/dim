@@ -282,3 +282,56 @@ func TestImpactLevelCalculation(t *testing.T) {
 		}
 	}
 }
+
+// A dynamic (JSONata) translate cannot name its connection statically, so the reference is indexed
+// under the empty name. A query on any named connection must still show that uncertainty, rather
+// than silently omitting it.
+func TestNamedConnectionQuerySeesDynamicReferences(t *testing.T) {
+	cfg := &config.RouteConfig{
+		Version: 1,
+		Sources: map[string]config.SourceSpec{"input": {Type: "http", URL: "http://localhost:8080"}},
+		Sinks:   map[string]config.SinkSpec{"output": {Type: "http", URL: "http://localhost:9090"}},
+		Routes: map[string]config.RouteSpec{
+			"dynamic-route": {
+				From:  "input",
+				Steps: []config.StepSpec{{Translate: &config.TranslateSpec{Expr: "$env.target_sink"}}},
+			},
+		},
+	}
+	index := lineage.BuildImpactIndex(cfg)
+
+	resp, err := QueryImpact(ImpactQueryRequest{ChangeType: "connection", ChangeName: "kafka-cluster"}, index)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.UncertainRefs) != 1 {
+		t.Fatalf("named connection query saw %d uncertain refs, want 1", len(resp.UncertainRefs))
+	}
+	if got := resp.UncertainRefs[0].SourceName; got != "dynamic-route.steps[0]" {
+		t.Fatalf("uncertain ref names %q, want the route and step it came from", got)
+	}
+	if resp.Confidence != 0.0 {
+		t.Fatalf("confidence = %.0f%%, want 0%% (only dynamic evidence)", resp.Confidence*100)
+	}
+}
+
+// Static references to one connection must not leak into another connection's answer.
+func TestNamedConnectionQueryDoesNotShowOtherConnectionsStaticRefs(t *testing.T) {
+	index := &lineage.RouteImpactIndex{
+		ConnectionReferences: map[string][]lineage.ImpactReference{
+			"kafka-cluster": {{SourceType: "route", SourceName: "r1", TargetType: "connection", TargetName: "kafka-cluster", IsStatic: true}},
+			"rabbit":        {{SourceType: "route", SourceName: "r2", TargetType: "connection", TargetName: "rabbit", IsStatic: true}},
+		},
+		ContractReferences: make(map[string][]lineage.ImpactReference),
+		SinkReferences:     make(map[string][]lineage.ImpactReference),
+		SourceReferences:   make(map[string][]lineage.ImpactReference),
+		StepTypeReferences: make(map[string][]lineage.ImpactReference),
+	}
+	resp, err := QueryImpact(ImpactQueryRequest{ChangeType: "connection", ChangeName: "kafka-cluster"}, index)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.References) != 1 || resp.References[0].SourceName != "r1" {
+		t.Fatalf("references = %+v, want only r1", resp.References)
+	}
+}
