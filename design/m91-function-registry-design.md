@@ -1,6 +1,6 @@
 # M9.1 — Function registry and metadata: design for review
 
-Status: **decided except Q5 (prompt storage).** Implementation starts once Q5 is decided.
+Status: **decided.** All questions are answered; implementation can start once this PR is merged.
 
 ## What exists today
 
@@ -134,23 +134,17 @@ All live-database tests use `DIM_TEST_DATABASE_URL`, like the existing pgstore t
   configuration parameter: the daemon will not start with shared or local modules enabled and no
   trust list named. An instance with no shared modules names the trust list explicitly as empty.
 
-## Open question
+## Decided: [Q5] Prompt storage and audit
 
-### [Q5] Prompt storage and audit
+**Option B.** Dim stores only `origin.prompt_sha256`. The harness keeps the prompt text in its own
+prompt store, keyed by the same hash, under the retention and access rules it agrees with each
+customer. An audit resolves a hash to text through the harness. The harness can ask a customer
+directly for permission to retain prompt text, within agreed constraints, so the retention decision
+sits with the party that holds the customer relationship.
 
-The prompt is recorded as `origin.prompt_sha256`. Whether the text is also kept is a governance
-decision, because prompts can contain record data. The options:
+**Dependency:** the harness must provide a hash-to-text lookup. M9.1 needs none of it, because it
+stores only the hash. The lookup is needed by the audit tooling, which is outside M9.1.
 
-| Option | What dim holds | Audit can do | Risks |
-|---|---|---|---|
-| A. Hash only | SHA-256 only | Show that a stored function came from a prompt with this hash. Verify a prompt text someone already holds. **Cannot show what the prompt said.** | An audit can't reconstruct intent without a copy of the text elsewhere. |
-| B. Hash in dim, text in the harness's prompt store | Hash only; the harness keeps text keyed by the same hash, under its own retention and access rules | Resolve hash to text through the harness, under its access control | Two systems must keep the link; dim has no text if the harness purges it |
-| C. Hash and text in dim, encrypted | Hash plus ciphertext; the key is held by governance | Decrypt on authorised request. Deleting the key erases the text (crypto-shredding) | Key management; dim holds sensitive data |
-| D. Hash and text in dim, plaintext | Full text in the instance database | Simplest; reads directly | Prompts that quote records put personal data in the database, under retention rules that apply to the whole row |
+## Status
 
-**Recommendation: B.** It keeps dim from holding prompt text, lets the harness apply retention and
-access rules to text it already governs, and still lets an audit go from a stored function to the
-prompt that produced it. It needs one thing from the harness: a store that resolves a hash to text.
-
-Decision needed: A, B, C or D.
-
+All seven questions are decided. The design is ready for implementation once this PR is merged.
