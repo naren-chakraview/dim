@@ -8,7 +8,7 @@ import (
 )
 
 var wantTables = []string{
-	"connections", "route_status", "routes", "schema_migrations",
+	"connections", "records", "route_status", "routes", "schema_migrations",
 	"source_checkpoints", "source_seen",
 }
 

@@ -10,6 +10,7 @@ database. It is for the harness's control plane. It is off unless configured.
 | `DIM_MANAGEMENT_ADDR` | Listen address, e.g. `127.0.0.1:8090`. Unset means the API does not run. |
 | `DIM_MANAGEMENT_TOKEN_SECRET` | Name of the secret holding the instance credential. |
 | `DIM_MANAGEMENT_DOMAIN` | The instance's secret domain; the credential is read only from it. |
+| `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record reads are denied. |
 
 The API also needs `DIM_DATABASE_URL`. If `DIM_MANAGEMENT_ADDR` is set and any of these is
 missing, `dimd` refuses to start and names the setting. There is no unauthenticated fallback.
@@ -39,6 +40,15 @@ text the daemon gives for the same document in a file.
 `POST /mcp` speaks JSON-RPC 2.0 with `initialize`, `tools/list` and `tools/call`. The tools are
 `put_connection`, `disable_connection`, `put_route` and `disable_route`. They call the same code as
 the REST routes.
+
+### Record reads
+
+`list_records`, `get_record` and `get_lineage` read the records a route keeps (its `records` block).
+They need the `records:read` role in `DIM_MANAGEMENT_ROLES`. Without it every read is refused with
+`read denied`, before the database is consulted. Other roles do not grant reads.
+
+`get_lineage` reports the route, route version and contract version dim recorded on delivery
+(`basis: dim_capture`). It is dim's first observation, not the source's own lineage.
 
 ## Route documents
 

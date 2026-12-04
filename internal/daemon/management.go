@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/naren-chakraview/dim/internal/management"
@@ -21,6 +22,7 @@ const (
 	ManagementAddrEnv        = "DIM_MANAGEMENT_ADDR"
 	ManagementTokenSecretEnv = "DIM_MANAGEMENT_TOKEN_SECRET"
 	ManagementDomainEnv      = "DIM_MANAGEMENT_DOMAIN"
+	ManagementRolesEnv       = "DIM_MANAGEMENT_ROLES" // comma-separated roles the credential holds
 )
 
 // startManagement starts the management API when configured. It returns nil, nil when the API is
@@ -51,7 +53,7 @@ func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, e
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           management.Handler(management.NewService(store), management.SecretToken(resolver, domain, secretName)),
+		Handler:           management.Handler(management.NewService(store).WithRoles(managementRoles()), management.SecretToken(resolver, domain, secretName)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -61,4 +63,15 @@ func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, e
 	}()
 	log.Printf("[INFO] management API on %s (authenticated; credential %s/%s)", addr, domain, secretName)
 	return server, nil
+}
+
+// managementRoles reads DIM_MANAGEMENT_ROLES. Unset or empty means no roles: reads are denied.
+func managementRoles() []string {
+	var roles []string
+	for _, r := range strings.Split(os.Getenv(ManagementRolesEnv), ",") {
+		if r = strings.TrimSpace(r); r != "" {
+			roles = append(roles, r)
+		}
+	}
+	return roles
 }
