@@ -40,6 +40,9 @@ type RouteSpec struct {
 	Retry     *RetryPolicy   `yaml:"retry,omitempty" json:"retry,omitempty"`
 	Ordering  string         `yaml:"ordering,omitempty" json:"ordering,omitempty"`   // "required" or "none" (default: "none")
 	Contracts []ContractSpec `yaml:"contracts,omitempty" json:"contracts,omitempty"` // Data contracts (M0.3.5)
+	// Records, when set, keeps every message delivered to the output sink in the instance database
+	// for the retention window it names. Absent, nothing is kept.
+	Records *RecordsSpec `yaml:"records,omitempty" json:"records,omitempty"`
 
 	// Lineage tracking fields (M0.4)
 	RetentionPolicy     string `yaml:"retention_policy,omitempty" json:"retention_policy,omitempty"`
@@ -163,6 +166,12 @@ type RegistryRefSpec struct {
 	Group   string `yaml:"group" json:"group"`     // registry group (e.g., "order-schemas")
 	Subject string `yaml:"subject" json:"subject"` // registry subject: a named schema group, NOT a data subject
 	Version string `yaml:"version" json:"version"` // "latest" or specific version ID
+}
+
+// RecordsSpec opts a route into the record store. The retention window has no default: the
+// route owner sets it, because it decides how long message payloads are kept.
+type RecordsSpec struct {
+	RetentionDays int `yaml:"retention_days" json:"retention_days"`
 }
 
 // ContractSpec defines a data contract with JSON Schema validation (M0.3.5-7, R18.3)

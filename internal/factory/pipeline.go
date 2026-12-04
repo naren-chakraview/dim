@@ -268,6 +268,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create output sink: %w", err)
 	}
+	attachRecorder(ctx, outputSink, cfg)
 	sinks = append(sinks, outputSink)
 
 	// Error sink (optional)
@@ -397,6 +398,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 			if err != nil {
 				return nil, fmt.Errorf("failed to create output sink for route %q: %w", routeName, err)
 			}
+			attachRecorder(ctx, outputSink, cfg)
 			sinks = append(sinks, outputSink)
 			createdSinks[outputSinkName] = true
 		}
