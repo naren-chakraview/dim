@@ -141,8 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- PHASE_1_TRACK_A_SUMMARY.md — Complete remediation status
-- PHASE_1_TRACK_B_SUMMARY.md — Enterprise features status
+- docs/history/PHASE_1_TRACK_A_SUMMARY.md — Complete remediation status
+- docs/history/PHASE_1_TRACK_B_SUMMARY.md — Enterprise features status
 - ADAPTER_SPEC.md — Source/sink interface contract
 - OKF.md — Operational knowledge framework (updated)
 - Examples with step-by-step integration guides

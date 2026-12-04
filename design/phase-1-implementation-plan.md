@@ -38,7 +38,7 @@ Several milestones hold up well under inspection:
 - **M0.3's authorization** (`internal/steps/authorize.go`) has real RBAC and ABAC modes, with the ABAC expression compiled at construction time to catch syntax errors early — solid, tested code. `mode: pbac` correctly does not appear anywhere in the schema or the step, matching the Phase 0 decision to defer it entirely rather than stub it.
 - **M0.4's lineage store** (`internal/lineage/store.go`) genuinely uses `modernc.org/sqlite` in WAL mode as planned, not a fake in-memory stand-in.
 - **The Prometheus text-exposition endpoint** is hand-written (not using `client_golang`, a deviation from the plan's library choice — see §3, R8) but the counter/gauge output is spec-correct `# HELP`/`# TYPE` text format that a real Prometheus server could scrape.
-- Claude Code appears to have done some of its own review along the way — `M0.2.1_CODE_REVIEW.md` catches and documents a real placeholder function (`inferStepType()`) that was left half-built, which is exactly the kind of self-catch you'd want.
+- Claude Code appears to have done some of its own review along the way — `docs/history/M0.2.1_CODE_REVIEW.md` catches and documents a real placeholder function (`inferStepType()`) that was left half-built, which is exactly the kind of self-catch you'd want.
 
 ### 2.3 What's stubbed or missing despite being claimed complete
 

@@ -18,6 +18,13 @@ import (
 //   - A2A: agent card at /.well-known/agent-card.json and JSON-RPC SendMessage at /a2a
 //   - REST: POST /call (see cmd/dimctl/agent.go)
 
+// Transports lists the wire protocols the agent serves, as the README's table names them. Each one
+// has a path on Handler(); TestTransportsAreMounted checks that.
+var Transports = []string{"mcp", "a2a", "rest"}
+
+// transportPaths gives the path each transport is mounted at.
+var transportPaths = map[string]string{"mcp": "/mcp", "a2a": "/a2a", "rest": "/call"}
+
 // MCPProtocolVersion is the MCP revision this server speaks.
 const MCPProtocolVersion = "2025-06-18"
 

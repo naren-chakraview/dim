@@ -7,9 +7,11 @@ import (
 	"github.com/naren-chakraview/dim/internal/config"
 )
 
-// BuildableSourceTypes lists the source types the factory can build.
+// BuildableSourceTypes lists the source types the factory can build, sorted. It must match the
+// dispatch in buildSourceAdapter and the schema's source type enum; the tests in
+// sources_registry_test.go enforce both.
 func BuildableSourceTypes() []string {
-	return []string{"http", "rest"}
+	return []string{"amqp", "database", "file", "http", "kafka", "rest", "s3", "sftp"}
 }
 
 // ValidateRouteConfig is the load-time check every route document passes before it runs: the
