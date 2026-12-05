@@ -167,21 +167,21 @@ func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// RecordCall adds one call to a module's counters. Nothing calls it until functions run (M9.2).
-func (s *Store) RecordCall(ctx context.Context, name, moduleHash string, success bool, modelCallsAvoided int64) error {
+// RecordCall adds one call to a module's counters. Model calls avoided are not counted here: the
+// harness reports them (ReportAvoided).
+func (s *Store) RecordCall(ctx context.Context, name, moduleHash string, success bool) error {
 	var succ int64
 	if success {
 		succ = 1
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO function_usage (module_hash, name, calls, successes, model_calls_avoided)
-		VALUES ($1, $2, 1, $3, $4)
+		INSERT INTO function_usage (module_hash, name, calls, successes)
+		VALUES ($1, $2, 1, $3)
 		ON CONFLICT (module_hash) DO UPDATE
 		   SET calls = function_usage.calls + 1,
 		       successes = function_usage.successes + EXCLUDED.successes,
-		       model_calls_avoided = function_usage.model_calls_avoided + EXCLUDED.model_calls_avoided,
 		       updated_at = now()`,
-		moduleHash, name, succ, modelCallsAvoided)
+		moduleHash, name, succ)
 	if err != nil {
 		return fmt.Errorf("record call: %w", err)
 	}

@@ -20,7 +20,10 @@ type FunctionRuntime interface {
 	Invoke(ctx context.Context, call sandbox.Call) (json.RawMessage, error)
 	GrantHeader() string
 	// RecordCall counts one call that reached the sandbox. It is metadata only.
-	RecordCall(ctx context.Context, name, moduleHash string, ok bool, modelCallsAvoided int64) error
+	RecordCall(ctx context.Context, name, moduleHash string, ok bool) error
+	// RecordSuccess notes a successful call for its correlation ID, so a later harness report can
+	// be checked against it.
+	RecordSuccess(ctx context.Context, moduleHash, correlationID string) error
 }
 
 // UnpinnedError is the refusal for a function name the route does not pin. The file path and the
@@ -108,15 +111,15 @@ func (s *FunctionStep) Execute(ctx context.Context, msg *engine.Message) (*engin
 		Grant:      grant,
 	})
 	if err != nil {
-		s.count(ctx, false)
+		s.count(ctx, false, msg.Metadata.CorrelationID)
 		return nil, functionFailure(err)
 	}
 	var body interface{}
 	if err := json.Unmarshal(out, &body); err != nil {
-		s.count(ctx, false)
+		s.count(ctx, false, msg.Metadata.CorrelationID)
 		return nil, permanentFunctionError(fmt.Errorf("function output is not JSON: %w", err))
 	}
-	s.count(ctx, true)
+	s.count(ctx, true, msg.Metadata.CorrelationID)
 
 	next := msg.Copy()
 	delete(next.Headers, s.grantHdr)
@@ -125,12 +128,17 @@ func (s *FunctionStep) Execute(ctx context.Context, msg *engine.Message) (*engin
 	return next, nil
 }
 
-// count records one call that reached the sandbox. A failed count is logged, not returned: the
-// message's outcome does not depend on the counter. The model-calls-avoided figure has no source
-// yet, so it is recorded as zero.
-func (s *FunctionStep) count(ctx context.Context, ok bool) {
-	if err := s.fns.RecordCall(ctx, s.name, s.moduleHash, ok, 0); err != nil {
+// count records one call that reached the sandbox, and for a success, the correlation ID it ran
+// under. A failed count is logged, not returned: the message's outcome does not depend on the
+// counter.
+func (s *FunctionStep) count(ctx context.Context, ok bool, correlationID string) {
+	if err := s.fns.RecordCall(ctx, s.name, s.moduleHash, ok); err != nil {
 		log.Printf("[WARN] function %q: usage not recorded: %v", s.name, err)
+	}
+	if ok {
+		if err := s.fns.RecordSuccess(ctx, s.moduleHash, correlationID); err != nil {
+			log.Printf("[WARN] function %q: success not recorded (correlation_id=%s): %v", s.name, correlationID, err)
+		}
 	}
 }
 

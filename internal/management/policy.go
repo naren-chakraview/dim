@@ -14,6 +14,9 @@ const RecordsReadRole = "records:read"
 // FunctionsReadRole lets the management credential read function usage counters.
 const FunctionsReadRole = "functions:read"
 
+// ReportRole lets the management credential report model calls the harness skipped.
+const ReportRole = "usage:report"
+
 // DeniedError is a read refused by policy. It is not a database or validation failure, so a caller
 // can tell "not granted" from "no records".
 type DeniedError struct{ Msg string }
