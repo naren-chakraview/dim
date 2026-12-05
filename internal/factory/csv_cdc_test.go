@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -71,8 +72,15 @@ func TestCSVRouteCopiesEachInputRowToTheOutputCSV(t *testing.T) {
 	runPipeline(ctx, pipe)
 
 	lines := waitCSVLines(t, out, func(l []string) bool { return len(l) == 3 })
-	if lines[0] != "id,name" || lines[1] != "1,Ada" || lines[2] != "2,Grace" {
-		t.Fatalf("out.csv = %q", lines)
+	// The route's workers run concurrently, so the order rows arrive in is not guaranteed. The
+	// test checks the header and that each row is there once.
+	if lines[0] != "id,name" {
+		t.Fatalf("out.csv header = %q", lines[0])
+	}
+	rows := append([]string(nil), lines[1:]...)
+	sort.Strings(rows)
+	if rows[0] != "1,Ada" || rows[1] != "2,Grace" {
+		t.Fatalf("out.csv rows = %q", rows)
 	}
 }
 
@@ -83,6 +91,10 @@ func TestCSVRowThatDoesNotMatchTheColumnsGoesToTheErrorPath(t *testing.T) {
 	in := filepath.Join(dir, "in.csv")
 	out := filepath.Join(dir, "out.csv")
 	if err := os.WriteFile(in, []byte("id,name\n1,Ada\n2,Grace\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The file already has its header, so the columns do not depend on which message arrives first.
+	if err := os.WriteFile(out, []byte("id,name\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	steps := []config.StepSpec{{Translate: &config.TranslateSpec{Expr: `body.name = "Grace" ? $merge([body, {"extra": "x"}]) : body`}}}
