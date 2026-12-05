@@ -108,3 +108,34 @@ These came from reading the code after the decisions above were accepted. They c
 - Purge-log export: stop. It needs a decision on per-message lineage recording (finding 3) before it can be wired.
 - Split and aggregate: stop. They need an engine change (finding 1) and a fix to aggregate output (finding 2).
   Each is a design question on its own, to be taken to the owner before code.
+
+## Purge-log: decision and design update
+
+**Decided by the owner:** lineage records carry metadata only, not message bodies or headers.
+
+Corrections to the decisions above:
+
+- **D3.1 is superseded.** The instance has no daemon config file. Its settings are `DIM_*` environment
+  variables (`internal/daemon/daemon.go`, `internal/daemon/management.go`). The purge-log settings are
+  environment variables too, for example `DIM_LINEAGE_PATH` (the store) and `DIM_PURGE_LOG_S3_BUCKET`.
+
+**Design (see the questions below before code):**
+
+- The daemon opens a lineage store when `DIM_LINEAGE_PATH` is set. Without it, nothing is recorded and no purge events are produced.
+- One metadata row per delivered message: correlation ID, route, route version, contract version, ingested-at time,
+  and the subject ID when the route defines `subject_id_expr`. No body and no headers. This matches
+  `lineage.RecordLineage`, which stores the body and headers today, so it needs a metadata-only path.
+- The purge-log reaper starts only when both the store and the S3 settings are present. A missing store with
+  S3 settings refuses to start and names the setting.
+- Retention (`retention_policy`) is started with the same store, because purge events come from it.
+
+**Questions for the owner**
+
+A. **Storage.** The existing store is a local database file. Each instance keeps its own, so purge evidence is per
+   instance. In clustered mode (M3) that breaks the shared-state model. Accept a local file for now, or use the instance database?
+B. **Subject IDs.** A subject ID is personal data in most cases. Is it allowed in the metadata row? Purge events and
+   subject-based deletion need it, so without it those features do not work.
+C. **S3 credentials.** Environment variables cannot hold `${SECRET:name}` references the way route files do. Options:
+   (a) an env var naming a secret in the instance's secret domain, read through the secret provider, as the management API
+   does; (b) plain env vars for the key pair, which puts a literal credential in the environment.
+   Recommended: (a).
