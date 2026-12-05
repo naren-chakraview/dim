@@ -1,7 +1,7 @@
-# Graph Report - feat-csv-cdc  (2026-12-05)
+# Graph Report - examples-current-spec  (2026-12-05)
 
 ## Corpus Check
-- 441 files · ~550,183 words
+- 441 files · ~551,054 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary

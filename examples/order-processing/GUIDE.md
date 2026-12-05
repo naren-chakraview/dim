@@ -4,11 +4,12 @@ This guide walks through the complete order-processing example, which demonstrat
 
 ## Features Demonstrated by Component
 
-### 1. **Configuration & Imports** (R10 Integration)
+### 1. **Configuration** (R10 Integration)
 - ✅ **Version declaration** (`version: 1`)
-- ✅ **Fragment imports** (`imports: [common-steps.yaml]`)
-- ✅ **Reusable step fragments** (validate-order, defined in common-steps.yaml)
-- ✅ **Function registry** (normalizePhone, scoreRisk defined in common-steps.yaml; Phase 1 R3/R4/R5)
+- ✅ **Two routes sharing one contract** (an inline JSON Schema)
+
+Fragment imports and the function registry moved to `examples/pending/` with the other examples
+that use features the current spec does not accept yet (see `examples/pending/README.md`).
 
 **File:** `order-processing.yaml` lines 1-14
 
@@ -27,14 +28,12 @@ This guide walks through the complete order-processing example, which demonstrat
 
 **File:** `order-processing.yaml` lines 22-43
 
-### 4. **Authorization** (Phase 0 RBAC; Phase 1+ adds PBAC/OPA)
-- ✅ **Role-Based Access Control (RBAC)**
-  - Enforce role requirements before processing
-  - Route denials to separate sink for audit
-  - Principal extraction from JWT headers (when auth header present)
-- ⏳ **Phase 1: PBAC mode** with OPA policy engine (M1.2)
+### 4. **Authorization** (PBAC through an OPA policy decision point)
+- ✅ **`authorize` step with `mode: pbac`** and a `pdp` endpoint
+- ✅ **Denials routed to `unauthorized-dlq`** via `on_deny`
+- The endpoint in the example is a placeholder; point it at a running OPA to exercise it.
 
-**File:** `order-processing.yaml` lines 71-81 (authorize step)
+**File:** `order-processing.yaml`, the `ingest-orders` route's authorize step
 
 ### 5. **Wiretap** (Phase 0 Audit Logging)
 - ✅ **Side-effect capture** of all inbound messages
@@ -74,12 +73,12 @@ This guide walks through the complete order-processing example, which demonstrat
 
 **File:** `order-processing.yaml` lines 55-59 (error_path configuration)
 
-### 10. **Lineage & Retention** (Phase 0)
-- ✅ **Message provenance tracking** (correlation ID, route version)
-- ✅ **Retention policies** (default = 90 days)
+### 10. **Retention** (Phase 0)
+- ✅ **`retention_policy`** on the `ingest-orders` route
 - ✅ **Lineage queries** via `dimctl lineage` command
 
-**File:** `order-processing.yaml` lines 50-53 (lineage configuration)
+The OpenLineage/Marquez export block (`lineage:`) is not in the current spec and is not in this example.
+Its design is tracked in `docs/decisions/0003-unknown-route-keys.md`.
 
 ## Phase 1+ Enhancements
 
@@ -87,13 +86,11 @@ This example is designed to evolve with dim's roadmap:
 
 | Feature | Phase 0 | Phase 1 | Implementation |
 |---------|---------|---------|---|
-| **Imports** | ✅ Partial | ✅ Full | fragments from common-steps.yaml |
-| **Functions** | 🔄 Defined | ✅ Callable | R3 registry, R4 WASM, R5 go-plugin |
-| **Authorization** | ✅ RBAC | ⏳ PBAC+OPA | M1.2 reference adapter |
-| **Data Contracts** | ❌ | ⏳ Phase 1 | M1.6 Apicurio registry |
-| **Kafka Sinks** | ❌ | ✅ Phase 1 | M1.4 adapter |
-| **AMQP Sinks** | ❌ | ✅ Phase 1 | M1.5 adapter |
-| **Lineage Export** | ✅ Local | ✅ + Marquez | M1.7 OpenLineage |
+| **Imports** | ❌ | ⏳ | pending: `examples/pending/` |
+| **Functions** | ❌ | ⏳ | pending: `examples/pending/` |
+| **Authorization** | ✅ PBAC (authorize step) | ✅ | M1.2 |
+| **Data Contracts** | ✅ Inline schema | ✅ | M1.6 registry: not in this example |
+| **Lineage Export** | ❌ | ⏳ | M1.7 OpenLineage: design pending |
 | **Replay** | Manual | ✅ dimctl replay | M1.8 tooling |
 
 ## Running the Example
@@ -116,10 +113,9 @@ Expected output:
 ```
 OK: valid route configuration
   Version: 1
-  Sources: 1
+  Sources: 2
   Sinks: 4
-  Routes: 1
-  Steps: 5
+  Routes: 2
 ```
 
 ### 2. Start the Pipeline

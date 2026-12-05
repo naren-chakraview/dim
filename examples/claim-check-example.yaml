@@ -51,6 +51,7 @@ routes:
     error_path:
       target: errors-queue
     from: api
+    auth: none
     steps:
       # Step 1: Extract and store large payload, replace with ticket
       - claim_check:
@@ -78,6 +79,7 @@ routes:
     error_path:
       target: errors-queue
     from: orders-queue
+    auth: none
     steps:
       # Step 1: Retrieve the full payload from claim-check store
       - claim_resolve:
@@ -108,6 +110,7 @@ routes:
     error_path:
       target: errors-queue
     from: orders-queue
+    auth: none
     steps:
       # Retrieve full payload
       - claim_resolve:

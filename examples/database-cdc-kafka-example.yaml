@@ -79,6 +79,7 @@ sinks:
 routes:
   consume-debezium-users:
     from: users-debezium
+    auth: none
     steps:
       - translate:
           expr: |
@@ -101,6 +102,7 @@ routes:
 
   consume-debezium-orders-mysql:
     from: orders-debezium
+    auth: none
     steps:
       - translate:
           expr: |
@@ -123,6 +125,7 @@ routes:
 
   consume-maxwell-cdc:
     from: maxwell-topic
+    auth: none
     steps:
       - translate:
           expr: |

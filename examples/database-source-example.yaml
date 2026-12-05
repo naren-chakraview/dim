@@ -38,6 +38,7 @@ sinks:
 routes:
   users:
     from: users-csv
+    auth: none
     steps:
       - filter:
           expr: "true"   # pass-through
@@ -48,6 +49,7 @@ routes:
 
   orders:
     from: orders-csv
+    auth: none
     steps:
       - filter:
           expr: "true"   # pass-through
@@ -58,6 +60,7 @@ routes:
 
   transactions:
     from: transactions-csv
+    auth: none
     steps:
       - filter:
           expr: "true"   # pass-through
