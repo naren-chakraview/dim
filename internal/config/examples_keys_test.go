@@ -24,6 +24,12 @@ var knownPendingWarnings = map[string]bool{
 	// a product decision; the route delivers to output until then.
 	"examples/fragments/route-aggressive-retry.yaml|payments-aggressive|inline":   true,
 	"examples/fragments/route-conservative-retry.yaml|orders-conservative|inline": true,
+	// pbac: the PBAC settings are a route key no route reads. The example is about PBAC, so the
+	// question is whether PBAC is a route setting at all. Its auth: pbac is also not a schema value.
+	"examples/M2_5_OBLIGATIONS_EXAMPLE.yaml|order-processing-with-redaction|pbac": true,
+	// contract: a route-level type map. The example is about static contract checks; the loader reads
+	// contracts only as contract steps and on sinks, so the check here is not enforced.
+	"examples/M2_7_STATIC_CONFORMANCE_EXAMPLE.yaml|order-processing-good|contract": true,
 }
 
 var warningKey = regexp.MustCompile(`route "([^"]+)": unknown key "([^"]+)"`)

@@ -1,38 +1,36 @@
-# M2.5: Authorization Obligations Example
-# Demonstrates redaction obligations returned by PDP (M2.5.3)
-
+version: 1
 sources:
   kafka-orders:
     type: kafka
-    brokers: ["localhost:9092"]
+    brokers:
+    - localhost:9092
     topic: orders
-
+sinks:
+  orders-db:
+    type: database
+    config:
+      driver: postgres
+      table: orders_processed
+  errors:
+    type: file
+    path: ./output/errors.jsonl
 routes:
-  - name: order-processing-with-redaction
-    version: v1
+  order-processing-with-redaction:
     from: kafka-orders
-    auth: pbac  # PBAC (Policy-Based Access Control)
+    auth: pbac
     pbac:
-      endpoint: "http://opa:8181/v1/data/dim/order/decide"
+      endpoint: http://opa:8181/v1/data/dim/order/decide
       timeout_ms: 5000
     steps:
-      - filter:
-          expr: 'body.status = "new"'
-      - translate:
-          expr: '{
-            order_id: body.id,
-            customer_id: body.customer_id,
-            amount: body.amount,
-            shipping_address: body.address,
-            credit_card: body.payment.card,
-            ssn: body.customer.ssn
-          }'
+    - filter:
+        expr: body.status = "new"
+    - translate:
+        expr: '{ order_id: body.id, customer_id: body.customer_id, amount: body.amount, shipping_address:
+          body.address, credit_card: body.payment.card, ssn: body.customer.ssn }'
+    error_path:
+      target: errors
     sinks:
-      - name: orders-db
-        type: database
-        config:
-          driver: postgres
-          table: orders_processed
+    - orders-db
 
 # Example OPA Policy (opa/policies.rego)
 #

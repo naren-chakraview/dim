@@ -1,7 +1,7 @@
 # Graph Report - adr-0003-unknown-route-keys  (2026-12-05)
 
 ## Corpus Check
-- 438 files · ~545,214 words
+- 438 files · ~545,485 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary

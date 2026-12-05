@@ -129,11 +129,30 @@ Each one below needs a decision before the hard refusal can be switched on.
 1. **Inline sink definitions.** Decided for now (see the owner's answers). Revisit: #143.
 2. **`lineage:` blocks.** Decided that routes should configure OpenLineage. Design: PR #144. The two
    `lineage:` blocks in `order-processing.yaml` stay until it is implemented.
-3. **List-style `routes:` blocks.** Open. Seven example files use a list of routes, where each route
-   has a `name:` field, a `version:` field, a `sources:` list and inline `sinks:` objects. The loader
-   reads only the mapping form (`routes:` as a map from route name to route). So these files fail at the
-   first parse, and no warning fires for them. Options: rewrite them in the mapping form, or support the
-   list form. Recommended: rewrite them, since the mapping form is what every other example uses.
+3. **List-style `routes:` blocks.** Owner: "rewrite them". Three of the seven are rewritten in the mapping
+   form: `M2_5_OBLIGATIONS_EXAMPLE.yaml`, `M2_7_STATIC_CONFORMANCE_EXAMPLE.yaml` and `sftp-ingestion.yaml`.
+   They now validate (the first two with warnings, below). Four are not rewritten, because a faithful
+   rewrite needs a decision the file itself does not make:
+   - `database-source-example.yaml`: routes have a source and no steps. A route needs at least one step.
+   - `database-sink-example.yaml`: routes have no source and no steps. A route cannot be written
+     without choosing a source and steps.
+   - `database-cdc-trigger-example.yaml`: routes have no steps.
+   - `database-cdc-kafka-example.yaml`: uses the source type `database-cdc`, which the schema and the
+     code do not have.
+   Decisions needed: what each of these routes should do (a source and steps), or whether the file
+   should describe connection settings only and drop its routes; and whether `database-cdc` should be
+   a source type, or be mapped to an existing one.
+
+   What the rewrite changed, so it can be reviewed: route lists became maps keyed by name; the route's
+   `name`, `version` and `description` were dropped; inline sinks became top-level sinks; `sinks: []`
+   was dropped (absent means output); each route's error path is set (a file sink named `errors` was
+   added where a route had none). Comments inside the rewritten files were dropped with the rewrite,
+   except the notes that were moved to the end of each file. The sftp route's `error_handling: pass`
+   on its parse-json step has no equivalent in the step form, so a parse failure now goes to the error
+   path; the file says so.
+
+   The rewritten files surfaced two unread route keys, now on the known-pending list: `pbac:` in
+   `M2_5` (and `auth: pbac`, which is not a schema value), and `contract:` in `M2_7`.
 4. **Hard refusal.** Not yet. It waits for questions 2 and 3, and for the sweep to be clean.
 
 ## Sweep result at acceptance
