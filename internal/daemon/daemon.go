@@ -398,6 +398,9 @@ func attachViewer(v *viewer.ViewerServer, route string, ex *engine.Executor) {
 // so an hourly sweep keeps rows at most an hour past their window.
 const recordPurgeInterval = time.Hour
 
+// successRetention is how long a function success is kept for a harness report to match it.
+const successRetention = 7 * 24 * time.Hour
+
 // purgeRecordsLoop deletes expired records until ctx ends.
 func purgeRecordsLoop(ctx context.Context, store *pgstore.Store) {
 	t := time.NewTicker(recordPurgeInterval)
@@ -411,6 +414,13 @@ func purgeRecordsLoop(ctx context.Context, store *pgstore.Store) {
 				log.Printf("[ERROR] purge expired records: %v", err)
 			} else if n > 0 {
 				log.Printf("[INFO] purged %d expired record(s)", n)
+			}
+			// A harness report needs its success row. Rows older than the window go, so a report
+			// past it is refused (design/model-calls-avoided-design.md).
+			if n, err := store.PurgeSuccesses(ctx, now.Add(-successRetention)); err != nil {
+				log.Printf("[ERROR] purge function successes: %v", err)
+			} else if n > 0 {
+				log.Printf("[INFO] purged %d function success row(s)", n)
 			}
 		}
 	}

@@ -24,6 +24,8 @@ type fakeFunctions struct {
 	calls  []sandbox.Call
 	header string
 	usage  []usageRec
+	// successes holds the correlation IDs of successful calls the step recorded.
+	successes []string
 }
 
 // usageRec is one call the step counted.
@@ -32,8 +34,13 @@ type usageRec struct {
 	ok         bool
 }
 
-func (f *fakeFunctions) RecordCall(_ context.Context, name, hash string, ok bool, _ int64) error {
+func (f *fakeFunctions) RecordCall(_ context.Context, name, hash string, ok bool) error {
 	f.usage = append(f.usage, usageRec{name, hash, ok})
+	return nil
+}
+
+func (f *fakeFunctions) RecordSuccess(_ context.Context, hash, correlationID string) error {
+	f.successes = append(f.successes, correlationID)
 	return nil
 }
 
@@ -244,5 +251,26 @@ func TestFunctionStepCountsEachCallThatReachesTheSandbox(t *testing.T) {
 		if fns.usage[i] != want[i] {
 			t.Fatalf("usage[%d] = %+v, want %+v", i, fns.usage[i], want[i])
 		}
+	}
+}
+
+// A successful call is recorded against its correlation ID, which is what a later harness report must
+// match. A failed call is not.
+func TestFunctionStepRecordsSuccessOnlyForTheCorrelationID(t *testing.T) {
+	fns := newFakeFunctions()
+	step, _ := NewFunctionStep(context.Background(), fns, "invoices", "finance", config.FunctionStepSpec{Name: "normalise"})
+	msg := fnMessage()
+	msg.Metadata.CorrelationID = "corr-ok"
+	if _, err := step.Execute(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	fns.err = sandbox.ErrTrap
+	bad := fnMessage()
+	bad.Metadata.CorrelationID = "corr-failed"
+	if _, err := step.Execute(context.Background(), bad); err == nil {
+		t.Fatal("trapping call succeeded")
+	}
+	if len(fns.successes) != 1 || fns.successes[0] != "corr-ok" {
+		t.Fatalf("successes = %v, want [corr-ok]", fns.successes)
 	}
 }

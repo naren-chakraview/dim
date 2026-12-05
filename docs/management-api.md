@@ -10,7 +10,7 @@ database. It is for the harness's control plane. It is off unless configured.
 | `DIM_MANAGEMENT_ADDR` | Listen address, e.g. `127.0.0.1:8090`. Unset means the API does not run. |
 | `DIM_MANAGEMENT_TOKEN_SECRET` | Name of the secret holding the instance credential. |
 | `DIM_MANAGEMENT_DOMAIN` | The instance's secret domain; the credential is read only from it. |
-| `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record and usage reads are denied. Roles: `records:read`, `functions:read`. |
+| `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record and usage reads are denied. Roles: `records:read`, `functions:read`, `usage:report`. |
 
 The API also needs `DIM_DATABASE_URL`. If `DIM_MANAGEMENT_ADDR` is set and any of these is
 missing, `dimd` refuses to start and names the setting. There is no unauthenticated fallback.
@@ -65,8 +65,22 @@ They need the `records:read` role in `DIM_MANAGEMENT_ROLES`. Without it every re
 `function_usage` takes a function `name` and returns each stored version's counters, keyed by module
 hash: `calls`, `successes`, `success_rate` (null until a call has run), and `model_calls_avoided`.
 It needs the `functions:read` role. It is metadata only: no records and no tenant data. A call is
-counted when it reaches the sandbox. `model_calls_avoided` is recorded as zero: its source is not
-defined yet.
+counted when it reaches the sandbox.
+
+### Reporting avoided model calls
+
+`report_avoided_model_calls` (MCP and A2A) is how the harness reports model calls it skipped in
+favour of a function. It takes `name`, `module_hash`, `correlation_id` and `count` (at least 1). It
+needs the `usage:report` role; `functions:read` does not grant it.
+
+- The function must have succeeded for that `correlation_id`. Otherwise it is refused, and nothing is
+  counted. Report after the message has completed.
+- A repeat with the same count returns `already_recorded` and changes nothing.
+- A different count for the same `correlation_id` is refused; the first report stands.
+- Successes are kept for 7 days. A report after that is refused.
+
+The total in `model_calls_avoided` is what the harness reported. Successful calls are counted
+separately by the function step.
 
 ## Route documents
 

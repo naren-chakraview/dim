@@ -31,8 +31,13 @@ func (r Runtime) Invoke(ctx context.Context, call sandbox.Call) (json.RawMessage
 }
 
 // RecordCall counts one call of a module in the instance database.
-func (r Runtime) RecordCall(ctx context.Context, name, moduleHash string, ok bool, modelCallsAvoided int64) error {
-	return r.St.RecordCall(ctx, name, moduleHash, ok, modelCallsAvoided)
+func (r Runtime) RecordCall(ctx context.Context, name, moduleHash string, ok bool) error {
+	return r.St.RecordCall(ctx, name, moduleHash, ok)
+}
+
+// RecordSuccess notes a successful call for its correlation ID.
+func (r Runtime) RecordSuccess(ctx context.Context, moduleHash, correlationID string) error {
+	return r.St.RecordSuccess(ctx, moduleHash, correlationID)
 }
 
 // GrantHeader names the message header that carries a run's grant.

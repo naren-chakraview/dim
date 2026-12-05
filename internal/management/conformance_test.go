@@ -58,7 +58,7 @@ func TestOfficialSDKClientListsAndCallsTheTools(t *testing.T) {
 		names = append(names, tl.Name)
 	}
 	sort.Strings(names)
-	want := []string{"disable_connection", "disable_route", "function_usage", "get_lineage", "get_record", "list_records", "put_connection", "put_route"}
+	want := []string{"disable_connection", "disable_route", "function_usage", "get_lineage", "get_record", "list_records", "put_connection", "put_route", "report_avoided_model_calls"}
 	if len(names) != len(want) {
 		t.Fatalf("tools = %v, want %v", names, want)
 	}
@@ -96,7 +96,7 @@ func TestOfficialSDKClientReadsAKeptRecord(t *testing.T) {
 		t.Skip("DIM_TEST_DATABASE_URL not set: live SDK read skipped")
 	}
 	svc, _ := liveService(t)
-	svc.WithRoles([]string{RecordsReadRole})
+	svc = svc.WithRoles([]string{RecordsReadRole})
 	t.Cleanup(func() { cleanupRecords(t) })
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()

@@ -173,17 +173,17 @@ func TestUsageCountersAccumulate(t *testing.T) {
 	if err := s.PutFunction(ctx, v); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RecordCall(ctx, "usage-fn", v.ModuleHash, true, 2); err != nil {
+	if err := s.RecordCall(ctx, "usage-fn", v.ModuleHash, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RecordCall(ctx, "usage-fn", v.ModuleHash, false, 0); err != nil {
+	if err := s.RecordCall(ctx, "usage-fn", v.ModuleHash, false); err != nil {
 		t.Fatal(err)
 	}
 	u, err := s.UsageOf(ctx, v.ModuleHash)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Calls != 2 || u.Successes != 1 || u.ModelCallsAvoided != 2 {
+	if u.Calls != 2 || u.Successes != 1 || u.ModelCallsAvoided != 0 {
 		t.Fatalf("usage = %+v", u)
 	}
 	none, err := s.UsageOf(ctx, functions.Hash([]byte("never called")))

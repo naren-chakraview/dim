@@ -55,6 +55,8 @@ var tools = []tool{
 		InputSchema: objSchema(map[string]any{"schema": str, "route": str, "since": str, "limit": map[string]any{"type": "integer"}}, "schema")},
 	{Name: "get_record", Description: "Get the kept records with this schema and record ID. Empty when the record is unknown or past its retention.",
 		InputSchema: objSchema(map[string]any{"schema": str, "id": str}, "schema", "id")},
+	{Name: "report_avoided_model_calls", Description: "Report model calls the harness skipped in favour of a function. The function version (module_hash) must have run successfully for this correlation_id, and a repeat with the same count is idempotent. A different count for the same correlation_id is refused. Needs the usage:report role.",
+		InputSchema: objSchema(map[string]any{"name": str, "module_hash": str, "correlation_id": str, "count": map[string]any{"type": "integer"}}, "name", "module_hash", "correlation_id", "count")},
 	{Name: "function_usage", Description: "Usage counters for each stored version of a function: calls, successes, success rate and model calls avoided, keyed by module hash. Metadata only: no records or tenant data. Needs the functions:read role.",
 		InputSchema: objSchema(map[string]any{"name": str}, "name")},
 	{Name: "get_lineage", Description: "Where each kept record with this record ID came from: the route, route version and contract version dim recorded on delivery. This is dim's first observation; vendor lineage is not recorded.",
@@ -109,16 +111,19 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 		return out
 	}
 	var args struct {
-		Name     string          `json:"name"`
-		Kind     string          `json:"kind"`
-		Settings json.RawMessage `json:"settings"`
-		Document string          `json:"document"`
-		Schema   string          `json:"schema"`
-		Route    string          `json:"route"`
-		Since    string          `json:"since"`
-		Limit    int             `json:"limit"`
-		ID       string          `json:"id"`
-		RecordID string          `json:"record_id"`
+		Name          string          `json:"name"`
+		Kind          string          `json:"kind"`
+		Settings      json.RawMessage `json:"settings"`
+		Document      string          `json:"document"`
+		Schema        string          `json:"schema"`
+		Route         string          `json:"route"`
+		Since         string          `json:"since"`
+		Limit         int             `json:"limit"`
+		ID            string          `json:"id"`
+		RecordID      string          `json:"record_id"`
+		ModuleHash    string          `json:"module_hash"`
+		CorrelationID string          `json:"correlation_id"`
+		Count         int64           `json:"count"`
 	}
 	if err := json.Unmarshal(call.Arguments, &args); err != nil {
 		return fail(err)
@@ -165,6 +170,12 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 			return fail(err)
 		}
 		return text(map[string]any{"records": recordsJSON(rows)})
+	case "report_avoided_model_calls":
+		status, err := a.svc.ReportAvoidedModelCalls(ctx, args.Name, args.ModuleHash, args.CorrelationID, args.Count)
+		if err != nil {
+			return fail(err)
+		}
+		return text(map[string]any{"name": args.Name, "module_hash": args.ModuleHash, "correlation_id": args.CorrelationID, "count": args.Count, "status": status})
 	case "function_usage":
 		rows, err := a.svc.FunctionUsage(ctx, args.Name)
 		if err != nil {

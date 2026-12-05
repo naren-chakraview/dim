@@ -50,7 +50,7 @@ func TestReadToolsWithoutDatabaseSayWhy(t *testing.T) {
 // The read tools return what the daemon kept, and only what is still within retention.
 func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 	svc, st := liveService(t)
-	svc.WithRoles([]string{RecordsReadRole})
+	svc = svc.WithRoles([]string{RecordsReadRole})
 	ctx := context.Background()
 	t.Cleanup(func() { cleanupRecords(t) })
 	now := time.Now().UTC()
@@ -106,7 +106,7 @@ func TestReadToolsServeKeptRecordsWithinRetention(t *testing.T) {
 // Bad input is refused with a clear tool error.
 func TestReadToolsRefuseBadInput(t *testing.T) {
 	svc, _ := liveService(t)
-	svc.WithRoles([]string{RecordsReadRole})
+	svc = svc.WithRoles([]string{RecordsReadRole})
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()
 	for _, c := range []struct{ name, args, want string }{
@@ -154,7 +154,7 @@ func TestReadsDeniedWithoutTheRecordsRole(t *testing.T) {
 // Other roles do not grant reads: only records:read does.
 func TestReadsDeniedForOtherRoles(t *testing.T) {
 	svc, _ := liveService(t)
-	svc.WithRoles([]string{"ops", "admin"})
+	svc = svc.WithRoles([]string{"ops", "admin"})
 	srv := httptest.NewServer(Handler(svc, static(testToken, nil)))
 	defer srv.Close()
 	text, isErr := callRead(t, srv, "list_records", `{"schema":"invoice.v1"}`)

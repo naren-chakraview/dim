@@ -47,7 +47,7 @@ func TestFunctionUsageIsReadableOnlyWithTheRoleAndCountsCalls(t *testing.T) {
 		t.Fatalf("install: %v", err)
 	}
 	for _, ok := range []bool{true, true, false} {
-		if err := st.RecordCall(ctx, name, admitted.ModuleHash, ok, 0); err != nil {
+		if err := st.RecordCall(ctx, name, admitted.ModuleHash, ok); err != nil {
 			t.Fatal(err)
 		}
 	}

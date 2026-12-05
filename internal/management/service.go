@@ -38,10 +38,12 @@ type Service struct {
 // denied until WithRoles grants them.
 func NewService(store *pgstore.Store) *Service { return &Service{store: store} }
 
-// WithRoles returns the service with the given roles granted to the management credential.
+// WithRoles returns a copy of the service with the given roles granted to the management credential.
+// The receiver keeps its own roles, so granting a role to one copy never grants it to another.
 func (s *Service) WithRoles(roles []string) *Service {
-	s.roles = append([]string(nil), roles...)
-	return s
+	c := *s
+	c.roles = append([]string(nil), roles...)
+	return &c
 }
 
 // ValidateRoute checks a route document the way a file is checked and returns the named route.
