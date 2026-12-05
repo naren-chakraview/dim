@@ -45,7 +45,10 @@ func fileVerdict(t *testing.T, doc string) error {
 	if err != nil {
 		return err
 	}
-	return factory.ValidateRouteConfig(cfg)
+	if err := factory.ValidateRouteConfig(cfg); err != nil {
+		return err
+	}
+	return factory.ValidateRouteSteps(cfg)
 }
 
 // The acceptance test for M8.2: the same document, fed through the file path and through the API,
@@ -65,6 +68,9 @@ func TestAPIAndFileRefuseTheSameRoutes(t *testing.T) {
 		{"route missing its from", replace(validRoute, "    from: events\n", ""), true},
 		{"error_path names no sink", replace(validRoute, "target: audit-dlq", "target: nowhere"), true},
 		{"route steps empty", replace(validRoute, "    steps:\n      - filter:\n          expr: body.quantity_change != 0", "    steps: []"), true},
+		{"filter expression does not compile", replace(validRoute, "expr: body.quantity_change != 0", "expr: body.quantity_change !="), true},
+		{"translate expression does not compile", replace(validRoute, "      - filter:\n          expr: body.quantity_change != 0", "      - translate:\n          expr: \"{\""), true},
+		{"route step with two step types", replace(validRoute, "      - filter:\n          expr: body.quantity_change != 0", "      - filter:\n          expr: body.quantity_change != 0\n        translate:\n          expr: body"), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
