@@ -8,20 +8,21 @@ sources:
 sinks:
   orders-db:
     type: database
-    config:
-      driver: postgres
-      table: orders_processed
+    driver: postgres
+    table: orders_processed
   errors:
     type: file
     path: ./output/errors.jsonl
 routes:
   order-processing-with-redaction:
     from: kafka-orders
-    auth: pbac
-    pbac:
-      endpoint: http://opa:8181/v1/data/dim/order/decide
-      timeout_ms: 5000
+    auth: none                  # the authorize step below is this route's authorization
     steps:
+    - authorize:
+        mode: pbac
+        pdp:
+          endpoint: http://opa:8181/v1/data/dim/order/decide
+          timeout: 5000
     - filter:
         expr: body.status = "new"
     - translate:

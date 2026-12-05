@@ -28,6 +28,7 @@ routes:
   # Order processing with cluster-wide deduplication (M3.1)
   process-orders:
     from: api
+    auth: none
     error_path:
       target: errors
 

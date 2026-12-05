@@ -2,25 +2,23 @@ version: 1
 sources:
   sftp-source:
     type: sftp
-    config:
-      host: sftp.example.com
-      port: 22
-      user: sftp_user
-      password: ${SECRET:SFTP_PASSWORD}
-      path: /remote/upload
-      schedule: 5m
+    host: sftp.example.com
+    port: 22
+    user: sftp_user
+    password: ${SECRET:SFTP_PASSWORD}
+    path: /remote/upload
+    schedule: 5m
 sinks:
   processed-files:
     type: file
-    config:
-      path: ./output/sftp-ingested
+    path: ./output/sftp-ingested
   error-sink:
     type: file
-    config:
-      path: ./output/sftp-errors
+    path: ./output/sftp-errors
 routes:
   sftp-ingestion:
     from: sftp-source
+    auth: none
     steps:
     - translate:
         expr: json_parse($)

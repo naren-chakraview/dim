@@ -76,6 +76,7 @@ sinks:
 routes:
   capture-user-changes-triggers:
     from: users-changelog
+    auth: none
     steps:
       - translate:
           expr: |
@@ -97,6 +98,7 @@ routes:
 
   capture-orders-trigger-cdc:
     from: orders-cdc
+    auth: none
     steps:
       - translate:
           expr: |
@@ -118,6 +120,7 @@ routes:
 
   capture-inventory-mysql-triggers:
     from: inventory-changelog
+    auth: none
     steps:
       - translate:
           expr: |

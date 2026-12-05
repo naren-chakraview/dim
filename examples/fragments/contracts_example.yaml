@@ -36,6 +36,7 @@ sinks:
 routes:
   payment-processor:
     from: payment-http
+    auth: none
 
     # Define data contracts for this route (M0.3.5)
     contracts:

@@ -8,28 +8,30 @@ sources:
 sinks:
   orders-postgres:
     type: database
-    config:
-      driver: postgres
-      table: orders_processed
-    contract:
-      order_id: integer
-      customer_name: string
-      total_amount: number
-      status: string
-      required_fields:
-      - order_id
-      - total_amount
+    driver: postgres
+    table: orders_processed
   errors:
     type: file
     path: ./output/errors.jsonl
 routes:
   order-processing-good:
     from: orders-kafka
-    contract:
-      order_id: integer
-      customer_name: string
-      total_amount: number
-      status: string
+    auth: none
+    contracts:
+      - id: order-contract
+        version: "1.0.0"
+        schema:
+          type: object
+          properties:
+            order_id:
+              type: integer
+            customer_name:
+              type: string
+            total_amount:
+              type: number
+            status:
+              type: string
+          required: [order_id, total_amount]
     steps:
     - translate:
         expr: '{ "order_id": body.id, "customer_name": body.customer.name, "total_amount": body.amount
@@ -40,6 +42,7 @@ routes:
     - orders-postgres
   order-processing-bad-type:
     from: orders-kafka
+    auth: none
     steps:
     - translate:
         expr: '{ "order_id": body.id_string, "customer_name": body.customer.name, "total_amount": body.amount
@@ -50,6 +53,7 @@ routes:
     - orders-postgres
   order-processing-missing-field:
     from: orders-kafka
+    auth: none
     steps:
     - translate:
         expr: '{ "order_id": body.id, "customer_name": body.customer.name, "total_amount": body.amount
@@ -60,6 +64,7 @@ routes:
     - orders-postgres
   order-processing-dynamic:
     from: orders-kafka
+    auth: none
     steps:
     - translate:
         expr: '{ "order_id": body.id, "customer_name": body.customer.name, "line_items": body.items.({
