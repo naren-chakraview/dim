@@ -129,6 +129,7 @@ func TestAggregateNullCorrelationKey(t *testing.T) {
 		CorrelationKey:     "order_id",
 		CompletionStrategy: "count",
 		Count:              2,
+		TimeoutMs:          5000,
 		OnNullCorrelation:  "error_path",
 	}
 
@@ -271,8 +272,18 @@ func TestAggregateSpecValidation(t *testing.T) {
 				CorrelationKey:     "id",
 				CompletionStrategy: "count",
 				Count:              5,
+				TimeoutMs:          5000,
 			},
 			wantErr: false,
+		},
+		{
+			name: "count strategy without timeout_ms is refused",
+			spec: &AggregateSpec{
+				CorrelationKey:     "id",
+				CompletionStrategy: "count",
+				Count:              5,
+			},
+			wantErr: true,
 		},
 		{
 			name: "valid time_window strategy",
@@ -335,6 +346,7 @@ func TestAggregateOutputStructure(t *testing.T) {
 		CorrelationKey:     "order_id",
 		CompletionStrategy: "count",
 		Count:              2,
+		TimeoutMs:          5000,
 	}
 
 	step, _ := NewAggregateStep(spec)

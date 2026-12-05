@@ -3,6 +3,7 @@ package steps
 import (
 	"context"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 
@@ -26,6 +27,20 @@ type AggregateStep struct {
 	mu        sync.RWMutex
 	timers    map[string]*time.Timer
 	drainCaps chan struct{} // Concurrent drain cap (M2.1.2)
+
+	// emit hands a group flushed outside Execute (timeout, window, drain) to the executor. Set once, when the route is built.
+	emit engine.EmitFunc
+}
+
+// The executor wires emit and calls Drain on shutdown.
+var (
+	_ engine.Emitter = (*AggregateStep)(nil)
+	_ engine.Drainer = (*AggregateStep)(nil)
+)
+
+// SetEmit gives the step the executor's emit function. The executor calls it once, when the route is built.
+func (as *AggregateStep) SetEmit(emit engine.EmitFunc) {
+	as.emit = emit
 }
 
 // AggregationGroup tracks messages being aggregated for a correlation key
@@ -72,8 +87,9 @@ func NewAggregateStep(spec *AggregateSpec) (*AggregateStep, error) {
 		if spec.Count < 1 {
 			return nil, fmt.Errorf("count strategy requires count >= 1, got %d", spec.Count)
 		}
+		// Every count group must have a bound, so a group that never fills still completes (decision D2.2).
 		if spec.TimeoutMs < 100 {
-			spec.TimeoutMs = 60000 // 60s default
+			return nil, fmt.Errorf("count strategy requires timeout_ms >= 100, got %d", spec.TimeoutMs)
 		}
 	} else {
 		if spec.WindowMs < 100 {
@@ -212,9 +228,35 @@ func (as *AggregateStep) flushGroup(keyStr string, trigger string) {
 	}
 	as.mu.Unlock()
 
-	// Build output (note: this doesn't propagate through Execute return;
-	// in production, would queue to output channel)
-	_, _ = as.buildAggregateOutput(context.Background(), group, trigger)
+	as.emitGroup(context.Background(), group, trigger)
+}
+
+// emitGroup sends a group that completed outside Execute to the executor. A group whose output cannot be
+// built goes to the error path as a summary that names its members.
+func (as *AggregateStep) emitGroup(ctx context.Context, group *AggregationGroup, trigger string) {
+	if as.emit == nil {
+		log.Printf("[ERROR] aggregate group %q completed with no executor attached: %d messages dropped", group.CorrelationKey, len(group.Messages))
+		return
+	}
+	out, err := as.buildAggregateOutput(ctx, group, trigger)
+	if err != nil {
+		as.emit(ctx, as.groupSummary(group), err)
+		return
+	}
+	as.emit(ctx, out, nil)
+}
+
+// groupSummary is the message dead-lettered when a group's output cannot be built. It lists the members.
+func (as *AggregateStep) groupSummary(group *AggregationGroup) *engine.Message {
+	ids := make([]string, 0, len(group.Messages))
+	for _, m := range group.Messages {
+		ids = append(ids, m.Metadata.CorrelationID)
+	}
+	first := group.Messages[0]
+	return engine.NewMessage(map[string]interface{}{
+		"correlation_key":        group.CorrelationKey,
+		"member_correlation_ids": ids,
+	}, first.Metadata.Route, first.Metadata.RouteVersion)
 }
 
 // buildAggregateOutput constructs the aggregated message
@@ -249,6 +291,13 @@ func (as *AggregateStep) buildAggregateOutput(ctx context.Context, group *Aggreg
 	// Create output message with lineage to all inputs
 	outMsg := engine.NewMessage(output, group.Messages[0].Metadata.Route, group.Messages[0].Metadata.RouteVersion)
 
+	// One output per group completion: the key and the flush time identify it
+	outMsg.Metadata.CorrelationID = fmt.Sprintf("%s@%d", group.CorrelationKey, time.Now().UnixNano())
+	memberIDs := make([]string, 0, len(group.Messages))
+	for _, m := range group.Messages {
+		memberIDs = append(memberIDs, m.Metadata.CorrelationID)
+	}
+
 	// Preserve first message's subject ID
 	if group.Messages[0].Metadata.Principal != nil {
 		outMsg.Metadata.Principal = group.Messages[0].Metadata.Principal
@@ -260,6 +309,7 @@ func (as *AggregateStep) buildAggregateOutput(ctx context.Context, group *Aggreg
 		CorrelationKey:     group.CorrelationKey,
 		CompletionStrategy: as.completionStrategy,
 		CompletionTrigger:  trigger,
+		MemberIDs:          memberIDs,
 	}
 
 	return outMsg, nil
@@ -294,7 +344,7 @@ func (as *AggregateStep) Drain(ctx context.Context, timeout time.Duration) error
 			delete(as.groups, keyStr)
 			as.mu.Unlock()
 
-			_, _ = as.buildAggregateOutput(context.Background(), groupToFlush, "drained")
+			as.emitGroup(context.Background(), groupToFlush, "drained")
 
 			as.mu.Lock()
 		}
@@ -316,8 +366,9 @@ func (as *AggregateStep) Drain(ctx context.Context, timeout time.Duration) error
 
 // AggregatorFacet captures aggregation metadata for lineage
 type AggregatorFacet struct {
-	InputCount         int    `json:"input_count"`
-	CorrelationKey     string `json:"correlation_key"`
-	CompletionStrategy string `json:"completion_strategy"`
-	CompletionTrigger  string `json:"completion_trigger"`
+	InputCount         int      `json:"input_count"`
+	CorrelationKey     string   `json:"correlation_key"`
+	CompletionStrategy string   `json:"completion_strategy"`
+	CompletionTrigger  string   `json:"completion_trigger"`
+	MemberIDs          []string `json:"member_correlation_ids"`
 }
