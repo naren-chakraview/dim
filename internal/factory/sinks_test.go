@@ -53,8 +53,8 @@ func TestSinkTypeEnumMatchesFactory(t *testing.T) {
 	}
 }
 
-func TestBuildableSinkTypesAreTheSixAdapters(t *testing.T) {
-	want := []string{"amqp", "database", "file", "http", "kafka", "s3"}
+func TestBuildableSinkTypesAreTheSevenAdapters(t *testing.T) {
+	want := []string{"amqp", "csv", "database", "file", "http", "kafka", "s3"}
 	if got := BuildableSinkTypes(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("BuildableSinkTypes() = %v, want %v", got, want)
 	}

@@ -104,7 +104,9 @@ func TestSchemaAdapterEnumMatchesImplementedAdapters(t *testing.T) {
 	// internal/adapters/{http,file,s3,kafka,amqp,database}: each has a source and a sink.
 	// sftp is a source type served by the file adapter's SFTP mode (file.NewSFTPSource).
 	// rest is a pull source (internal/adapters/rest, M7.2).
-	want := []string{"amqp", "database", "file", "http", "kafka", "rest", "s3", "sftp"}
+	// csv is its own adapter (internal/adapters/csvfile): a source and a sink.
+	// database-cdc is the log-based and trigger-based CDC adapters (internal/adapters/database).
+	want := []string{"amqp", "csv", "database", "database-cdc", "file", "http", "kafka", "rest", "s3", "sftp"}
 	sorted := append([]string(nil), got...)
 	sort.Strings(sorted)
 	if !reflect.DeepEqual(sorted, want) {
@@ -145,10 +147,10 @@ func TestServedCatalogCounts(t *testing.T) {
 	for _, c := range resp.Capabilities {
 		counts[c.Type]++
 	}
-	// 8 source types (http, file, sftp, s3, kafka, amqp, database, rest) + 6 sink types
-	// (sftp and rest are not sinks) = 14 adapter entries.
-	if counts["adapter"] != 14 || counts["step"] != 10 || counts["eip"] != 4 {
-		t.Errorf("counts = %v, want adapter=14 step=10 eip=4", counts)
+	// 10 source types (http, file, sftp, s3, kafka, amqp, database, rest, csv, database-cdc) + 7 sink
+	// types (sftp, rest and database-cdc are not sinks; csv is) = 17 adapter entries.
+	if counts["adapter"] != 17 || counts["step"] != 10 || counts["eip"] != 4 {
+		t.Errorf("counts = %v, want adapter=17 step=10 eip=4", counts)
 	}
 }
 

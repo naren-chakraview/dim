@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/naren-chakraview/dim/internal/adapters/csvfile"
 	"log"
 	"sort"
 	"sync"
@@ -35,6 +36,7 @@ var sinkBuilders = map[string]sinkBuilder{
 	"database": buildDatabaseSink,
 	"s3":       buildS3Sink,
 	"amqp":     buildAMQPSink,
+	"csv":      buildCSVSink,
 }
 
 // BuildableSinkTypes returns the sink types the factory can build, sorted.
@@ -293,6 +295,20 @@ func buildKafkaSink(_ context.Context, name string, spec config.SinkSpec, in *en
 	return &channelSink{name: name, in: in, write: func(ctx context.Context, msg *engine.Message) error {
 		return resultErr(sink.Write(ctx, msg))
 	}, close: sink.Close}, nil
+}
+
+// buildCSVSink writes each message as a row of a CSV file. The file is the sink's path (or the default
+// path), and its columns are set as the csvfile package describes.
+func buildCSVSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, defaultPath, _ string, _ *secrets.Resolver) (SinkAdapter, error) {
+	path := spec.Path
+	if path == "" {
+		path = defaultPath
+	}
+	sink, err := csvfile.NewSink(path)
+	if err != nil {
+		return nil, fmt.Errorf("sink %q: %w", name, err)
+	}
+	return &channelSink{name: name, in: in, write: sink.Write, close: sink.Close}, nil
 }
 
 func buildDatabaseSink(_ context.Context, name string, spec config.SinkSpec, in *engine.Channel, _, domain string, resolver *secrets.Resolver) (SinkAdapter, error) {

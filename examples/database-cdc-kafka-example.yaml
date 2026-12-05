@@ -1,115 +1,144 @@
+# Log-based change data capture from Kafka, with SCD Type 2 change rows written to CSV.
+#
+# Each route reads one topic of CDC events (Debezium or Maxwell) and writes one SCD Type 2 row per change:
+#
+#   business_key   the row's id, as text
+#   operation      INSERT, UPDATE, DELETE (or READ for a Debezium snapshot row)
+#   valid_from     when the change happened
+#   valid_to       null for a current row; for a DELETE, the time of the delete
+#   is_current     false for a DELETE, true otherwise
+#   (row fields)   the changed row's columns, from after (or before, for a DELETE)
+#
+# This is change history, one row per change; a change does not close the row before it (see the
+# trigger example and the CDC design for why).
+#
+# The Debezium envelope is read flat: the event's before, after, op and ts_ms at the top of the message.
+# A topic that wraps the event in a schema and payload (schemas enabled) is not read: the adapter sees no
+# operation and no row. Disable schemas on the connector, or use the flat form.
+#
+# Debezium timestamps (ts_ms) are milliseconds; Maxwell's (ts) are seconds. The expressions differ for that.
+#
+# A multi-table topic cannot write to one CSV: the CSV sink takes its columns from the first row, and each table
+# has its own columns. So each table gets its own route and file. The original route that read several tables
+# from one topic, with a split step, is not in this file because no split step exists.
+version: 1
+
+sources:
+  users-debezium:
+    type: database-cdc
+    mode: log-based
+    brokers:
+      - kafka-broker-1:9092
+      - kafka-broker-2:9092
+      - kafka-broker-3:9092
+    topic: debezium.public.users
+    consumer_group: dim-users-cdc
+    cdc_format: debezium
+    start_offset: latest
+    batch_size: 100
+    timeout_sec: 30
+
+  orders-debezium:
+    type: database-cdc
+    mode: log-based
+    brokers:
+      - localhost:9092
+    topic: debezium.orders.orders
+    consumer_group: dim-orders-mysql-cdc
+    cdc_format: debezium
+    start_offset: earliest
+    batch_size: 500
+    timeout_sec: 30
+
+  maxwell-topic:
+    type: database-cdc
+    mode: log-based
+    brokers:
+      - localhost:9092
+    topic: maxwell
+    consumer_group: dim-maxwell-cdc
+    cdc_format: maxwell
+    start_offset: latest
+    batch_size: 200
+    timeout_sec: 15
+
+sinks:
+  users-history:
+    type: csv
+    path: ./output/users_scd2.csv
+  orders-history:
+    type: csv
+    path: ./output/orders_scd2.csv
+  maxwell-history:
+    type: csv
+    path: ./output/maxwell_scd2.csv
+  errors:
+    type: file
+    path: ./output/errors.jsonl
+
 routes:
-  - name: consume-debezium-users
-    description: "Consume PostgreSQL CDC from Debezium Kafka topics (M2.3.4b)"
-    version: "v1"
-    sources:
-      - name: users-debezium
-        type: database-cdc
-        mode: log-based
-        config:
-          kafka:
-            brokers:
-              - kafka-broker-1:9092
-              - kafka-broker-2:9092
-              - kafka-broker-3:9092
-            topic: debezium.public.users
-            consumer_group: dim-users-cdc
-            start_offset: latest
-          cdc_format: debezium
-          batch_size: 100
-          timeout_sec: 30
-    steps: []
-    sinks: []
-
-  - name: consume-debezium-orders-mysql
-    description: "Consume MySQL CDC via Debezium into Kafka"
-    version: "v1"
-    sources:
-      - name: orders-debezium
-        type: database-cdc
-        mode: log-based
-        config:
-          kafka:
-            brokers:
-              - localhost:9092
-            topic: debezium.orders.orders
-            consumer_group: dim-orders-mysql-cdc
-            start_offset: earliest
-          cdc_format: debezium
-          batch_size: 500
-          timeout_sec: 30
-    steps: []
-    sinks:
-      - name: orders-real-time
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/realtime_db"
-          table: orders_cdc_events
-          insert_columns:
-            - table_name
-            - operation
-            - timestamp
-            - before_state
-            - after_state
-          batch_size: 100
-          timeout_sec: 10
-
-  - name: consume-maxwell-cdc
-    description: "Consume MySQL CDC via Maxwell middleware"
-    version: "v1"
-    sources:
-      - name: maxwell-topic
-        type: database-cdc
-        mode: log-based
-        config:
-          kafka:
-            brokers:
-              - localhost:9092
-            topic: maxwell
-            consumer_group: dim-maxwell-cdc
-            start_offset: latest
-          cdc_format: maxwell
-          batch_size: 200
-          timeout_sec: 15
-    steps: []
-    sinks: []
-
-  - name: multi-table-cdc-aggregation
-    description: "Consume multiple tables from single Debezium topic stream"
-    version: "v1"
-    sources:
-      - name: postgres-all-cdc
-        type: database-cdc
-        mode: log-based
-        config:
-          kafka:
-            brokers:
-              - kafka:9092
-            topic: debezium.public
-            consumer_group: dim-postgres-all
-            start_offset: latest
-          cdc_format: debezium
-          batch_size: 500
-          timeout_sec: 30
+  consume-debezium-users:
+    from: users-debezium
     steps:
-      - name: split-by-table
-        type: split
-        config:
-          expr: "{ \"users\": $[?$.table='users'], \"orders\": $[?$.table='orders'], \"products\": $[?$.table='products'] }"
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $at := $fromMillis(body.timestamp);
+              $merge([$row, {
+                "business_key": $string($row.id),
+                "operation": $op,
+                "valid_from": $at,
+                "valid_to": $op = "DELETE" ? $at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
     sinks:
-      - name: cdc-archive
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/archive"
-          table: cdc_events
-          insert_columns:
-            - table_name
-            - operation
-            - record_id
-            - timestamp
-            - before_state
-            - after_state
-          batch_size: 200
-          timeout_sec: 10
+      - users-history
+
+  consume-debezium-orders-mysql:
+    from: orders-debezium
+    steps:
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $at := $fromMillis(body.timestamp);
+              $merge([$row, {
+                "business_key": $string($row.id),
+                "operation": $op,
+                "valid_from": $at,
+                "valid_to": $op = "DELETE" ? $at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
+    sinks:
+      - orders-history
+
+  consume-maxwell-cdc:
+    from: maxwell-topic
+    steps:
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $at := $fromMillis(body.timestamp * 1000);
+              $merge([$row, {
+                "business_key": $string($row.id),
+                "operation": $op,
+                "valid_from": $at,
+                "valid_to": $op = "DELETE" ? $at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
+    sinks:
+      - maxwell-history

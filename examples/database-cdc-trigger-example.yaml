@@ -1,75 +1,138 @@
+# Trigger-based change data capture, with SCD Type 2 change rows written to CSV.
+#
+# Database triggers write each change to a changelog table (changelog_table). The source polls that table
+# by changed_at, and each route turns every change into one SCD Type 2 row:
+#
+#   business_key   the changelog's record_id, as text
+#   operation      INSERT, UPDATE or DELETE
+#   valid_from     when the change happened
+#   valid_to       null for a current row; for a DELETE, the time of the delete
+#   is_current     false for a DELETE, true otherwise
+#   (row fields)   the changed row's columns, from after (or before, for a DELETE)
+#
+# This is change history: one row per change. A change does not close the row before it, so
+# valid_to is only set by a DELETE. Closing earlier rows needs state dim does not keep (ADR 0003,
+# the CDC design). The CSV sink takes its columns from the first row, so each table gets its own file.
+#
+# The dsn values are secret references: set USERS_DB_DSN, ORDERS_DB_DSN and INVENTORY_DB_DSN in the
+# instance's secret provider. The source keeps its watermark in memory, so a restart reads the
+# changelog again from initial_watermark.
+version: 1
+
+sources:
+  users-changelog:
+    type: database-cdc
+    mode: trigger-based
+    driver: postgres
+    dsn: ${SECRET:USERS_DB_DSN}
+    changelog_table: dim_cdc_changelog
+    watermark_column: changed_at
+    watermark_type: timestamp
+    initial_watermark: "2026-01-01T00:00:00Z"
+    schedule: 30s
+    batch_size: 100
+    timeout_sec: 30
+
+  orders-cdc:
+    type: database-cdc
+    mode: trigger-based
+    driver: postgres
+    dsn: ${SECRET:ORDERS_DB_DSN}
+    changelog_table: dim_cdc_changelog
+    watermark_column: changed_at
+    watermark_type: timestamp
+    initial_watermark: "2026-01-01T00:00:00Z"
+    schedule: 30s
+    batch_size: 100
+    timeout_sec: 30
+
+  inventory-changelog:
+    type: database-cdc
+    mode: trigger-based
+    driver: mysql
+    dsn: ${SECRET:INVENTORY_DB_DSN}
+    changelog_table: dim_cdc_changelog
+    watermark_column: changed_at
+    watermark_type: timestamp
+    initial_watermark: "2026-01-01T00:00:00Z"
+    schedule: 15s
+    batch_size: 100
+    timeout_sec: 30
+
+sinks:
+  users-history:
+    type: csv
+    path: ./output/users_scd2.csv
+  orders-history:
+    type: csv
+    path: ./output/orders_scd2.csv
+  inventory-history:
+    type: csv
+    path: ./output/inventory_scd2.csv
+  errors:
+    type: file
+    path: ./output/errors.jsonl
+
 routes:
-  - name: capture-user-changes-triggers
-    description: "Capture user table changes via database triggers (M2.3.4a)"
-    version: "v1"
-    sources:
-      - name: users-changelog
-        type: database-cdc
-        mode: trigger-based
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/mydb"
-          changelog_table: dim_cdc_changelog
-          watermark_column: changed_at
-          watermark_type: timestamp
-          initial_watermark: "2026-01-01T00:00:00Z"
-          schedule: "30s"
-          batch_size: 100
-          timeout_sec: 30
-    steps: []
-    sinks: []
-
-  - name: capture-orders-trigger-cdc
-    description: "Trigger-based CDC with automatic cleanup and archival"
-    version: "v1"
-    sources:
-      - name: orders-cdc
-        type: database-cdc
-        mode: trigger-based
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/mydb"
-          changelog_table: dim_orders_changelog
-          watermark_column: changed_at
-          watermark_type: timestamp
-          initial_watermark: "2026-09-01T00:00:00Z"
-          schedule: "10s"
-          batch_size: 500
-          timeout_sec: 30
-    steps: []
+  capture-user-changes-triggers:
+    from: users-changelog
+    steps:
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $merge([$row, {
+                "business_key": $string(body.record_id),
+                "operation": $op,
+                "valid_from": body.changed_at,
+                "valid_to": $op = "DELETE" ? body.changed_at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
     sinks:
-      - name: orders-archive
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/archive"
-          table: orders_events
-          insert_columns:
-            - operation
-            - table_name
-            - record_id
-            - before_state
-            - after_state
-            - captured_at
-          batch_size: 100
-          timeout_sec: 10
+      - users-history
 
-  - name: capture-inventory-mysql-triggers
-    description: "MySQL trigger-based CDC with high-frequency polling"
-    version: "v1"
-    sources:
-      - name: inventory-changelog
-        type: database-cdc
-        mode: trigger-based
-        config:
-          driver: mysql
-          dsn: "user:password@tcp(localhost:3306)/mydb"
-          changelog_table: dim_inventory_changes
-          watermark_column: changed_at
-          watermark_type: timestamp
-          initial_watermark: "2026-01-01T00:00:00Z"
-          schedule: "5s"
-          batch_size: 1000
-          timeout_sec: 20
-    steps: []
-    sinks: []
+  capture-orders-trigger-cdc:
+    from: orders-cdc
+    steps:
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $merge([$row, {
+                "business_key": $string(body.record_id),
+                "operation": $op,
+                "valid_from": body.changed_at,
+                "valid_to": $op = "DELETE" ? body.changed_at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
+    sinks:
+      - orders-history
+
+  capture-inventory-mysql-triggers:
+    from: inventory-changelog
+    steps:
+      - translate:
+          expr: |
+            (
+              $row := $exists(body.after) ? body.after : body.before;
+              $op := $uppercase(body.operation);
+              $merge([$row, {
+                "business_key": $string(body.record_id),
+                "operation": $op,
+                "valid_from": body.changed_at,
+                "valid_to": $op = "DELETE" ? body.changed_at : null,
+                "is_current": $op != "DELETE"
+              }])
+            )
+    error_path:
+      target: errors
+    sinks:
+      - inventory-history

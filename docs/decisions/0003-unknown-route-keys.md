@@ -129,31 +129,23 @@ Each one below needs a decision before the hard refusal can be switched on.
 1. **Inline sink definitions.** Decided for now (see the owner's answers). Revisit: #143.
 2. **`lineage:` blocks.** Decided that routes should configure OpenLineage. Design: PR #144. The two
    `lineage:` blocks in `order-processing.yaml` stay until it is implemented.
-3. **List-style `routes:` blocks.** Owner: "rewrite them". Three of the seven are rewritten in the mapping
-   form: `M2_5_OBLIGATIONS_EXAMPLE.yaml`, `M2_7_STATIC_CONFORMANCE_EXAMPLE.yaml` and `sftp-ingestion.yaml`.
-   They now validate (the first two with warnings, below). Four are not rewritten, because a faithful
-   rewrite needs a decision the file itself does not make:
-   - `database-source-example.yaml`: routes have a source and no steps. A route needs at least one step.
-   - `database-sink-example.yaml`: routes have no source and no steps. A route cannot be written
-     without choosing a source and steps.
-   - `database-cdc-trigger-example.yaml`: routes have no steps.
-   - `database-cdc-kafka-example.yaml`: uses the source type `database-cdc`, which the schema and the
-     code do not have.
-   Decisions needed: what each of these routes should do (a source and steps), or whether the file
-   should describe connection settings only and drop its routes; and whether `database-cdc` should be
-   a source type, or be mapped to an existing one.
+3. **List-style `routes:` blocks.** Owner: "rewrite them". All seven are now in the mapping form.
+   - `M2_5_OBLIGATIONS_EXAMPLE.yaml`, `M2_7_STATIC_CONFORMANCE_EXAMPLE.yaml`, `sftp-ingestion.yaml`: converted
+     in the earlier change. Two unread route keys remain on the known-pending list (`pbac`, `contract`).
+   - `database-source-example.yaml` and `database-sink-example.yaml`: a CSV source and sink with a pass-through
+     step (owner: "a simple csv source and sink, with pass-through steps"). The CSV adapter is new (ADR 0003 open
+     question 3, design PR #145).
+   - `database-cdc-kafka-example.yaml` and `database-cdc-trigger-example.yaml`: the `database-cdc` source, which
+     wires the two existing CDC adapters (log-based for Debezium and Maxwell, trigger-based for the changelog
+     table). Each change becomes one SCD Type 2 change row, written to a CSV sink (owner: option A, change rows).
+   - Not carried over: the multi-table Kafka route (it wrote several tables to one CSV, which the column rule
+     refuses, and used a `split` step, which does not exist), and the insert-or-upsert behaviour of the database
+     sink example (a CSV sink appends).
 
-   What the rewrite changed, so it can be reviewed: route lists became maps keyed by name; the route's
-   `name`, `version` and `description` were dropped; inline sinks became top-level sinks; `sinks: []`
-   was dropped (absent means output); each route's error path is set (a file sink named `errors` was
-   added where a route had none). Comments inside the rewritten files were dropped with the rewrite,
-   except the notes that were moved to the end of each file. The sftp route's `error_handling: pass`
-   on its parse-json step has no equivalent in the step form, so a parse failure now goes to the error
-   path; the file says so.
+   Decisions taken on the way (owner, in order): a separate CSV adapter; wire the existing CDC adapter; SCD Type 2
+   as option A (change rows, not closed); the CSV sink takes its columns from the first message.
 
-   The rewritten files surfaced two unread route keys, now on the known-pending list: `pbac:` in
-   `M2_5` (and `auth: pbac`, which is not a schema value), and `contract:` in `M2_7`.
-4. **Hard refusal.** Not yet. It waits for questions 2 and 3, and for the sweep to be clean.
+4. **Hard refusal.** Not yet. It waits for the sweep to be clean (question 3 is now answered).
 
 ## Sweep result at acceptance
 
