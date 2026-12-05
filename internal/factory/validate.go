@@ -14,7 +14,7 @@ import (
 // dispatch in buildSourceAdapter and the schema's source type enum; the tests in
 // sources_registry_test.go enforce both.
 func BuildableSourceTypes() []string {
-	return []string{"amqp", "database", "file", "http", "kafka", "rest", "s3", "sftp"}
+	return []string{"amqp", "csv", "database", "database-cdc", "file", "http", "kafka", "rest", "s3", "sftp"}
 }
 
 // ValidateRouteConfig is the load-time check every route document passes before it runs: the

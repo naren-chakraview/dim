@@ -189,16 +189,13 @@ func (s *LogBasedCDCSource) parseDebezium(data []byte) (map[string]interface{}, 
 		"timestamp": event.Timestamp,
 	}
 
-	// Include before state for UPDATE/DELETE
-	if event.Before != nil && len(event.Before) > 0 {
-		beforeJSON, _ := json.Marshal(event.Before)
-		cdcEvent["before"] = string(beforeJSON)
+	// The row images are objects, so a route's steps can read their fields. Before is set for
+	// UPDATE and DELETE, after for INSERT and UPDATE.
+	if len(event.Before) > 0 {
+		cdcEvent["before"] = event.Before
 	}
-
-	// Include after state for INSERT/UPDATE
-	if event.After != nil && len(event.After) > 0 {
-		afterJSON, _ := json.Marshal(event.After)
-		cdcEvent["after"] = string(afterJSON)
+	if len(event.After) > 0 {
+		cdcEvent["after"] = event.After
 	}
 
 	return cdcEvent, nil
@@ -216,14 +213,13 @@ func (s *LogBasedCDCSource) parseMaxwell(data []byte) (map[string]interface{}, e
 		"operation": rawEvent["type"],
 	}
 
-	// Maxwell format includes data and old fields
+	// Maxwell's row images are objects too: data is the row after the change, old the changed
+	// columns' previous values.
 	if data, ok := rawEvent["data"]; ok {
-		dataJSON, _ := json.Marshal(data)
-		cdcEvent["after"] = string(dataJSON)
+		cdcEvent["after"] = data
 	}
 	if old, ok := rawEvent["old"]; ok {
-		oldJSON, _ := json.Marshal(old)
-		cdcEvent["before"] = string(oldJSON)
+		cdcEvent["before"] = old
 	}
 
 	if ts, ok := rawEvent["ts"]; ok {

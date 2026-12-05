@@ -45,12 +45,15 @@ This table is checked in CI against the factory's buildable-type registries and 
 | source | amqp |
 | source | s3 |
 | source | database |
+| source | csv |
+| source | database-cdc |
 | sink | file |
 | sink | http |
 | sink | kafka |
 | sink | database |
 | sink | s3 |
 | sink | amqp |
+| sink | csv |
 | agent transport | mcp |
 | agent transport | a2a |
 | agent transport | rest |

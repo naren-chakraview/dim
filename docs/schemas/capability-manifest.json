@@ -263,6 +263,268 @@
       "description": "amqp sink adapter"
     },
     {
+      "name": "csv-source",
+      "type": "adapter",
+      "config_schema": {
+        "description": "A named message input (HTTP, file, etc.)",
+        "properties": {
+          "auth": {
+            "description": "Required for http sources: 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). For rest sources, an object with bearer (a ${SECRET:...} reference) or broker (see sink auth.broker).",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
+          "method": {
+            "description": "HTTP method for HTTP sources (default: POST)",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "HEAD"
+            ],
+            "title": "HTTP Method",
+            "type": "string"
+          },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
+          "path": {
+            "description": "Path for file/SFTP sources",
+            "title": "File Path",
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "csv"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "URL for HTTP sources",
+            "title": "URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Source Adapter",
+        "type": "object"
+      },
+      "description": "csv source adapter"
+    },
+    {
+      "name": "csv-sink",
+      "type": "adapter",
+      "config_schema": {
+        "description": "A named message output (HTTP, file, etc.)",
+        "properties": {
+          "auth": {
+            "additionalProperties": false,
+            "description": "HTTP sinks: either auth.bearer (a ${SECRET:...} reference, a static token) or auth.broker (a token from the token broker, M7.3). Not both.",
+            "properties": {
+              "bearer": {
+                "type": "string"
+              },
+              "broker": {
+                "additionalProperties": false,
+                "description": "Token from the harness's token broker. connection is the connection name in the broker; credential is a ${SECRET:...} reference to this instance's credential in the route's domain. Needs DIM_BROKER_URL in the environment.",
+                "properties": {
+                  "connection": {
+                    "type": "string"
+                  },
+                  "credential": {
+                    "type": "string"
+                  },
+                  "max_cache_ms": {
+                    "description": "How long a broker token may be reused, at most. Default 60000. Must be positive; tokens are never cached past their own expiry.",
+                    "minimum": 1,
+                    "title": "Max Token Cache (ms)",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "connection",
+                  "credential"
+                ],
+                "title": "Broker Auth",
+                "type": "object"
+              }
+            },
+            "title": "Outbound Auth",
+            "type": "object"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "HTTP sinks: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "initial_backoff_ms": {
+            "description": "HTTP sinks: base of the jittered exponential backoff (default 200)",
+            "minimum": 0,
+            "title": "Initial Backoff (ms)",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "description": "HTTP sinks: attempts per message before it goes to the error path (default 5)",
+            "minimum": 1,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "max_backoff_ms": {
+            "description": "HTTP sinks: cap on the backoff delay (default 10000)",
+            "minimum": 0,
+            "title": "Max Backoff (ms)",
+            "type": "integer"
+          },
+          "method": {
+            "description": "HTTP method for HTTP sinks (default: POST)",
+            "enum": [
+              "POST",
+              "PUT",
+              "PATCH"
+            ],
+            "title": "HTTP Method",
+            "type": "string"
+          },
+          "path": {
+            "description": "Path for file/SFTP sinks",
+            "title": "File Path",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "HTTP sinks: per-request timeout (default 5000)",
+            "minimum": 0,
+            "title": "Timeout (ms)",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "csv"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "URL for HTTP sinks",
+            "title": "URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Sink Adapter",
+        "type": "object"
+      },
+      "description": "csv sink adapter"
+    },
+    {
       "name": "database-source",
       "type": "adapter",
       "config_schema": {
@@ -523,6 +785,160 @@
         "type": "object"
       },
       "description": "database sink adapter"
+    },
+    {
+      "name": "database-cdc-source",
+      "type": "adapter",
+      "config_schema": {
+        "description": "A named message input (HTTP, file, etc.)",
+        "properties": {
+          "auth": {
+            "description": "Required for http sources: 'none' accepts unauthenticated requests; an object declares mode (jwt, hmac, static_token) or preset (shopify, stripe). For rest sources, an object with bearer (a ${SECRET:...} reference) or broker (see sink auth.broker).",
+            "oneOf": [
+              {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "title": "Inbound Auth"
+          },
+          "checkpoint": {
+            "description": "rest sources: required. SQLite file holding the cursor and dedupe state.",
+            "title": "Checkpoint File (rest)",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: headers sent with every request. Values may be ${SECRET:...} references.",
+            "title": "Headers (rest)",
+            "type": "object"
+          },
+          "id_field": {
+            "description": "rest sources: the record field that identifies a record; records are deduplicated on it",
+            "title": "ID Field (rest)",
+            "type": "string"
+          },
+          "interval_ms": {
+            "description": "rest sources: time between polls (default 300000)",
+            "minimum": 1,
+            "title": "Poll Interval (ms) (rest)",
+            "type": "integer"
+          },
+          "max_pages": {
+            "description": "rest sources: bound on pages per poll (default 1000)",
+            "minimum": 1,
+            "title": "Max Pages (rest)",
+            "type": "integer"
+          },
+          "method": {
+            "description": "HTTP method for HTTP sources (default: POST)",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "HEAD"
+            ],
+            "title": "HTTP Method",
+            "type": "string"
+          },
+          "modified_field": {
+            "description": "rest sources: the record field holding its last-modified time, RFC 3339 (or a Microsoft JSON date when modified_format is ms_date)",
+            "title": "Modified Field (rest)",
+            "type": "string"
+          },
+          "modified_format": {
+            "description": "rest sources: how modified_field is encoded. rfc3339 (default) or ms_date, the Microsoft JSON date /Date(ms+0000)/ that Xero sends",
+            "enum": [
+              "rfc3339",
+              "ms_date"
+            ],
+            "title": "Modified Format (rest)",
+            "type": "string"
+          },
+          "modified_header": {
+            "description": "rest sources: the request header that carries the modified-since time as an HTTP date, for example If-Modified-Since. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Header (rest)",
+            "type": "string"
+          },
+          "modified_overlap_ms": {
+            "description": "rest sources: re-read this long before the cursor. Records already emitted are skipped, so this costs repeated reads only (default 0)",
+            "minimum": 0,
+            "title": "Modified Overlap (ms) (rest)",
+            "type": "integer"
+          },
+          "modified_param": {
+            "description": "rest sources: the query parameter that asks for records modified since a time. Exactly one of modified_param or modified_header is required",
+            "title": "Modified-Since Parameter (rest)",
+            "type": "string"
+          },
+          "pagination": {
+            "description": "rest sources: mode is none, cursor, page or link. cursor needs next_field; cursor_param (default cursor), page_param (default page), page_size and page_size_param are optional.",
+            "title": "Pagination (rest)",
+            "type": "object"
+          },
+          "path": {
+            "description": "Path for file/SFTP sources",
+            "title": "File Path",
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "rest sources: static query parameters on every request. Values may be ${SECRET:...} references.",
+            "title": "Query (rest)",
+            "type": "object"
+          },
+          "records": {
+            "description": "rest sources: dot path to the array of records in each response (empty = the body itself)",
+            "title": "Records Path (rest)",
+            "type": "string"
+          },
+          "retry": {
+            "description": "rest sources: max_attempts, initial_backoff_ms, max_backoff_ms for one request. Retries 429, 5xx and dropped connections; honors Retry-After.",
+            "title": "Retry (rest)",
+            "type": "object"
+          },
+          "start_from": {
+            "description": "rest sources: required. First modified-since value, and the value used again whenever the checkpoint is missing. Must be a timestamp; 'now' is rejected.",
+            "format": "date-time",
+            "title": "Start From (rest)",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "rest sources: per-request timeout (default 10000)",
+            "minimum": 1,
+            "title": "Request Timeout (ms) (rest)",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "database-cdc"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "URL for HTTP sources",
+            "title": "URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Source Adapter",
+        "type": "object"
+      },
+      "description": "database-cdc source adapter"
     },
     {
       "name": "file-source",

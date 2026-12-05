@@ -1,96 +1,84 @@
+# CSV source and sink, with pass-through steps, for four kinds of write.
+#
+# The original file wrote to database tables (insert, upsert, archive). Each route now reads a CSV
+# file and appends each row to a CSV file, unchanged. A CSV sink appends; it does not upsert, so the
+# insert-or-update behaviour of the original routes is not represented here.
+#
+# Create the inputs before running: ./input/<name>.csv with a header row.
+version: 1
+
+sources:
+  users-input:
+    type: csv
+    path: ./input/users.csv
+    schedule: 10s
+  customers-input:
+    type: csv
+    path: ./input/customers.csv
+    schedule: 10s
+  inventory-input:
+    type: csv
+    path: ./input/inventory.csv
+    schedule: 10s
+  events-input:
+    type: csv
+    path: ./input/events.csv
+    schedule: 10s
+
+sinks:
+  users-analytics:
+    type: csv
+    path: ./output/user_events.csv
+  customers-master:
+    type: csv
+    path: ./output/customers.csv
+  inventory-levels:
+    type: csv
+    path: ./output/product_inventory.csv
+  events-archive:
+    type: csv
+    path: ./output/events_archive.csv
+  errors:
+    type: file
+    path: ./output/errors.jsonl
+
 routes:
-  - name: write-users-insert
-    description: "Insert user events into analytics database"
-    version: "v1"
-    sources: []
-    steps: []
+  write-users-insert:
+    from: users-input
+    steps:
+      - filter:
+          expr: "true"   # pass-through
+    error_path:
+      target: errors
     sinks:
-      - name: users-analytics
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/analytics"
-          table: user_events
-          insert_columns:
-            - user_id
-            - event_type
-            - event_data
-            - timestamp
-          upsert:
-            enabled: false
-          batch_size: 100
-          timeout_sec: 10
-          flush_interval_ms: 5000
+      - users-analytics
 
-  - name: sync-customer-master
-    description: "Upsert customer master data by ID"
-    version: "v1"
-    sources: []
-    steps: []
+  sync-customer-master:
+    from: customers-input
+    steps:
+      - filter:
+          expr: "true"   # pass-through
+    error_path:
+      target: errors
     sinks:
-      - name: customers-postgres
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/crm"
-          table: customers
-          insert_columns:
-            - customer_id
-            - name
-            - email
-            - phone
-            - address
-            - updated_at
-          upsert:
-            enabled: true
-            key_columns: [customer_id]
-          batch_size: 50
-          timeout_sec: 15
-          flush_interval_ms: 3000
+      - customers-master
 
-  - name: upsert-product-inventory
-    description: "Upsert product inventory levels (composite key)"
-    version: "v1"
-    sources: []
-    steps: []
+  upsert-product-inventory:
+    from: inventory-input
+    steps:
+      - filter:
+          expr: "true"   # pass-through
+    error_path:
+      target: errors
     sinks:
-      - name: inventory-mysql
-        type: database
-        config:
-          driver: mysql
-          dsn: "user:password@tcp(localhost:3306)/inventory"
-          table: product_inventory
-          insert_columns:
-            - warehouse_id
-            - product_id
-            - quantity
-            - last_updated
-          upsert:
-            enabled: true
-            key_columns: [warehouse_id, product_id]
-          batch_size: 200
-          timeout_sec: 20
-          flush_interval_ms: 2000
+      - inventory-levels
 
-  - name: sync-events-archive
-    description: "Archive events to historical table (INSERT only)"
-    version: "v1"
-    sources: []
-    steps: []
+  sync-events-archive:
+    from: events-input
+    steps:
+      - filter:
+          expr: "true"   # pass-through
+    error_path:
+      target: errors
     sinks:
-      - name: events-archive
-        type: database
-        config:
-          driver: postgres
-          dsn: "postgres://user:password@localhost:5432/archive"
-          table: events_archive
-          insert_columns:
-            - event_id
-            - event_source
-            - event_body
-            - archived_at
-          upsert:
-            enabled: false
-          batch_size: 500
-          timeout_sec: 30
-          flush_interval_ms: 10000
+      - events-archive

@@ -24,12 +24,12 @@ functions:                    # Optional: register custom functions
 
 sources:                      # Required: message inputs
   <name>:
-    type: http|file|kafka|amqp|s3|sftp|database
+    type: http|file|kafka|amqp|s3|sftp|database|csv|database-cdc
     # type-specific config
 
 sinks:                        # Required: message outputs
   <name>:
-    type: file|http|kafka|amqp|s3|sftp|database
+    type: file|http|kafka|amqp|s3|sftp|database|csv
     # type-specific config
 
 routes:                       # Required: pipelines
@@ -230,6 +230,62 @@ sources:
 
 ---
 
+### CSV Source
+
+```yaml
+sources:
+  users-in:
+    type: csv
+    path: ./input/users.csv        # Required: file path
+    config:
+      schedule: 10s                # default: 5s; how often to look for new rows
+```
+
+Reads a CSV file. The first row is the header. Each data row becomes one message whose body is an
+object keyed by the header names, with the cells as strings. A row with a different number of cells
+than the header is held (and logged) until it is complete. Rows added to the file later are read on
+the next poll.
+
+The read position is kept in memory: a restart reads the file again from the top.
+
+### Change Data Capture Source
+
+Reads changes from a database. The `config.mode` picks the source:
+
+- `log-based`: a Kafka topic of Debezium or Maxwell events.
+- `trigger-based`: a changelog table that database triggers write, polled by `changed_at`.
+
+```yaml
+sources:
+  users-cdc:
+    type: database-cdc
+    config:
+      mode: log-based
+      brokers: [kafka:9092]
+      topic: debezium.public.users
+      consumer_group: dim-users-cdc
+      cdc_format: debezium         # debezium (default) or maxwell
+      start_offset: latest         # latest (default) or earliest
+  users-changelog:
+    type: database-cdc
+    config:
+      mode: trigger-based
+      driver: postgres
+      dsn: ${SECRET:USERS_DB_DSN}
+      changelog_table: dim_cdc_changelog
+      watermark_column: changed_at
+      watermark_type: timestamp
+      initial_watermark: "2026-01-01T00:00:00Z"
+      schedule: 30s
+```
+
+Each message's body has `table`, `operation` and the row images `before` and `after` (objects).
+A Debezium or Maxwell event is read in its flat form: a topic that wraps the event in a
+`schema`/`payload` envelope is not read. The position is kept in memory; a restart reads from the
+start offset again (`earliest`), or from `initial_watermark`.
+
+Each change is one message. Steps see the change under `body`, for example `body.after`.
+
 ## Sinks
 
 ### File Sink
@@ -239,10 +295,25 @@ sinks:
   output:
     type: file
     path: ./output/messages.jsonl  # Required: file path
-    format: jsonl                  # default: jsonl (also: json, csv)
 ```
 
-Writes messages as newline-delimited JSON (JSONL) by default.
+Writes each message as one JSON line (JSONL). For CSV, use the `csv` sink.
+
+### CSV Sink
+
+```yaml
+sinks:
+  orders-out:
+    type: csv
+    path: ./output/orders.csv      # Required: file path (created if missing)
+```
+
+Writes one CSV row per message. The columns are the keys of the first message's body, in sorted
+order, and the first row is the header. If the file already has a header, that header is used.
+
+A message whose body is not an object, or whose fields are not exactly the columns, is refused and
+goes to its route's error path. It is never written with blanks or with columns dropped. Nested
+objects and arrays are written as JSON text; null is an empty cell.
 
 ### HTTP Sink
 

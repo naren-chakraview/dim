@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"fmt"
+	"github.com/naren-chakraview/dim/internal/adapters/csvfile"
 	"log"
 	"sort"
 	"strings"
@@ -207,6 +208,16 @@ func buildSourceAdapter(ctx context.Context, name string, spec config.SourceSpec
 		}
 		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
 
+	case "csv":
+		src, err := csvfile.NewSource(spec.Path, durationOpt(x, "schedule", 5*time.Second), out)
+		if err != nil {
+			return nil, err
+		}
+		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
+
+	case "database-cdc":
+		return buildCDCSource(name, spec, out, domain, resolver)
+
 	case "database":
 		cfg := &database.SourceConfig{
 			Driver:           stringOpt(x, "driver", ""),
@@ -269,4 +280,49 @@ func stringListOpt(x map[string]interface{}, key string) []string {
 		}
 	}
 	return out
+}
+
+// buildCDCSource builds one of the two change-data-capture sources, chosen by config.mode:
+// log-based reads a Kafka topic of Debezium or Maxwell events; trigger-based polls a changelog
+// table that database triggers write. Each keeps its position in memory only.
+func buildCDCSource(name string, spec config.SourceSpec, out *engine.Channel, domain string, resolver *secrets.Resolver) (SourceAdapter, error) {
+	x := spec.Extra
+	switch stringOpt(x, "mode", "") {
+	case "log-based":
+		src, err := database.NewLogBasedCDCSource(&database.LogBasedCDCConfig{
+			Brokers:       stringListOpt(x, "brokers"),
+			Topic:         stringOpt(x, "topic", ""),
+			ConsumerGroup: stringOpt(x, "consumer_group", ""),
+			CDCFormat:     stringOpt(x, "cdc_format", ""),
+			StartOffset:   stringOpt(x, "start_offset", ""),
+			BatchSize:     intOpt(x, "batch_size", 0),
+			TimeoutSec:    intOpt(x, "timeout_sec", 0),
+		}, out)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: %w", name, err)
+		}
+		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
+
+	case "trigger-based":
+		dsn, err := resolveSourceSecret(name, "dsn", stringOpt(x, "dsn", ""), domain, resolver)
+		if err != nil {
+			return nil, err
+		}
+		src, err := database.NewTriggerBasedCDCSource(&database.TriggerCDCConfig{
+			Driver:           stringOpt(x, "driver", ""),
+			DSN:              dsn,
+			ChangelogTable:   stringOpt(x, "changelog_table", ""),
+			WatermarkColumn:  stringOpt(x, "watermark_column", ""),
+			WatermarkType:    stringOpt(x, "watermark_type", ""),
+			InitialWatermark: stringOpt(x, "initial_watermark", ""),
+			Schedule:         durationOpt(x, "schedule", 30*time.Second),
+			BatchSize:        intOpt(x, "batch_size", 0),
+			TimeoutSec:       intOpt(x, "timeout_sec", 0),
+		}, out)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: %w", name, err)
+		}
+		return &funcSource{out: out, start: src.Start, stop: src.Close}, nil
+	}
+	return nil, fmt.Errorf("source %q: database-cdc needs config.mode, log-based or trigger-based", name)
 }

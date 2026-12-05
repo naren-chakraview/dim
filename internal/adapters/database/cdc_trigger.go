@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"sync"
@@ -152,6 +153,9 @@ func (s *TriggerBasedCDCSource) pollChangelog(ctx context.Context) error {
 		}
 
 		// Build CDC event message
+		if t, ok := changedAt.(time.Time); ok {
+			changedAt = t.UTC().Format(time.RFC3339Nano)
+		}
 		cdcEvent := map[string]interface{}{
 			"table":      tableName,
 			"operation":  operation,
@@ -159,12 +163,13 @@ func (s *TriggerBasedCDCSource) pollChangelog(ctx context.Context) error {
 			"changed_at": changedAt,
 		}
 
-		// Parse JSON states if available
+		// The row images are objects, as the log-based source emits them. A state that is not a JSON
+		// object is kept as text.
 		if beforeState.Valid {
-			cdcEvent["before"] = beforeState.String
+			cdcEvent["before"] = stateValue(beforeState.String)
 		}
 		if afterState.Valid {
-			cdcEvent["after"] = afterState.String
+			cdcEvent["after"] = stateValue(afterState.String)
 		}
 
 		// Create message
@@ -237,4 +242,13 @@ func (s *TriggerBasedCDCSource) GetLastPollTime() time.Time {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.lastPollTime
+}
+
+// stateValue returns a row image as an object when its text is a JSON object, else the text.
+func stateValue(text string) interface{} {
+	var obj map[string]interface{}
+	if err := json.Unmarshal([]byte(text), &obj); err == nil && obj != nil {
+		return obj
+	}
+	return text
 }
