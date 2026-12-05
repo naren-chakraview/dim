@@ -2,9 +2,12 @@ package factory
 
 import (
 	"context"
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/naren-chakraview/dim/internal/adapters/file"
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 )
@@ -104,3 +107,56 @@ var errTest = errString("store down")
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// A route whose output is a file sink keeps its records too. The file sink is the common output,
+// and it has no channel delivery path of its own, so it needs the same record hook.
+func TestFileSinkRouteKeepsRecords(t *testing.T) {
+	in := engine.NewChannel("out", 1)
+	fs, err := file.NewFileSink(filepath.Join(t.TempDir(), "out.jsonl"), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter := &FileSinkAdapter{sink: fs}
+
+	var mu sync.Mutex
+	var got []Record
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ctx = WithRecords(ctx, func(_ context.Context, rec Record) error {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, rec)
+		return nil
+	})
+	attachRecorder(ctx, adapter, recordsConfig(30))
+	if err := adapter.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer adapter.Stop()
+
+	msg := engine.NewMessage(map[string]interface{}{"number": "INV-1"}, "invoices", "rv-7")
+	msg.Metadata.CorrelationID = "corr-1"
+	msg.Metadata.FunctionHash = "sha256:fn"
+	if err := in.Send(ctx, msg); err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 {
+		t.Fatalf("records written = %d, want 1 for a file-sink route", len(got))
+	}
+	if got[0].RecordID != "corr-1" || got[0].FunctionHash != "sha256:fn" {
+		t.Fatalf("record = %+v, want the message's id and function hash", got[0])
+	}
+}

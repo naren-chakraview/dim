@@ -21,9 +21,18 @@ type FileSink struct {
 	done      chan struct{}   // signal to stop the main loop
 	closeOnce sync.Once       // ensure Close() can be called multiple times safely
 
+	// onWritten, when set, runs after each message is written. Its error is reported, not fatal:
+	// the message is already in the file.
+	onWritten func(context.Context, *engine.Message) error
+
 	mu       sync.Mutex
 	stopRecv context.CancelFunc // stops receiving; the loop then writes what is queued
 	stopped  chan struct{}      // closed when the loop has returned
+}
+
+// OnWritten sets the function that runs after each successful write. Call it before Start.
+func (s *FileSink) OnWritten(fn func(context.Context, *engine.Message) error) {
+	s.onWritten = fn
 }
 
 // NewFileSink creates a new file sink that will write to the given path.
@@ -111,7 +120,7 @@ func (s *FileSink) run(ctx, recvCtx context.Context) {
 			// context means shutdown is abandoning the queue.
 			if ctx.Err() == nil {
 				for m := s.inChan.TryRecv(); m != nil; m = s.inChan.TryRecv() {
-					if !s.write(m) {
+					if !s.write(ctx, m) {
 						return
 					}
 				}
@@ -124,7 +133,7 @@ func (s *FileSink) run(ctx, recvCtx context.Context) {
 			return
 		}
 
-		if !s.write(msg) {
+		if !s.write(ctx, msg) {
 			return
 		}
 	}
@@ -132,7 +141,7 @@ func (s *FileSink) run(ctx, recvCtx context.Context) {
 
 // write appends one message as a JSON line. It returns false when the file cannot be written,
 // which ends the loop.
-func (s *FileSink) write(msg *engine.Message) bool {
+func (s *FileSink) write(ctx context.Context, msg *engine.Message) bool {
 	// Marshal the message to JSON
 	data, err := json.Marshal(msg)
 	if err != nil {
@@ -148,6 +157,11 @@ func (s *FileSink) write(msg *engine.Message) bool {
 	if _, err := s.file.Write([]byte("\n")); err != nil {
 		fmt.Fprintf(os.Stderr, "failed to write newline to file: %v\n", err)
 		return false
+	}
+	if s.onWritten != nil {
+		if err := s.onWritten(ctx, msg); err != nil {
+			fmt.Fprintf(os.Stderr, "record not kept (correlation_id=%s): %v\n", msg.Metadata.CorrelationID, err)
+		}
 	}
 	return true
 }

@@ -62,16 +62,12 @@ func recordPolicies(cfg *config.RouteConfig) map[string]recordPolicy {
 // attachRecorder makes a channel sink keep each delivered message of a records-enabled route. It
 // does nothing when the build has no record writer or no route opts in.
 func attachRecorder(ctx context.Context, sink SinkAdapter, cfg *config.RouteConfig) {
-	cs, ok := sink.(*channelSink)
-	if !ok {
-		return
-	}
 	write := recordsFrom(ctx)
 	policies := recordPolicies(cfg)
 	if write == nil || len(policies) == 0 {
 		return
 	}
-	cs.onDelivered = func(ctx context.Context, msg *engine.Message) error {
+	keep := func(ctx context.Context, msg *engine.Message) error {
 		p, ok := policies[msg.Metadata.Route]
 		if !ok {
 			return nil
@@ -93,5 +89,12 @@ func attachRecorder(ctx context.Context, sink SinkAdapter, cfg *config.RouteConf
 			IngestedAt:      ingested,
 			ExpiresAt:       ingested.Add(time.Duration(p.days) * 24 * time.Hour),
 		})
+	}
+	// Each sink kind has its own delivery path; both report a delivered message to keep.
+	switch s := sink.(type) {
+	case *channelSink:
+		s.onDelivered = keep
+	case *FileSinkAdapter:
+		s.sink.OnWritten(keep)
 	}
 }
