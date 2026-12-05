@@ -71,7 +71,6 @@ routes:
   aggregate-by-window:
     from: line-items
     auth: none
-    desc: 'Batch line items by time window (every 5 seconds)'
 
     steps:
       # Validate

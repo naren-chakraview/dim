@@ -25,9 +25,10 @@ sinks:
 routes:
   # Route 1: Split orders into line items
   split-orders:
+    error_path:
+      target: split-errors
     from: orders
     auth: none
-    desc: 'Split orders into individual line items'
 
     steps:
       # Step 1: Validate order structure

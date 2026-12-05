@@ -43,6 +43,10 @@ type RouteSpec struct {
 	// Records, when set, keeps every message delivered to the output sink in the instance database
 	// for the retention window it names. Absent, nothing is kept.
 	Records *RecordsSpec `yaml:"records,omitempty" json:"records,omitempty"`
+	// Sinks, when set, names the sinks this route's output is delivered to, in place of the sink
+	// named output. Absent (nil), output goes to output exactly as before. An empty list is refused
+	// by the loader.
+	Sinks []string `yaml:"sinks,omitempty" json:"sinks,omitempty"`
 
 	// Lineage tracking fields (M0.4)
 	RetentionPolicy     string `yaml:"retention_policy,omitempty" json:"retention_policy,omitempty"`

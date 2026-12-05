@@ -354,9 +354,15 @@ routes:
       target: <sink-name>
       retry: <retry-config>
     steps: [<step>, ...]          # Required
-    sinks: [<sink-name>, ...]     # Required
-    lineage: <lineage-config>     # Optional
+    sinks: [<sink-name>, ...]     # Optional: names of sinks under sinks:
 ```
+
+`sinks` names the sinks the route's output goes to. Each name must be defined under `sinks:`, or the
+file fails to load. Omit it and output goes to the sink named `output`, as it always has. An empty
+list is refused, and a sink named twice is refused. Changing a running route's sinks needs a restart.
+
+Any other route key is not read. The loader logs a `[WARN]` naming the route and the key, and the
+route still loads. See `docs/decisions/0003-unknown-route-keys.md`.
 
 ### Authentication
 

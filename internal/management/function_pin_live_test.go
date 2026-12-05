@@ -17,7 +17,7 @@ func TestUnpinnedFunctionStepIsRefusedWithTheSharedMessage(t *testing.T) {
 	doc := replace(replace(validRoute, "stock-update", name),
 		"- filter:\n          expr: body.quantity_change != 0",
 		"- function:\n          name: mg-unpinned")
-	_, err := svc.PutRoute(ctx, name, []byte(doc))
+	_, _, err := svc.PutRoute(ctx, name, []byte(doc))
 	if err == nil {
 		t.Fatal("an unpinned function step was accepted")
 	}

@@ -83,7 +83,12 @@ func sinkDomains(cfg *config.RouteConfig) map[string]string {
 		seen[sink][domain] = true
 	}
 	for _, route := range cfg.Routes {
-		bind("output", route.Domain)
+		if len(route.Sinks) == 0 {
+			bind(outputSinkName, route.Domain)
+		}
+		for _, sink := range route.Sinks {
+			bind(sink, route.Domain)
+		}
 		if route.ErrorPath != nil {
 			bind(route.ErrorPath.Target, route.Domain)
 		}

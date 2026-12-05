@@ -426,7 +426,7 @@
         "records": {
           "type": "object",
           "title": "Record Store",
-          "description": "Keep every message delivered to the output sink in the instance database for the retention window. Absent: nothing is kept.",
+          "description": "Keep every message delivered to a sink of this route (its sinks, or output) in the instance database for the retention window. Absent: nothing is kept.",
           "required": ["retention_days"],
           "additionalProperties": false,
           "properties": {
@@ -437,6 +437,13 @@
               "description": "How long a kept record is retained. Required: the route owner sets it."
             }
           }
+        },
+        "sinks": {
+          "type": ["array", "null"],
+          "title": "Sinks",
+          "description": "Names of the sinks this route's output is delivered to, in place of the sink named output. Absent: output goes to output. Every name must be defined under sinks:.",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
         },
         "steps": {
           "type": "array",

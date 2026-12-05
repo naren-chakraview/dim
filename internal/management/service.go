@@ -46,43 +46,45 @@ func (s *Service) WithRoles(roles []string) *Service {
 	return &c
 }
 
-// ValidateRoute checks a route document the way a file is checked and returns the named route.
-// The document must define exactly the route it is submitted under. Imports are refused: the API
-// has no file to resolve them against, so a fragment must be inlined.
-func ValidateRoute(name string, doc []byte) (config.RouteSpec, error) {
+// ValidateRoute checks a route document the way a file is checked and returns the named route, with
+// the warnings the document earns (a route key the loader does not read). The document must define
+// exactly the route it is submitted under. Imports are refused: the API has no file to resolve them
+// against, so a fragment must be inlined.
+func ValidateRoute(name string, doc []byte) (config.RouteSpec, []string, error) {
 	if !nameRE.MatchString(name) {
-		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("route name %q is not valid: lowercase letters, digits, '-' and '_', starting with a letter", name)}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: fmt.Sprintf("route name %q is not valid: lowercase letters, digits, '-' and '_', starting with a letter", name)}
 	}
-	cfg, err := config.LoadRouteConfigBytes(doc, "")
+	cfg, warnings, err := config.LoadRouteConfigBytes(doc, "")
 	if err != nil {
-		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: err.Error()}
 	}
 	if err := factory.ValidateRouteConfig(cfg); err != nil {
-		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: err.Error()}
 	}
 	if len(cfg.Imports) > 0 {
-		return config.RouteSpec{}, &ValidationError{Msg: "imports are not resolved over the management API: inline the fragment"}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: "imports are not resolved over the management API: inline the fragment"}
 	}
 	if len(cfg.Routes) != 1 {
-		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("a route document defines exactly one route, found %d", len(cfg.Routes))}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: fmt.Sprintf("a route document defines exactly one route, found %d", len(cfg.Routes))}
 	}
 	spec, ok := cfg.Routes[name]
 	if !ok {
-		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("the document does not define route %q", name)}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: fmt.Sprintf("the document does not define route %q", name)}
 	}
 	// The file path builds each route at startup and refuses a step that does not build. The API
 	// runs the same build, so a route refused at startup is refused here.
 	if err := factory.ValidateRouteSteps(&config.RouteConfig{Routes: map[string]config.RouteSpec{name: spec}}); err != nil {
-		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+		return config.RouteSpec{}, nil, &ValidationError{Msg: err.Error()}
 	}
-	return spec, nil
+	return spec, warnings, nil
 }
 
-// PutRoute validates a route document and records it as the route's current version.
-func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstore.RouteRecord, error) {
-	spec, err := ValidateRoute(name, doc)
+// PutRoute validates a route document and records it as the route's current version. It returns the
+// warnings the document earns; a route with warnings is still recorded.
+func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstore.RouteRecord, []string, error) {
+	spec, warnings, err := ValidateRoute(name, doc)
 	if err != nil {
-		return pgstore.RouteRecord{}, err
+		return pgstore.RouteRecord{}, nil, err
 	}
 	// A function step must name a function this route pins. The file path refuses the same case at
 	// build, with the same words, so a route is refused identically wherever it arrives.
@@ -92,13 +94,14 @@ func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstor
 		}
 		_, err := s.store.ResolvePin(ctx, name, step.Function.Name)
 		if errors.Is(err, pgstore.ErrNotPinned) {
-			return pgstore.RouteRecord{}, &ValidationError{Msg: steps.UnpinnedError(name, step.Function.Name).Error()}
+			return pgstore.RouteRecord{}, nil, &ValidationError{Msg: steps.UnpinnedError(name, step.Function.Name).Error()}
 		}
 		if err != nil {
-			return pgstore.RouteRecord{}, fmt.Errorf("check function pins: %w", err)
+			return pgstore.RouteRecord{}, nil, fmt.Errorf("check function pins: %w", err)
 		}
 	}
-	return s.store.PutRoute(ctx, name, spec)
+	rec, err := s.store.PutRoute(ctx, name, spec)
+	return rec, warnings, err
 }
 
 // DisableRoute marks a route disabled. A file load does not re-enable it.

@@ -20,11 +20,16 @@ sinks:
   output:
     type: file
     path: /tmp/dim/output/orders.jsonl
+  errors:
+    type: file
+    path: /tmp/dim/output/errors.jsonl
 
 routes:
   # Order processing with cluster-wide deduplication (M3.1)
   process-orders:
     from: api
+    error_path:
+      target: errors
 
     steps:
       # Step 1: Idempotent deduplication using cluster backend (PostgreSQL)

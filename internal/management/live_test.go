@@ -49,15 +49,15 @@ func TestRouteWritesAreVersionedAndDisableIsKept(t *testing.T) {
 	const name = "mg-stock-update"
 	t.Cleanup(func() { cleanupRoute(t, st, name) })
 
-	r1, err := svc.PutRoute(ctx, name, []byte(replace(validRoute, "stock-update", name)))
+	r1, _, err := svc.PutRoute(ctx, name, []byte(replace(validRoute, "stock-update", name)))
 	if err != nil || r1.Version != 1 || r1.State != "active" {
 		t.Fatalf("first put = %+v, %v; want v1 active", r1, err)
 	}
-	r1again, err := svc.PutRoute(ctx, name, []byte(replace(validRoute, "stock-update", name)))
+	r1again, _, err := svc.PutRoute(ctx, name, []byte(replace(validRoute, "stock-update", name)))
 	if err != nil || r1again.Version != 1 {
 		t.Fatalf("unchanged put = %+v, %v; want still v1", r1again, err)
 	}
-	r2, err := svc.PutRoute(ctx, name, []byte(replace(replace(validRoute, "stock-update", name), "body.quantity_change != 0", "body.quantity_change > 0")))
+	r2, _, err := svc.PutRoute(ctx, name, []byte(replace(replace(validRoute, "stock-update", name), "body.quantity_change != 0", "body.quantity_change > 0")))
 	if err != nil || r2.Version != 2 {
 		t.Fatalf("changed put = %+v, %v; want v2", r2, err)
 	}
@@ -67,7 +67,7 @@ func TestRouteWritesAreVersionedAndDisableIsKept(t *testing.T) {
 	if rec, _ := st.GetRoute(ctx, name); rec.State != "disabled" || rec.Version != 2 {
 		t.Fatalf("after disable = %+v; want v2 disabled", rec)
 	}
-	r3, err := svc.PutRoute(ctx, name, []byte(replace(replace(validRoute, "stock-update", name), "body.quantity_change != 0", "body.quantity_change > 0")))
+	r3, _, err := svc.PutRoute(ctx, name, []byte(replace(replace(validRoute, "stock-update", name), "body.quantity_change != 0", "body.quantity_change > 0")))
 	if err != nil || r3.State != "active" || r3.Version != 2 {
 		t.Fatalf("re-put after disable = %+v, %v; want v2 active", r3, err)
 	}
@@ -81,11 +81,11 @@ func TestRefusedRouteLeavesTheStoredVersionAlone(t *testing.T) {
 	t.Cleanup(func() { cleanupRoute(t, st, name) })
 
 	good := replace(validRoute, "stock-update", name)
-	if _, err := svc.PutRoute(ctx, name, []byte(good)); err != nil {
+	if _, _, err := svc.PutRoute(ctx, name, []byte(good)); err != nil {
 		t.Fatal(err)
 	}
 	bad := replace(good, "from: events", "from: nowhere")
-	if _, err := svc.PutRoute(ctx, name, []byte(bad)); !IsValidation(err) {
+	if _, _, err := svc.PutRoute(ctx, name, []byte(bad)); !IsValidation(err) {
 		t.Fatalf("refused put err = %v, want a validation refusal", err)
 	}
 	if rec, _ := st.GetRoute(ctx, name); rec.Version != 1 {

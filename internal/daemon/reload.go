@@ -269,6 +269,20 @@ func (s *reloadState) removeRoute(name string) {
 	log.Printf("[INFO] route %q stopped", name)
 }
 
+// sameSinks reports whether two routes name the same sinks, in the same order. nil and empty are
+// different: a route that names no sinks delivers to output.
+func sameSinks(a, b []string) bool {
+	if (a == nil) != (b == nil) || len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // takeOver replaces a running route's executor with one built from spec. The sinks are bound to the
 // running channels, so an error_path change cannot take effect on a live route: it is refused.
 func (s *reloadState) takeOver(ctx context.Context, name string, spec config.RouteSpec) error {
@@ -280,6 +294,10 @@ func (s *reloadState) takeOver(ctx context.Context, name string, spec config.Rou
 	if (oldRoute.ErrorPath == nil) != (spec.ErrorPath == nil) ||
 		(spec.ErrorPath != nil && oldRoute.ErrorPath.Target != spec.ErrorPath.Target) {
 		return fmt.Errorf("error_path changed: requires restart")
+	}
+	// A route's sinks are bound to its channels when it starts, so a change to them needs a restart too.
+	if !sameSinks(oldRoute.Sinks, spec.Sinks) {
+		return fmt.Errorf("sinks changed: requires restart")
 	}
 	previous := gm.GetActiveGeneration()
 	newExecutor, err := s.pipe.BuildExecutor(ctx, name, spec, previous.Executor.GetOutputChannel(), previous.Executor.GetErrorChannel())

@@ -39,10 +39,17 @@ sinks:
     type: file
     path: ./output/compliance-review.jsonl
 
+  # Messages a route cannot deliver
+  errors-queue:
+    type: file
+    path: ./output/errors.jsonl
+
 routes:
   # ROUTE 1: Order ingestion with attachment handling
   # Large attachments are extracted and stored; message becomes lightweight
   order-ingestion:
+    error_path:
+      target: errors-queue
     from: api
     steps:
       # Step 1: Extract and store large payload, replace with ticket
@@ -68,6 +75,8 @@ routes:
   # ROUTE 2: Compliance review
   # Retrieves stored payloads and validates against regulatory requirements
   compliance-review:
+    error_path:
+      target: errors-queue
     from: orders-queue
     steps:
       # Step 1: Retrieve the full payload from claim-check store
@@ -96,6 +105,8 @@ routes:
   # For this example, we keep the lightweight version;
   # in production, you might also save full orders to S3 for long-term storage
   archive-full-orders:
+    error_path:
+      target: errors-queue
     from: orders-queue
     steps:
       # Retrieve full payload

@@ -10,8 +10,8 @@ $params:
 
 routes:
   payments-aggressive:
-    description: "Payment processing with aggressive retry policy for critical transactions"
-    version: v1
+    error_path:
+      target: errors   # the importing file defines the sink named errors
     from: kafka-payments
     auth: required
     steps:

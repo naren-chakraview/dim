@@ -140,11 +140,11 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 		}
 		return text(map[string]any{"name": args.Name, "disabled": true})
 	case "put_route":
-		rec, err := a.svc.PutRoute(ctx, args.Name, []byte(args.Document))
+		rec, warnings, err := a.svc.PutRoute(ctx, args.Name, []byte(args.Document))
 		if err != nil {
 			return fail(err)
 		}
-		return text(routeJSON(rec))
+		return text(routeResult(rec, warnings))
 	case "disable_route":
 		if err := a.svc.DisableRoute(ctx, args.Name); err != nil {
 			return fail(err)

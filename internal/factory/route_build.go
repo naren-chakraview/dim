@@ -22,10 +22,15 @@ type Pipeline struct {
 	Sources []SourceAdapter
 	Sinks   []SinkAdapter
 
-	// outputCh is the channel every route writes its results to; errorChs holds one channel per
-	// error sink. The sinks read these, so a route added later writes to the same sinks.
+	// outputCh is the channel every route that names no sinks writes its results to; sinkChs holds
+	// the channel of each named sink, and errorChs one channel per error sink (a named sink's error
+	// channel is its own channel). The sinks read these, so a route added later writes to the same
+	// sinks. lifetime is the context the route forwarders run under.
 	outputCh       *engine.Channel
+	outputBuilt    bool // a sink reads outputCh; without it, routes that name no sinks have nowhere to go
+	sinkChs        map[string]*engine.Channel
 	errorChs       map[string]*engine.Channel
+	lifetime       context.Context
 	sourcesDefined bool
 	deadLetters    *deadLetters
 	tracing        *observability.TracingProvider
@@ -59,7 +64,17 @@ func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteS
 		}
 		errCh = ch
 	}
-	gm, err := newRouteGeneration(ctx, name, spec, p.outputCh, errCh, p.tracing, p.tenants, p.functions)
+	// A route delivers to the sinks it names, or to output. Both must be running now.
+	if len(spec.Sinks) == 0 && !p.outputBuilt {
+		return nil, fmt.Errorf("delivers to sink %q, which is not running: a sink added to the config needs a restart", outputSinkName)
+	}
+	for _, s := range spec.Sinks {
+		if _, ok := p.sinkChs[s]; !ok {
+			return nil, fmt.Errorf("sends to sink %q, which is not running: a sink added to the config needs a restart", s)
+		}
+	}
+	out := routeOutput(p.lifetime, spec, p.outputCh, p.sinkChs)
+	gm, err := newRouteGeneration(ctx, name, spec, out, errCh, p.tracing, p.tenants, p.functions)
 	if err != nil {
 		return nil, err
 	}

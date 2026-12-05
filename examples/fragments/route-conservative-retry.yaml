@@ -10,8 +10,8 @@ $params:
 
 routes:
   orders-conservative:
-    description: "Order processing with conservative retry policy"
-    version: v1
+    error_path:
+      target: errors   # the importing file defines the sink named errors
     from: kafka-orders
     auth: none
     steps:

@@ -92,6 +92,12 @@ func routeToSortedMap(route *RouteSpec) map[string]interface{} {
 		m["ordering"] = route.Ordering
 	}
 
+	// Sinks: a route that names its sinks is a different route. Absent, it is left out, so every
+	// route without the key keeps its version.
+	if route.Sinks != nil {
+		m["sinks"] = route.Sinks
+	}
+
 	// Records: a changed retention window is a changed route definition.
 	if route.Records != nil {
 		m["records"] = map[string]interface{}{"retention_days": route.Records.RetentionDays}

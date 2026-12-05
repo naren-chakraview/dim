@@ -66,7 +66,6 @@ routes:
   ingest-orders:
     from: webhook-in
     auth: pbac
-    desc: 'Main order ingestion with PBAC authorization (M1.2, R19)'
 
     # Data contract with automatic schema facet generation (M1.7.3, R20)
     contracts:
@@ -170,8 +169,9 @@ routes:
 
   ingest-sftp-orders:
     from: sftp-orders
+    error_path:
+      target: orders-dlq
     auth: none
-    desc: 'Batch order ingestion from SFTP (R21)'
 
     contracts:
       - id: order-contract
