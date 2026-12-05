@@ -23,6 +23,10 @@ type Metadata struct {
 	// CorrelationID links a message through all stages (for tracing/lineage)
 	CorrelationID string `json:"correlation_id"`
 
+	// ParentCorrelationID is set on each child of a fan-out step: the correlation ID of the message it
+	// was split from. Empty for messages that did not come from a fan-out.
+	ParentCorrelationID string `json:"parent_correlation_id,omitempty"`
+
 	// IngestedAt is when the message entered the system (UTC)
 	IngestedAt time.Time `json:"ingested_at"`
 
