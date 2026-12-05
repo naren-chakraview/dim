@@ -1,6 +1,6 @@
 # Route function steps (design, for review)
 
-**Status:** proposal. No code yet. Written for review before implementation.
+**Status:** decided. All eight decisions below were accepted as recommended on 2026-12-04. Implementation follows this document.
 **Builds on:** `design/m92-sandboxed-execution-design.md` (Q4 deferred route steps to "a later change"; this is that change), `design/m91-function-registry-design.md`.
 **Closes:** the M9.1 criterion that lineage shows the function hash for a record, end to end. The storage and query side is merged (#134). Nothing sets the hash until this lands.
 
@@ -11,6 +11,10 @@
 - Records are captured from the delivered message at the sink (`internal/factory/records.go`, `attachRecorder`). The captured fields come from `msg.Metadata` (route, correlation ID, versions) and `msg.Headers` and `msg.Body`.
 - Function pins are per route: `function_pins (route, name) -> module_hash`, resolved by `ResolvePin`.
 - Translate uses `github.com/blues/jsonata-go`. The JSONata context is the body, headers and metadata.
+
+## Decisions (accepted as recommended)
+
+R1 name only via the route pin; R2 whole body by default, optional JSONata `input`; R3 signed grant in a message header (`grant_header`, default `dim-grant`), run ID = correlation ID; R4 `Metadata.FunctionHash`, never sent to sinks; R5 permanent errors to the error path, transient errors through the route's retry policy; R6 pin resolved at route build, a pin change rebuilds the route; R7 hash of the last function that changed the body; R8 refused without an instance database.
 
 ## Proposed shape
 
@@ -27,9 +31,9 @@ routes:
 - Authorization, deadline, memory cap and tool access are the sandbox's, unchanged. The step adds no privilege.
 - A function failure is a step error. It goes through the route's existing retry and dead-letter path.
 
-## Decisions needed
+## The options considered (history)
 
-Each has a recommendation. Please answer each one, even if the answer is "as recommended".
+Each had a recommendation, all accepted.
 
 **R1. How a step names its function.**
 Recommended: by name only. The route must have a pin for that name, and the pin supplies the module hash. Changing the function version is then one operation, a pin upgrade, and the route config doesn't change. Alternative: an explicit `name@sha256:<hash>` in the YAML, which makes every upgrade a config edit.
