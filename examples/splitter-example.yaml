@@ -27,7 +27,6 @@ routes:
   split-orders:
     from: orders
     auth: none
-    desc: 'Split orders into individual line items'
 
     steps:
       # Step 1: Validate order structure

@@ -43,7 +43,7 @@ func TestObservabilityMetricsAndTracingValidate(t *testing.T) {
     otel_exporter: stdout
     sample_rate: 0.5
 `
-	if _, err := LoadRouteConfigBytes([]byte(doc), t.TempDir()); err != nil {
+	if _, _, err := LoadRouteConfigBytes([]byte(doc), t.TempDir()); err != nil {
 		t.Fatalf("valid observability block refused: %v", err)
 	}
 }
@@ -58,7 +58,7 @@ func TestObservabilityUnknownKeyRefused(t *testing.T) {
 		"sample out of range": "observability:\n  tracing:\n    sample_rate: 2\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := LoadRouteConfigBytes([]byte(obsBase+block), t.TempDir())
+			_, _, err := LoadRouteConfigBytes([]byte(obsBase+block), t.TempDir())
 			if err == nil {
 				t.Fatal("accepted; want refused")
 			}

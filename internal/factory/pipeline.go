@@ -176,6 +176,16 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 	outputCh := engine.NewChannel("executor-to-sink", 100)
 	errorCh := engine.NewChannel("executor-to-error-sink", 100)
 
+	// A route that names sinks writes to a channel per sink, through a forwarder. An error_path that
+	// targets a named sink writes to that sink's channel, so the sink gets both kinds of message.
+	sinkChs := namedSinkChannels(routeSpec.Sinks)
+	if routeSpec.ErrorPath != nil {
+		if ch, ok := sinkChs[routeSpec.ErrorPath.Target]; ok {
+			errorCh = ch
+		}
+	}
+	execOut := routeOutput(ctx, routeSpec, outputCh, sinkChs)
+
 	// The route's source adapters (from its `sources:` entries) write into inputCh.
 	resolver, err := secretResolver(ctx)
 	if err != nil {
@@ -244,11 +254,11 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 	var executor *engine.Executor
 	if rateLimiter != nil || slotManager != nil {
 		// Use tenant-aware executor
-		executor = engine.NewExecutorWithTenantLimiting(routeName, inputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider, rateLimiter, slotManager, domain)
+		executor = engine.NewExecutorWithTenantLimiting(routeName, inputCh, execOut, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider, rateLimiter, slotManager, domain)
 	} else if routeSpec.ErrorPath != nil {
-		executor = engine.NewExecutorWithTracing(routeName, inputCh, outputCh, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider)
+		executor = engine.NewExecutorWithTracing(routeName, inputCh, execOut, errorCh, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider)
 	} else {
-		executor = engine.NewExecutorWithTracing(routeName, inputCh, outputCh, nil, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider)
+		executor = engine.NewExecutorWithTracing(routeName, inputCh, execOut, nil, stepsInstances, stepNames, numWorkers, retryPolicy, tracingProvider)
 	}
 
 	// Create sinks
@@ -258,18 +268,30 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		dl.register(routeName, errorCh)
 	}
 
-	// Output sink (required)
-	outputSinkSpec, ok := cfg.Sinks["output"]
-	if !ok {
-		return nil, nil, nil, nil, nil, nil, fmt.Errorf("required sink 'output' not configured")
+	// The route's sinks: the ones it names, or output when it names none
+	if len(routeSpec.Sinks) == 0 {
+		outputSinkSpec, ok := cfg.Sinks[outputSinkName]
+		if !ok {
+			return nil, nil, nil, nil, nil, nil, fmt.Errorf("required sink 'output' not configured")
+		}
+		outputSink, err := buildSinkAdapter(ctx, outputSinkName, outputSinkSpec, outputCh, sinkDefaultPath(outputSinkName), routeSpec.Domain, resolver, dl)
+		if err != nil {
+			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create output sink: %w", err)
+		}
+		attachRecorder(ctx, outputSink, cfg)
+		sinks = append(sinks, outputSink)
 	}
-
-	outputSink, err := buildSinkAdapter(ctx, "output", outputSinkSpec, outputCh, "./output/messages.jsonl", routeSpec.Domain, resolver, dl)
-	if err != nil {
-		return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create output sink: %w", err)
+	for _, name := range routeSpec.Sinks {
+		spec, ok := cfg.Sinks[name]
+		if !ok {
+			return nil, nil, nil, nil, nil, nil, fmt.Errorf("sink %q is named by route %q but not configured", name, routeName)
+		}
+		adapter, err := buildSinkAdapter(ctx, name, spec, sinkChs[name], sinkDefaultPath(name), routeSpec.Domain, resolver, dl)
+		if err != nil {
+			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create sink %q: %w", name, err)
+		}
+		sinks = append(sinks, adapter)
 	}
-	attachRecorder(ctx, outputSink, cfg)
-	sinks = append(sinks, outputSink)
 
 	// Error sink (optional)
 	if routeSpec.ErrorPath != nil {
@@ -279,11 +301,14 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("error sink '%s' not configured", errorSinkName)
 		}
 
-		errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorCh, "./output/errors.jsonl", routeSpec.Domain, resolver, nil)
-		if err != nil {
-			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create error sink: %w", err)
+		// A sink the route names is already built, on the channel its errors use.
+		if _, named := sinkChs[errorSinkName]; !named {
+			errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorCh, "./output/errors.jsonl", routeSpec.Domain, resolver, nil)
+			if err != nil {
+				return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create error sink: %w", err)
+			}
+			sinks = append(sinks, errorSink)
 		}
-		sinks = append(sinks, errorSink)
 	}
 
 	return executor, inputCh, outputCh, errorCh, sources, sinks, nil
@@ -356,19 +381,60 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	// Build generation managers for each route
 	generationMgrs := make(map[string]*engine.GenerationManager)
 	var sinks []SinkAdapter
-
-	// Track which sinks we've already created to avoid duplicates
-	createdSinks := make(map[string]bool)
 	dl := newDeadLetters()
 
-	// Every route writes to one shared output channel, and to one shared error
-	// channel per error sink. Each sink is created once and reads its shared
-	// channel, so all routes reach it. (A channel per route would connect only the
-	// first route to the sink, and the others' results would never be written.)
+	// Routes that name no sinks write to one shared output channel, read by the output sink. A route
+	// that names sinks writes to a channel per sink it names (routeOutput). Each sink is built once,
+	// reading its channel. An error_path that targets a named sink writes to that sink's channel, so
+	// the sink gets both kinds of message.
 	outputCh := engine.NewChannel("executors-to-output-sink", 100)
+	var customSinks []string
+	for _, s := range namedSinks(cfg.Routes) {
+		if s != outputSinkName {
+			customSinks = append(customSinks, s)
+		}
+	}
+	sinkChs := namedSinkChannels(customSinks)
+	sinkChs[outputSinkName] = outputCh
 	errorChs := make(map[string]*engine.Channel)
+	for _, s := range namedSinks(cfg.Routes) {
+		errorChs[s] = sinkChs[s]
+	}
 
-	// First pass: create all route executors wrapped in generation managers and sinks
+	// The output sink is needed only if a route delivers to it. Named sinks are always needed.
+	createdSinks := make(map[string]bool)
+	var sinkNames []string
+	for _, spec := range cfg.Routes {
+		if len(spec.Sinks) == 0 {
+			sinkNames = append(sinkNames, outputSinkName)
+			break
+		}
+	}
+	if containsString(namedSinks(cfg.Routes), outputSinkName) && !containsString(sinkNames, outputSinkName) {
+		sinkNames = append(sinkNames, outputSinkName)
+	}
+	sinkNames = append(sinkNames, customSinks...)
+	domains := sinkDomains(cfg)
+	for _, name := range sinkNames {
+		spec, ok := cfg.Sinks[name]
+		if !ok {
+			if name == outputSinkName {
+				return nil, fmt.Errorf("required sink 'output' not configured")
+			}
+			return nil, fmt.Errorf("sink %q is named by a route but not configured", name)
+		}
+		adapter, err := buildSinkAdapter(ctx, name, spec, sinkChs[name], sinkDefaultPath(name), domains[name], resolver, dl)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create sink %q: %w", name, err)
+		}
+		if name == outputSinkName {
+			attachRecorder(ctx, adapter, cfg)
+		}
+		sinks = append(sinks, adapter)
+		createdSinks[name] = true
+	}
+
+	// First pass: create all route executors wrapped in generation managers, and the error sinks
 	for routeName, routeSpec := range cfg.Routes {
 		var errorCh *engine.Channel
 		if routeSpec.ErrorPath != nil {
@@ -380,30 +446,13 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 			dl.register(routeName, errorCh)
 		}
 
-		generationMgr, err := newRouteGeneration(ctx, routeName, routeSpec, outputCh, errorCh, tracingProvider, tenantManager, functionsFrom(ctx))
+		generationMgr, err := newRouteGeneration(ctx, routeName, routeSpec, routeOutput(ctx, routeSpec, outputCh, sinkChs), errorCh, tracingProvider, tenantManager, functionsFrom(ctx))
 		if err != nil {
 			return nil, err
 		}
 		generationMgrs[routeName] = generationMgr
 
-		// Create output sink for this route (if not already created)
-		outputSinkName := "output"
-		if !createdSinks[outputSinkName] {
-			outputSinkSpec, ok := cfg.Sinks[outputSinkName]
-			if !ok {
-				return nil, fmt.Errorf("required sink 'output' not configured")
-			}
-
-			outputSink, err := buildSinkAdapter(ctx, outputSinkName, outputSinkSpec, outputCh, "./output/messages.jsonl", sinkDomains(cfg)[outputSinkName], resolver, dl)
-			if err != nil {
-				return nil, fmt.Errorf("failed to create output sink for route %q: %w", routeName, err)
-			}
-			attachRecorder(ctx, outputSink, cfg)
-			sinks = append(sinks, outputSink)
-			createdSinks[outputSinkName] = true
-		}
-
-		// Create error sink for this route (if configured)
+		// Error sink for this route (if configured, and not already built as a named sink)
 		if routeSpec.ErrorPath != nil {
 			errorSinkName := routeSpec.ErrorPath.Target
 			if !createdSinks[errorSinkName] {
@@ -412,7 +461,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 					return nil, fmt.Errorf("error sink '%s' not configured for route %q", errorSinkName, routeName)
 				}
 
-				errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorChs[errorSinkName], "./output/errors.jsonl", sinkDomains(cfg)[errorSinkName], resolver, nil)
+				errorSink, err := buildSinkAdapter(ctx, errorSinkName, errorSinkSpec, errorChs[errorSinkName], "./output/errors.jsonl", domains[errorSinkName], resolver, nil)
 				if err != nil {
 					return nil, fmt.Errorf("failed to create error sink for route %q: %w", routeName, err)
 				}
@@ -433,12 +482,15 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	router := NewSourceRouter(routerInputs, generationMgrs, defaultRoute)
 
 	return &Pipeline{
+		lifetime:       ctx,
 		functions:      functionsFrom(ctx),
 		Gens:           generationMgrs,
 		Router:         router,
 		Sources:        sources,
 		Sinks:          sinks,
 		outputCh:       outputCh,
+		outputBuilt:    createdSinks[outputSinkName],
+		sinkChs:        sinkChs,
 		errorChs:       errorChs,
 		sourcesDefined: len(cfg.Sources) > 0,
 		deadLetters:    dl,

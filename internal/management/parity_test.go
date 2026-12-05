@@ -75,7 +75,7 @@ func TestAPIAndFileRefuseTheSameRoutes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			fileErr := fileVerdict(t, tc.doc)
-			_, apiErr := ValidateRoute("stock-update", []byte(tc.doc))
+			_, _, apiErr := ValidateRoute("stock-update", []byte(tc.doc))
 			if tc.refused && (fileErr == nil || apiErr == nil) {
 				t.Fatalf("case should be refused by both paths: file=%v api=%v", fileErr, apiErr)
 			}
@@ -97,15 +97,15 @@ func TestAPIAndFileRefuseTheSameRoutes(t *testing.T) {
 // path would refuse, nor refuse one it would take.
 func TestAPIRefusesWhatItCannotResolve(t *testing.T) {
 	withImport := "imports:\n  - ./fragments.yaml\n" + validRoute
-	if _, err := ValidateRoute("stock-update", []byte(withImport)); err == nil {
+	if _, _, err := ValidateRoute("stock-update", []byte(withImport)); err == nil {
 		t.Fatal("a document with imports was accepted; the API cannot resolve them")
 	}
 	other := replace(validRoute, "  stock-update:", "  stock-other:")
-	if _, err := ValidateRoute("stock-update", []byte(other)); err == nil {
+	if _, _, err := ValidateRoute("stock-update", []byte(other)); err == nil {
 		t.Fatal("a document that does not define the named route was accepted")
 	}
 	two := validRoute + "  second:\n    from: events\n    steps:\n      - filter:\n          expr: body.x != 0\n"
-	if _, err := ValidateRoute("stock-update", []byte(two)); err == nil {
+	if _, _, err := ValidateRoute("stock-update", []byte(two)); err == nil {
 		t.Fatal("a document with two routes was accepted; it must define exactly the named one")
 	}
 }

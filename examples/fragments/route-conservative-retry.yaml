@@ -10,8 +10,6 @@ $params:
 
 routes:
   orders-conservative:
-    description: "Order processing with conservative retry policy"
-    version: v1
     from: kafka-orders
     auth: none
     steps:

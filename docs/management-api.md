@@ -32,6 +32,11 @@ wrong token gets 401. All three share one check; no internal caller gets a weake
 | `PUT /v1/routes/{name}` | a route document (YAML) | Validates, then records a new version if the route changed. Re-enables a disabled route. |
 | `POST /v1/routes/{name}/disable` | none | Disables; versions are kept. |
 
+A route write (`PUT /v1/routes/{name}`, or `put_route` over MCP and A2A) answers with the stored
+route and a `warnings` list. The list names each route key the loader does not read, for example
+`route "stock-update": unknown key "desc" is ignored and has no effect`. It is empty when there is
+nothing to report. The route is still stored: a warning is not a refusal.
+
 Refusals are 422 with `{"error": ..., "code": "validation_failed"}`. The error text is the same
 text the daemon gives for the same document in a file.
 
@@ -94,6 +99,10 @@ error target are defined). A document must:
 Each route's steps are also built, as they are at startup, so a step that does not compile (a
 filter or translate expression, a route with two step types) is refused here too. Function steps
 must name a function the route pins; that is checked against the database.
+
+A route document cannot define sinks, so a `sinks:` name the instance does not run is not refused at
+the write. It is refused when the route starts, as an `error_path` target is, and the refusal says the
+sink needs a restart.
 
 A refused document is not written, and the stored version stays as it was.
 

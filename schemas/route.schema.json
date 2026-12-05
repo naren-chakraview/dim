@@ -438,6 +438,13 @@
             }
           }
         },
+        "sinks": {
+          "type": ["array", "null"],
+          "title": "Sinks",
+          "description": "Names of the sinks this route's output is delivered to, in place of the sink named output. Absent: output goes to output. Every name must be defined under sinks:.",
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        },
         "steps": {
           "type": "array",
           "title": "Pipeline Steps",

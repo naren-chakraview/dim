@@ -99,12 +99,12 @@ func (a *api) putRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("name")
-	rec, err := a.svc.PutRoute(r.Context(), name, doc)
+	rec, warnings, err := a.svc.PutRoute(r.Context(), name, doc)
 	if err != nil {
 		writeFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, routeJSON(rec))
+	writeJSON(w, http.StatusOK, routeResult(rec, warnings))
 }
 
 func (a *api) disableRoute(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +118,17 @@ func (a *api) disableRoute(w http.ResponseWriter, r *http.Request) {
 
 func routeJSON(rec pgstore.RouteRecord) map[string]any {
 	return map[string]any{"name": rec.Name, "version": rec.Version, "version_hash": rec.VersionHash, "state": rec.State}
+}
+
+// routeResult is the answer to a route write: the stored route and the warnings its document earned.
+// The warnings are always a list, so a caller can read it without a nil check.
+func routeResult(rec pgstore.RouteRecord, warnings []string) map[string]any {
+	out := routeJSON(rec)
+	if warnings == nil {
+		warnings = []string{}
+	}
+	out["warnings"] = warnings
+	return out
 }
 
 func readBody(r *http.Request) ([]byte, error) {
