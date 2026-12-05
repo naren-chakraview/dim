@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"context"
 	"fmt"
 	"sort"
 
@@ -91,4 +92,24 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// ValidateRouteSteps builds every route's steps, the way a route is built at startup, so a broken
+// expression or step is refused at load time and by the management API alike. Function steps are
+// left out: their pins are checked when the route is built against the instance database.
+func ValidateRouteSteps(cfg *config.RouteConfig) error {
+	for _, name := range sortedKeys(cfg.Routes) {
+		spec := cfg.Routes[name]
+		var plain []config.StepSpec
+		for _, st := range spec.Steps {
+			if st.Function == nil {
+				plain = append(plain, st)
+			}
+		}
+		spec.Steps = plain
+		if _, _, err := buildRouteSteps(context.Background(), name, spec, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }

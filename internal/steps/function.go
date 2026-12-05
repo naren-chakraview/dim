@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
@@ -18,6 +19,8 @@ type FunctionRuntime interface {
 	Pin(ctx context.Context, route, name string) (string, error)
 	Invoke(ctx context.Context, call sandbox.Call) (json.RawMessage, error)
 	GrantHeader() string
+	// RecordCall counts one call that reached the sandbox. It is metadata only.
+	RecordCall(ctx context.Context, name, moduleHash string, ok bool, modelCallsAvoided int64) error
 }
 
 // UnpinnedError is the refusal for a function name the route does not pin. The file path and the
@@ -105,18 +108,30 @@ func (s *FunctionStep) Execute(ctx context.Context, msg *engine.Message) (*engin
 		Grant:      grant,
 	})
 	if err != nil {
+		s.count(ctx, false)
 		return nil, functionFailure(err)
 	}
 	var body interface{}
 	if err := json.Unmarshal(out, &body); err != nil {
+		s.count(ctx, false)
 		return nil, permanentFunctionError(fmt.Errorf("function output is not JSON: %w", err))
 	}
+	s.count(ctx, true)
 
 	next := msg.Copy()
 	delete(next.Headers, s.grantHdr)
 	next.Body = body
 	next.Metadata.FunctionHash = s.moduleHash
 	return next, nil
+}
+
+// count records one call that reached the sandbox. A failed count is logged, not returned: the
+// message's outcome does not depend on the counter. The model-calls-avoided figure has no source
+// yet, so it is recorded as zero.
+func (s *FunctionStep) count(ctx context.Context, ok bool) {
+	if err := s.fns.RecordCall(ctx, s.name, s.moduleHash, ok, 0); err != nil {
+		log.Printf("[WARN] function %q: usage not recorded: %v", s.name, err)
+	}
 }
 
 // FunctionError is a function step's failure. Transient failures may succeed on retry.

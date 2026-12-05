@@ -103,18 +103,9 @@ func newRouteGeneration(ctx context.Context, name string, spec config.RouteSpec,
 // worker count, retry policy, tenant limits and tracing. Startup, SIGHUP reload and runtime
 // additions all build a route here, so they cannot diverge.
 func newRouteExecutor(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager, fns steps.FunctionRuntime) (*engine.Executor, error) {
-	// Build contract store from route config (M0.3.5)
-	contractStore := config.NewContractStore()
-	if len(spec.Contracts) > 0 {
-		if err := contractStore.LoadContracts(name, spec.Contracts); err != nil {
-			return nil, fmt.Errorf("failed to load contracts for route %q: %w", name, err)
-		}
-	}
-
-	// Build steps from route config (dedupStore is nil for single-instance mode)
-	stepsInstances, stepNames, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, nil, fns, spec.Domain)
+	stepsInstances, stepNames, err := buildRouteSteps(ctx, name, spec, fns)
 	if err != nil {
-		return nil, fmt.Errorf("failed to build steps for route %q: %w", name, err)
+		return nil, err
 	}
 
 	// Default to 4 workers for parallel processing; ordering=required constrains it to 1.
@@ -192,4 +183,22 @@ func drainTimeout(ctx context.Context) time.Duration {
 		return time.Until(d)
 	}
 	return 30 * time.Second
+}
+
+// buildRouteSteps builds a route's steps: its contracts first, then each step. Startup, reload and
+// the management API's validation all build through here, so a route that builds at startup is the
+// same route the API accepted.
+func buildRouteSteps(ctx context.Context, name string, spec config.RouteSpec, fns steps.FunctionRuntime) ([]engine.Step, []string, error) {
+	contractStore := config.NewContractStore()
+	if len(spec.Contracts) > 0 {
+		if err := contractStore.LoadContracts(name, spec.Contracts); err != nil {
+			return nil, nil, fmt.Errorf("failed to load contracts for route %q: %w", name, err)
+		}
+	}
+	// dedupStore is nil for single-instance mode
+	built, names, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, nil, fns, spec.Domain)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to build steps for route %q: %w", name, err)
+	}
+	return built, names, nil
 }

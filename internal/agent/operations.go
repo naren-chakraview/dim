@@ -42,6 +42,15 @@ func ValidateRoute(ctx context.Context, req ValidateRequest) (*ValidateResponse,
 		}
 	}
 
+	// And the steps must build, as they do when the daemon starts: a bad expression is refused here
+	// too, not first at startup.
+	if err := factory.ValidateRouteSteps(cfg); err != nil {
+		return nil, &OperationErr{
+			Code:    "VALIDATION_FAILED",
+			Message: err.Error(),
+		}
+	}
+
 	// Validate auth declarations
 	mode := config.AuthValidationWarn
 	if req.StrictMode {

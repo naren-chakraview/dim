@@ -68,6 +68,11 @@ func ValidateRoute(name string, doc []byte) (config.RouteSpec, error) {
 	if !ok {
 		return config.RouteSpec{}, &ValidationError{Msg: fmt.Sprintf("the document does not define route %q", name)}
 	}
+	// The file path builds each route at startup and refuses a step that does not build. The API
+	// runs the same build, so a route refused at startup is refused here.
+	if err := factory.ValidateRouteSteps(&config.RouteConfig{Routes: map[string]config.RouteSpec{name: spec}}); err != nil {
+		return config.RouteSpec{}, &ValidationError{Msg: err.Error()}
+	}
 	return spec, nil
 }
 
