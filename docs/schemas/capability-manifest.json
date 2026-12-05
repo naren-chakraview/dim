@@ -2225,6 +2225,48 @@
       "description": "Retrieve externalized payloads from claim check store"
     },
     {
+      "name": "function-step",
+      "type": "step",
+      "config_schema": {
+        "description": "Run a registry function on the message. The function must be pinned for this route.",
+        "properties": {
+          "function": {
+            "additionalProperties": false,
+            "properties": {
+              "grant_header": {
+                "description": "Message header that carries the run's signed grant (default dim-grant).",
+                "minLength": 1,
+                "title": "Grant Header",
+                "type": "string"
+              },
+              "input": {
+                "description": "Optional JSONata expression giving the function's input. Default: the whole message body.",
+                "title": "Input Expression",
+                "type": "string"
+              },
+              "name": {
+                "description": "The function's name. Resolved to the module this route pins.",
+                "minLength": 1,
+                "title": "Function name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "title": "Function Options",
+            "type": "object"
+          }
+        },
+        "required": [
+          "function"
+        ],
+        "title": "Function Step",
+        "type": "object"
+      },
+      "description": "Run a registry function on the message. The function must be pinned for this route."
+    },
+    {
       "name": "claim-check",
       "type": "eip",
       "config_schema": {

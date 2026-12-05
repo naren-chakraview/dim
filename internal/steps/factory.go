@@ -1,6 +1,7 @@
 package steps
 
 import (
+	"context"
 	"fmt"
 	"os"
 
@@ -64,6 +65,14 @@ func newClaimCheckStore() (claimcheck.ClaimCheckStore, error) {
 // dedupStore may be nil, in which case idempotent steps use in-memory dedup (single-instance mode).
 // For cluster mode, pass the cluster's DedupStore to enable cross-instance deduplication.
 func BuildStepsFromSpec(stepSpecs []config.StepSpec, contractStore *config.ContractStore, routeName string, dedupStore DedupStore) ([]engine.Step, []string, error) {
+	return BuildStepsFromSpecWithFunctions(context.Background(), stepSpecs, contractStore, routeName, dedupStore, nil, "")
+}
+
+// BuildStepsFromSpecWithFunctions is BuildStepsFromSpec with the instance's function runtime, which
+// function steps need. fns nil refuses a route that has a function step: such a route needs the
+// instance database, which holds the pins. domain is the route's domain, for the sandbox's
+// concurrency cap.
+func BuildStepsFromSpecWithFunctions(ctx context.Context, stepSpecs []config.StepSpec, contractStore *config.ContractStore, routeName string, dedupStore DedupStore, fns FunctionRuntime, domain string) ([]engine.Step, []string, error) {
 	var steps []engine.Step
 	var stepNames []string
 
@@ -98,6 +107,9 @@ func BuildStepsFromSpec(stepSpecs []config.StepSpec, contractStore *config.Contr
 		if spec.ClaimResolve != nil {
 			stepTypeCount++
 		}
+		if spec.Function != nil {
+			stepTypeCount++
+		}
 
 		if stepTypeCount == 0 {
 			return nil, nil, fmt.Errorf("step %d: no step type specified", i)
@@ -124,6 +136,16 @@ func BuildStepsFromSpec(stepSpecs []config.StepSpec, contractStore *config.Contr
 				return nil, nil, fmt.Errorf("step %d (translate): %w", i, err)
 			}
 			stepNames = append(stepNames, "translate")
+
+		case spec.Function != nil:
+			if fns == nil {
+				return nil, nil, fmt.Errorf("step %d (function): a route with a function step needs the instance database, which holds the function pins", i)
+			}
+			step, err = NewFunctionStep(ctx, fns, routeName, domain, *spec.Function)
+			if err != nil {
+				return nil, nil, fmt.Errorf("step %d (function): %w", i, err)
+			}
+			stepNames = append(stepNames, "function")
 
 		case spec.Route != nil:
 			// Convert RouteCase objects to a map[string]string

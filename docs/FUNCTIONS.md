@@ -43,8 +43,8 @@ move a pin. Only an explicit upgrade, or an automatic patch upgrade that passes 
 
 ## Running functions
 
-`internal/sandbox` runs a stored function (`sandbox.Engine.Invoke`). Routes do not call functions yet;
-that is a later change.
+`internal/sandbox` runs a stored function (`sandbox.Engine.Invoke`). A route runs one with a `function`
+step; see [Route function steps](#route-function-steps).
 
 - **A fresh instance per call.** Each call instantiates the module again, so no state survives
   between calls. Compiled modules are cached (64 at most).
@@ -81,6 +81,39 @@ The harness signs a grant per run, naming the tools allowed, an expiry and the r
 the ceiling; it cannot widen it. With no grant, an unset ceiling, or an unset `DIM_POLICY_TRUST`,
 every tool call is denied.
 
+## Route function steps
+
+A route runs a pinned function on each message with a `function` step:
+
+```yaml
+routes:
+  invoices:
+    steps:
+      - function:
+          name: normalise-invoice      # resolved through this route's pin
+          input: "$.body"              # optional JSONata; default: the whole body
+          grant_header: dim-grant      # optional; default dim-grant
+```
+
+- **The pin decides the version.** The step names the function; the route's pin supplies the module.
+  A name the route does not pin is refused when the route is built, with the same message from the
+  file path and the management API. The route then needs the instance database, since pins live there.
+  Without one, a route with a function step is refused.
+- **The output replaces the body.** The message's headers are kept, except the grant header, which is
+  removed so no sink receives it. The record keeps the hash of the function that last changed the body
+  (`get_lineage` returns it).
+- **Grants.** A message that carries a signed grant in the grant header can call tools and read records
+  that grant allows. A message without one cannot: `call_tool` and `get_record` are denied. No tool
+  broker is configured yet, so `call_tool` is denied even with a grant.
+- **Failures.** A bad grant, an input or output that breaks the contract, and a trap are permanent: the
+  message goes to the route's error path without retry. A deadline and a failed tool call are transient
+  and use the route's retry policy.
+- **Pin changes.** A new pin, including an automatic patch upgrade, rebuilds the route on the next
+  database poll. A message already in flight finishes on the old version.
+- **Cost.** Each function step instantiates its module for the message. Measured on a live instance with
+  the echo fixture (`go test -bench BenchmarkFunctionStepOverhead ./internal/registry`): about 1 ms per
+  message on the development machine. A route without the step adds no sandbox cost.
+
 ## Automatic patch upgrades
 
 A route's pin moves to a newer **patch** version of the same minor (`x.y.z` to `x.y.(z+1)` or later)
@@ -90,7 +123,7 @@ stays where it was. Run `registry.AutoUpgradeAll` after storing a new version.
 
 ## Not yet
 
-- Route steps that call functions (decision Q4: later).
-- Route steps that record which function produced a record. The record store keeps the hash and `get_lineage` returns it, but nothing sets it yet.
+- A tool broker. Until one exists, `call_tool` is denied for every grant. `lookup_term` is not provided (M10.3 on hold).
+- Reducing per-message cost: each call instantiates the module again.
 - Audit records for tool calls.
 - A dimctl command to run a function.

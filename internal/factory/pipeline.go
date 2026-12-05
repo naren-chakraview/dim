@@ -380,7 +380,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 			dl.register(routeName, errorCh)
 		}
 
-		generationMgr, err := newRouteGeneration(routeName, routeSpec, outputCh, errorCh, tracingProvider, tenantManager)
+		generationMgr, err := newRouteGeneration(ctx, routeName, routeSpec, outputCh, errorCh, tracingProvider, tenantManager, functionsFrom(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -433,6 +433,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	router := NewSourceRouter(routerInputs, generationMgrs, defaultRoute)
 
 	return &Pipeline{
+		functions:      functionsFrom(ctx),
 		Gens:           generationMgrs,
 		Router:         router,
 		Sources:        sources,

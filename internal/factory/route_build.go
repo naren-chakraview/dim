@@ -30,6 +30,7 @@ type Pipeline struct {
 	deadLetters    *deadLetters
 	tracing        *observability.TracingProvider
 	tenants        *tenant.Manager
+	functions      steps.FunctionRuntime // nil when the instance has no database
 }
 
 // AddRoute builds a route that is not in the running pipeline and connects it to the running
@@ -39,7 +40,7 @@ type Pipeline struct {
 // A route can be added only where the running pipeline already has what it needs: its source must
 // be running (or the config must define no sources, so messages name the route), and its error
 // target must be a running sink. Anything else needs a restart, and is refused here.
-func (p *Pipeline) AddRoute(name string, spec config.RouteSpec) (*engine.Executor, error) {
+func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteSpec) (*engine.Executor, error) {
 	if p.Router.Generation(name) != nil {
 		return nil, fmt.Errorf("route %q is already running", name)
 	}
@@ -58,7 +59,7 @@ func (p *Pipeline) AddRoute(name string, spec config.RouteSpec) (*engine.Executo
 		}
 		errCh = ch
 	}
-	gm, err := newRouteGeneration(name, spec, p.outputCh, errCh, p.tracing, p.tenants)
+	gm, err := newRouteGeneration(ctx, name, spec, p.outputCh, errCh, p.tracing, p.tenants, p.functions)
 	if err != nil {
 		return nil, err
 	}
@@ -84,14 +85,14 @@ func (p *Pipeline) RemoveRoute(name string) (*engine.GenerationManager, error) {
 
 // BuildExecutor builds a replacement executor for a running route, writing to the channels the
 // route already uses. A hot reload takes over with it.
-func (p *Pipeline) BuildExecutor(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel) (*engine.Executor, error) {
-	return newRouteExecutor(name, spec, outputCh, errorCh, p.tracing, p.tenants)
+func (p *Pipeline) BuildExecutor(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel) (*engine.Executor, error) {
+	return newRouteExecutor(ctx, name, spec, outputCh, errorCh, p.tracing, p.tenants, p.functions)
 }
 
 // newRouteGeneration builds a route's executor and wraps it in a generation manager. Startup and
 // routes added at runtime both use it.
-func newRouteGeneration(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager) (*engine.GenerationManager, error) {
-	executor, err := newRouteExecutor(name, spec, outputCh, errorCh, tracing, tenants)
+func newRouteGeneration(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager, fns steps.FunctionRuntime) (*engine.GenerationManager, error) {
+	executor, err := newRouteExecutor(ctx, name, spec, outputCh, errorCh, tracing, tenants, fns)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +102,7 @@ func newRouteGeneration(name string, spec config.RouteSpec, outputCh, errorCh *e
 // newRouteExecutor is the one place a route's executor is constructed: its contracts, steps,
 // worker count, retry policy, tenant limits and tracing. Startup, SIGHUP reload and runtime
 // additions all build a route here, so they cannot diverge.
-func newRouteExecutor(name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager) (*engine.Executor, error) {
+func newRouteExecutor(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel, tracing *observability.TracingProvider, tenants *tenant.Manager, fns steps.FunctionRuntime) (*engine.Executor, error) {
 	// Build contract store from route config (M0.3.5)
 	contractStore := config.NewContractStore()
 	if len(spec.Contracts) > 0 {
@@ -111,7 +112,7 @@ func newRouteExecutor(name string, spec config.RouteSpec, outputCh, errorCh *eng
 	}
 
 	// Build steps from route config (dedupStore is nil for single-instance mode)
-	stepsInstances, stepNames, err := steps.BuildStepsFromSpec(spec.Steps, contractStore, name, nil)
+	stepsInstances, stepNames, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, nil, fns, spec.Domain)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build steps for route %q: %w", name, err)
 	}

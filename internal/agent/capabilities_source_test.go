@@ -130,7 +130,7 @@ func TestServedCatalogHasNoPhantomSteps(t *testing.T) {
 		}
 	}
 	want := []string{"filter-step", "translate-step", "route-step", "wiretap-step", "idempotent-step",
-		"authorize-step", "contract-step", "claim_check-step", "claim_resolve-step"}
+		"authorize-step", "contract-step", "claim_check-step", "claim_resolve-step", "function-step"}
 	if !reflect.DeepEqual(names, want) {
 		t.Errorf("steps = %v, want %v", names, want)
 	}
@@ -147,8 +147,8 @@ func TestServedCatalogCounts(t *testing.T) {
 	}
 	// 8 source types (http, file, sftp, s3, kafka, amqp, database, rest) + 6 sink types
 	// (sftp and rest are not sinks) = 14 adapter entries.
-	if counts["adapter"] != 14 || counts["step"] != 9 || counts["eip"] != 4 {
-		t.Errorf("counts = %v, want adapter=14 step=9 eip=4", counts)
+	if counts["adapter"] != 14 || counts["step"] != 10 || counts["eip"] != 4 {
+		t.Errorf("counts = %v, want adapter=14 step=10 eip=4", counts)
 	}
 }
 

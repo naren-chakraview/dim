@@ -81,9 +81,19 @@ type StepSpec struct {
 	Contract     *ContractStepSpec `yaml:"contract,omitempty" json:"contract,omitempty"`           // Contract validation step (M0.3.5)
 	ClaimCheck   *ClaimCheckSpec   `yaml:"claim_check,omitempty" json:"claim_check,omitempty"`     // Claim check step (M3.2)
 	ClaimResolve *ClaimResolveSpec `yaml:"claim_resolve,omitempty" json:"claim_resolve,omitempty"` // Claim resolve step (M3.2)
+	Function     *FunctionStepSpec `yaml:"function,omitempty" json:"function,omitempty"`           // Registry function step (M9.3)
 
 	// Extra fields for extensibility
 	Extra map[string]interface{} `yaml:",inline" json:"-"`
+}
+
+// FunctionStepSpec runs a registry function on the message. Name is resolved through this route's
+// pin. Input, when set, is a JSONata expression giving the function's input; by default the input is
+// the whole body. GrantHeader names the message header carrying the run's signed grant.
+type FunctionStepSpec struct {
+	Name        string `yaml:"name" json:"name"`
+	Input       string `yaml:"input,omitempty" json:"input,omitempty"`
+	GrantHeader string `yaml:"grant_header,omitempty" json:"grant_header,omitempty"`
 }
 
 // ContractStepSpec defines a contract validation step

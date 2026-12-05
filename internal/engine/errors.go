@@ -41,6 +41,16 @@ func ClassifyError(err error) ErrorType {
 		return ErrorTypeUnknown
 	}
 
+	// An error that declares its own class wins: a registry function step knows whether its failure
+	// can succeed on retry, which a message pattern cannot tell.
+	var classed interface{ Transient() bool }
+	if errors.As(err, &classed) {
+		if classed.Transient() {
+			return ErrorTypeTransient
+		}
+		return ErrorTypePermanent
+	}
+
 	// Check for context cancellation (not retryable)
 	if errors.Is(err, context.Canceled) {
 		return ErrorTypePermanent

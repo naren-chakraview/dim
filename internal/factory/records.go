@@ -10,6 +10,7 @@ import (
 
 // Record is one delivered message kept for a route that declares a records block.
 type Record struct {
+	FunctionHash    string // the last registry function that changed the body, or "" for none
 	Route           string
 	Schema          string // the route's first contract ID, or "" when it declares none
 	RecordID        string // the correlation ID: stable for one version of a source record
@@ -86,6 +87,7 @@ func attachRecorder(ctx context.Context, sink SinkAdapter, cfg *config.RouteConf
 			RecordID:        msg.Metadata.CorrelationID,
 			RouteVersion:    msg.Metadata.RouteVersion,
 			ContractVersion: msg.Metadata.ContractVersion,
+			FunctionHash:    msg.Metadata.FunctionHash,
 			Headers:         msg.Headers,
 			Body:            msg.Body,
 			IngestedAt:      ingested,

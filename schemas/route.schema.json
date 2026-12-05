@@ -499,7 +499,7 @@
     "step": {
       "type": "object",
       "title": "Pipeline Step",
-      "description": "A single processing step in the pipeline (filter, translate, route, wiretap, idempotent, or authorize)",
+      "description": "A single processing step in the pipeline (filter, translate, route, wiretap, idempotent, authorize, or function)",
       "oneOf": [
         {
           "$ref": "#/definitions/filter_step"
@@ -527,8 +527,44 @@
         },
         {
           "$ref": "#/definitions/claim_resolve_step"
+        },
+        {
+          "$ref": "#/definitions/function_step"
         }
       ]
+    },
+    "function_step": {
+      "type": "object",
+      "title": "Function Step",
+      "description": "Run a registry function on the message. The function must be pinned for this route.",
+      "required": ["function"],
+      "properties": {
+        "function": {
+          "type": "object",
+          "title": "Function Options",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Function name",
+              "description": "The function's name. Resolved to the module this route pins."
+            },
+            "input": {
+              "type": "string",
+              "title": "Input Expression",
+              "description": "Optional JSONata expression giving the function's input. Default: the whole message body."
+            },
+            "grant_header": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Grant Header",
+              "description": "Message header that carries the run's signed grant (default dim-grant)."
+            }
+          }
+        }
+      }
     },
     "filter_step": {
       "type": "object",

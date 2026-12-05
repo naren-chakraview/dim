@@ -49,7 +49,7 @@ func open(t *testing.T) (*pgstore.Store, *sql.DB) {
 	return st, db
 }
 
-func signedBundle(t *testing.T, priv ed25519.PrivateKey, manifestRaw, module string) []byte {
+func signedBundle(t testing.TB, priv ed25519.PrivateKey, manifestRaw, module string) []byte {
 	t.Helper()
 	b, err := functions.Sign(priv, []byte(manifestRaw), []byte(module), schemas.CanonicalIDs())
 	if err != nil {
@@ -59,7 +59,7 @@ func signedBundle(t *testing.T, priv ed25519.PrivateKey, manifestRaw, module str
 	return raw
 }
 
-func trustFor(t *testing.T, priv ed25519.PrivateKey) *functions.Trust {
+func trustFor(t testing.TB, priv ed25519.PrivateKey) *functions.Trust {
 	t.Helper()
 	pub := priv.Public().(ed25519.PublicKey)
 	tr, err := functions.ParseTrust("ed25519:" + base64.StdEncoding.EncodeToString(pub))

@@ -89,6 +89,7 @@ func newUpgradeStore(t *testing.T) (*pgstore.Store, *sandbox.Engine, *sql.DB) {
 	}
 	t.Cleanup(func() {
 		db.Exec(`DELETE FROM function_upgrade_attempts WHERE route LIKE 'auto-%'`)
+		db.Exec(`DELETE FROM records WHERE route LIKE 'auto-%'`)
 		db.Exec(`DELETE FROM function_pins WHERE route LIKE 'auto-%'`)
 		db.Exec(`DELETE FROM function_usage WHERE name LIKE 'auto-%'`)
 		db.Exec(`DELETE FROM function_versions WHERE name LIKE 'auto-%'`)
