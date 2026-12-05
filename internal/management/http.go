@@ -38,6 +38,8 @@ func Handler(svc *Service, token TokenFunc) http.Handler {
 	mux.HandleFunc("PUT /v1/routes/{name}", h.putRoute)
 	mux.HandleFunc("POST /v1/routes/{name}/disable", h.disableRoute)
 	mux.HandleFunc("POST /mcp", h.mcp)
+	mux.HandleFunc("POST /a2a", h.a2a)
+	mux.HandleFunc("GET /.well-known/agent-card.json", h.agentCard)
 	return requireToken(token, mux)
 }
 

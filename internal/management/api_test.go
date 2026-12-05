@@ -151,13 +151,13 @@ func TestMCPListsTheOperations(t *testing.T) {
 	for _, tl := range resp.Result.Tools {
 		got[tl.Name] = true
 	}
-	for _, name := range []string{"put_connection", "disable_connection", "put_route", "disable_route", "list_records", "get_record", "get_lineage"} {
+	for _, name := range []string{"put_connection", "disable_connection", "put_route", "disable_route", "list_records", "get_record", "get_lineage", "function_usage"} {
 		if !got[name] {
 			t.Errorf("tool %q missing from tools/list: %v", name, got)
 		}
 	}
-	if len(got) != 7 {
-		t.Errorf("tools/list has %d tools, want 7", len(got))
+	if len(got) != 8 {
+		t.Errorf("tools/list has %d tools, want 8", len(got))
 	}
 }
 

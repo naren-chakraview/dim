@@ -10,7 +10,7 @@ database. It is for the harness's control plane. It is off unless configured.
 | `DIM_MANAGEMENT_ADDR` | Listen address, e.g. `127.0.0.1:8090`. Unset means the API does not run. |
 | `DIM_MANAGEMENT_TOKEN_SECRET` | Name of the secret holding the instance credential. |
 | `DIM_MANAGEMENT_DOMAIN` | The instance's secret domain; the credential is read only from it. |
-| `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record reads are denied. |
+| `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record and usage reads are denied. Roles: `records:read`, `functions:read`. |
 
 The API also needs `DIM_DATABASE_URL`. If `DIM_MANAGEMENT_ADDR` is set and any of these is
 missing, `dimd` refuses to start and names the setting. There is no unauthenticated fallback.
@@ -20,8 +20,8 @@ effect without a restart. If it cannot be read, or is empty, every request is re
 
 ## Authentication
 
-Every REST and MCP request carries `Authorization: Bearer <instance credential>`. A missing or
-wrong token gets 401. REST and MCP share one check; no internal caller gets a weaker path.
+Every REST, MCP and A2A request carries `Authorization: Bearer <instance credential>`. A missing or
+wrong token gets 401. All three share one check; no internal caller gets a weaker path.
 
 ## REST
 
@@ -37,9 +37,19 @@ text the daemon gives for the same document in a file.
 
 ## MCP
 
-`POST /mcp` speaks JSON-RPC 2.0 with `initialize`, `tools/list` and `tools/call`. The tools are
+`POST /mcp` speaks JSON-RPC 2.0 with `initialize`, `tools/list` and `tools/call`. The write tools are
 `put_connection`, `disable_connection`, `put_route` and `disable_route`. They call the same code as
-the REST routes.
+the REST routes. The read tools are described below.
+
+## A2A
+
+`POST /a2a` takes a JSON-RPC `SendMessage`. The message carries one data part,
+`{"operation": "<tool name>", "request": {...}}`, where the operation is any tool above. The answer is
+a task: `TASK_STATE_COMPLETED` with the tool's result as its artifact, or `TASK_STATE_FAILED` when the
+tool refused, with the refusal in the artifact. An unknown operation is a JSON-RPC error.
+
+`GET /.well-known/agent-card.json` lists each tool as a skill, with the endpoint URL. A2A calls go
+through the same role checks and validation as MCP calls.
 
 ### Record reads
 
@@ -50,6 +60,14 @@ They need the `records:read` role in `DIM_MANAGEMENT_ROLES`. Without it every re
 `get_lineage` reports the route, route version and contract version dim recorded on delivery
 (`basis: dim_capture`). It is dim's first observation, not the source's own lineage.
 
+### Function usage
+
+`function_usage` takes a function `name` and returns each stored version's counters, keyed by module
+hash: `calls`, `successes`, `success_rate` (null until a call has run), and `model_calls_avoided`.
+It needs the `functions:read` role. It is metadata only: no records and no tenant data. A call is
+counted when it reaches the sandbox. `model_calls_avoided` is recorded as zero: its source is not
+defined yet.
+
 ## Route documents
 
 A route is validated the way a file is: parsed, schema-checked, auth-checked, then given the
@@ -58,6 +76,10 @@ error target are defined). A document must:
 
 - define exactly the route it is sent under;
 - not use `imports`, because the API has no file to resolve them against; inline the fragment.
+
+Each route's steps are also built, as they are at startup, so a step that does not compile (a
+filter or translate expression, a route with two step types) is refused here too. Function steps
+must name a function the route pins; that is checked against the database.
 
 A refused document is not written, and the stored version stays as it was.
 

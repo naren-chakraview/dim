@@ -125,5 +125,6 @@ stays where it was. Run `registry.AutoUpgradeAll` after storing a new version.
 
 - A tool broker. Until one exists, `call_tool` is denied for every grant. `lookup_term` is not provided (M10.3 on hold).
 - Reducing per-message cost: each call instantiates the module again.
+- A source for `model_calls_avoided`. The counter exists and reads zero until a source is defined.
 - Audit records for tool calls.
 - A dimctl command to run a function.

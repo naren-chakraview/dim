@@ -30,6 +30,11 @@ func (r Runtime) Invoke(ctx context.Context, call sandbox.Call) (json.RawMessage
 	return r.Eng.Invoke(ctx, call)
 }
 
+// RecordCall counts one call of a module in the instance database.
+func (r Runtime) RecordCall(ctx context.Context, name, moduleHash string, ok bool, modelCallsAvoided int64) error {
+	return r.St.RecordCall(ctx, name, moduleHash, ok, modelCallsAvoided)
+}
+
 // GrantHeader names the message header that carries a run's grant.
 func (r Runtime) GrantHeader() string {
 	if r.Header == "" {

@@ -203,6 +203,26 @@ func (s *Store) UsageOf(ctx context.Context, moduleHash string) (Usage, error) {
 	return u, nil
 }
 
+// UsageByName returns the counters of every stored version of name, most recently used first.
+func (s *Store) UsageByName(ctx context.Context, name string) ([]Usage, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT module_hash, name, calls, successes, model_calls_avoided, updated_at
+		FROM function_usage WHERE name = $1 ORDER BY updated_at DESC, module_hash`, name)
+	if err != nil {
+		return nil, fmt.Errorf("usage by name: %w", err)
+	}
+	defer rows.Close()
+	var out []Usage
+	for rows.Next() {
+		var u Usage
+		if err := rows.Scan(&u.ModuleHash, &u.Name, &u.Calls, &u.Successes, &u.ModelCallsAvoided, &u.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("usage by name: %w", err)
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
 // PinFunction makes route use exactly moduleHash for name. The module must be a stored version of
 // name. A route that already pins name is refused: changing a pin is UpgradePin, and only that.
 func (s *Store) PinFunction(ctx context.Context, route, name, moduleHash string) error {

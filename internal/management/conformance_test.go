@@ -58,7 +58,7 @@ func TestOfficialSDKClientListsAndCallsTheTools(t *testing.T) {
 		names = append(names, tl.Name)
 	}
 	sort.Strings(names)
-	want := []string{"disable_connection", "disable_route", "get_lineage", "get_record", "list_records", "put_connection", "put_route"}
+	want := []string{"disable_connection", "disable_route", "function_usage", "get_lineage", "get_record", "list_records", "put_connection", "put_route"}
 	if len(names) != len(want) {
 		t.Fatalf("tools = %v, want %v", names, want)
 	}

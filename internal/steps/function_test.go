@@ -23,6 +23,18 @@ type fakeFunctions struct {
 	err    error
 	calls  []sandbox.Call
 	header string
+	usage  []usageRec
+}
+
+// usageRec is one call the step counted.
+type usageRec struct {
+	name, hash string
+	ok         bool
+}
+
+func (f *fakeFunctions) RecordCall(_ context.Context, name, hash string, ok bool, _ int64) error {
+	f.usage = append(f.usage, usageRec{name, hash, ok})
+	return nil
 }
 
 func (f *fakeFunctions) Pin(_ context.Context, route, name string) (string, error) {
@@ -197,5 +209,40 @@ func TestFunctionStepRejectsABadInputExpression(t *testing.T) {
 	_, err := NewFunctionStep(context.Background(), fns, "invoices", "finance", config.FunctionStepSpec{Name: "normalise", Input: "$.(("})
 	if err == nil {
 		t.Fatal("a broken input expression was accepted")
+	}
+}
+
+// Every call that reaches the sandbox is counted, with whether it succeeded. A call refused before it
+// reaches the sandbox, such as a grant that does not parse, is not counted.
+func TestFunctionStepCountsEachCallThatReachesTheSandbox(t *testing.T) {
+	fns := newFakeFunctions()
+	step, _ := NewFunctionStep(context.Background(), fns, "invoices", "finance", config.FunctionStepSpec{Name: "normalise"})
+
+	if _, err := step.Execute(context.Background(), fnMessage()); err != nil {
+		t.Fatal(err)
+	}
+	fns.err = sandbox.ErrTrap
+	if _, err := step.Execute(context.Background(), fnMessage()); err == nil {
+		t.Fatal("trapping call succeeded")
+	}
+	fns.err = nil
+	fns.out = json.RawMessage("not json")
+	if _, err := step.Execute(context.Background(), fnMessage()); err == nil {
+		t.Fatal("non-JSON output was accepted")
+	}
+	bad := fnMessage()
+	bad.Headers["dim-grant"] = "not a grant"
+	if _, err := step.Execute(context.Background(), bad); err == nil {
+		t.Fatal("unparseable grant was accepted")
+	}
+
+	want := []usageRec{{"normalise", testHash, true}, {"normalise", testHash, false}, {"normalise", testHash, false}}
+	if len(fns.usage) != len(want) {
+		t.Fatalf("usage = %+v, want %+v", fns.usage, want)
+	}
+	for i := range want {
+		if fns.usage[i] != want[i] {
+			t.Fatalf("usage[%d] = %+v, want %+v", i, fns.usage[i], want[i])
+		}
 	}
 }

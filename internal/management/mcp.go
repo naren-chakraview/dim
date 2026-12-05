@@ -55,6 +55,8 @@ var tools = []tool{
 		InputSchema: objSchema(map[string]any{"schema": str, "route": str, "since": str, "limit": map[string]any{"type": "integer"}}, "schema")},
 	{Name: "get_record", Description: "Get the kept records with this schema and record ID. Empty when the record is unknown or past its retention.",
 		InputSchema: objSchema(map[string]any{"schema": str, "id": str}, "schema", "id")},
+	{Name: "function_usage", Description: "Usage counters for each stored version of a function: calls, successes, success rate and model calls avoided, keyed by module hash. Metadata only: no records or tenant data. Needs the functions:read role.",
+		InputSchema: objSchema(map[string]any{"name": str}, "name")},
 	{Name: "get_lineage", Description: "Where each kept record with this record ID came from: the route, route version and contract version dim recorded on delivery. This is dim's first observation; vendor lineage is not recorded.",
 		InputSchema: objSchema(map[string]any{"record_id": str}, "record_id")},
 }
@@ -163,6 +165,12 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 			return fail(err)
 		}
 		return text(map[string]any{"records": recordsJSON(rows)})
+	case "function_usage":
+		rows, err := a.svc.FunctionUsage(ctx, args.Name)
+		if err != nil {
+			return fail(err)
+		}
+		return text(map[string]any{"name": args.Name, "versions": usageJSON(rows)})
 	case "get_lineage":
 		rows, err := a.svc.Lineage(ctx, args.RecordID)
 		if err != nil {
@@ -188,6 +196,26 @@ func recordsJSON(rows []pgstore.StoredRecord) []map[string]any {
 			"ingested_at":      r.IngestedAt.Format(time.RFC3339Nano),
 			"headers":          r.Headers,
 			"body":             r.Body,
+		})
+	}
+	return out
+}
+
+// usageJSON renders the counters of each version. A success rate is null until a call has run.
+func usageJSON(rows []pgstore.Usage) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, u := range rows {
+		var rate any
+		if u.Calls > 0 {
+			rate = float64(u.Successes) / float64(u.Calls)
+		}
+		out = append(out, map[string]any{
+			"module_hash":         u.ModuleHash,
+			"calls":               u.Calls,
+			"successes":           u.Successes,
+			"success_rate":        rate,
+			"model_calls_avoided": u.ModelCallsAvoided,
+			"updated_at":          u.UpdatedAt.Format(time.RFC3339Nano),
 		})
 	}
 	return out
