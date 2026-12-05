@@ -139,3 +139,17 @@ C. **S3 credentials.** Environment variables cannot hold `${SECRET:name}` refere
    (a) an env var naming a secret in the instance's secret domain, read through the secret provider, as the management API
    does; (b) plain env vars for the key pair, which puts a literal credential in the environment.
    Recommended: (a).
+
+## Decisions (accepted in PR #148)
+
+| Decision | Outcome |
+| --- | --- |
+| D1.1 split output | Each element is its own message, in array order. Accepted. |
+| D1.2 non-array input | `error_path` by default. Accepted. |
+| D2.1 aggregate restart | In-memory groups are lost on restart; documented in the spec. Accepted. |
+| D2.2 count timeout | `count` aggregates **require** `timeout_ms`; the route is refused without it. The 60-second default is removed. To be reconsidered if authors find the requirement too strict; see `docs/decisions/0004-aggregate-count-requires-timeout.md`. |
+| D3.1 purge-log location | Daemon-level settings (environment variables), not per route. Accepted. |
+| D3.4 documented `export:` block | Removed from `docs/LANGUAGE_REFERENCE.md`. Accepted. |
+
+Still open: **A** (purge evidence in a local per-instance store or in the instance database) and **B** (whether subject IDs
+are allowed in lineage metadata rows). Purge-log wiring waits on both.
