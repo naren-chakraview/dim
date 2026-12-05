@@ -83,3 +83,28 @@ One PR, `feat/wire-split-aggregate-purgelog`:
 4. Tests: a route with split and aggregate runs end to end; a `count` aggregate without a bound is refused; purge export is off unless configured.
 5. Examples: move `splitter-example.yaml`, `aggregator-example.yaml` and `M2_6_PURGE_LOG_EXPORT_EXAMPLE.yaml` back from `examples/pending/`, and remove them from the README there.
 6. Docs: status lines in the three design docs; language reference.
+
+## Findings from checking the code before implementing
+
+These came from reading the code after the decisions above were accepted. They change the plan.
+
+1. **Split does not fit the engine.** `SplitStep.Execute` returns `[]*engine.Message`. The executor's
+   `Step` interface returns one `*engine.Message`. Fan-out needs an executor change: how children are
+   numbered, how each child gets its own lineage, and how an error on one child is handled. D1.1 assumed
+   this already worked.
+2. **Aggregate loses every output today.** `AggregateStep.flushGroup` builds the output and then discards
+   it (`_, _ = as.buildAggregateOutput(...)`). The code comment says production would "queue to output
+   channel", and no such channel exists. D2.3 assumed the output reaches the next step. It does not. Fixing
+   this is a bug fix, and it also needs the same engine change as split.
+3. **Nothing in the daemon writes lineage or purge events.** `RecordLineage` and `RecordPurgeEvent` have
+   no caller outside the lineage package and its tests. `NewReaper` (retention) has no caller either. The
+   purge-log reaper exports what is in the purge-event table, so with no writer it exports nothing.
+   Wiring export therefore means the daemon must record lineage for every message. That stores message
+   bodies and headers (`insertLineage` takes both), which is a privacy and storage decision that needs its
+   own sign-off. It is not a wiring task. D3.1 assumed the reaper had data to export.
+
+## Revised plan
+
+- Purge-log export: stop. It needs a decision on per-message lineage recording (finding 3) before it can be wired.
+- Split and aggregate: stop. They need an engine change (finding 1) and a fix to aggregate output (finding 2).
+  Each is a design question on its own, to be taken to the owner before code.
