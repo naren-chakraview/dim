@@ -42,6 +42,7 @@ func TestDeliveredRecordCarriesIdentityAndRetention(t *testing.T) {
 	msg.Metadata.CorrelationID = "corr-1"
 	msg.Metadata.ContractVersion = "sha256:abc"
 	msg.Metadata.IngestedAt = ingested
+	msg.Metadata.FunctionHash = "sha256:fn"
 
 	got := deliverOne(t, context.Background(), recordsConfig(30), msg)
 	if len(got) != 1 {
@@ -50,6 +51,9 @@ func TestDeliveredRecordCarriesIdentityAndRetention(t *testing.T) {
 	r := got[0]
 	if r.Route != "invoices" || r.Schema != "invoice.v1" || r.RecordID != "corr-1" {
 		t.Errorf("identity = %q/%q/%q", r.Route, r.Schema, r.RecordID)
+	}
+	if r.FunctionHash != "sha256:fn" {
+		t.Errorf("function hash = %q, want the hash the function step set", r.FunctionHash)
 	}
 	if r.RouteVersion != "rv-7" || r.ContractVersion != "sha256:abc" {
 		t.Errorf("versions = %q, %q", r.RouteVersion, r.ContractVersion)

@@ -55,7 +55,7 @@ routes:
 		if target != "" {
 			spec.ErrorPath = &config.ErrorPathSpec{Target: target}
 		}
-		_, err := p.AddRoute(name, spec)
+		_, err := p.AddRoute(context.Background(), name, spec)
 		return err
 	}
 

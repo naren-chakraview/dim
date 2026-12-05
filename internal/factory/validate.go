@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/naren-chakraview/dim/internal/steps"
+
 	"github.com/naren-chakraview/dim/internal/config"
 )
 
@@ -26,7 +28,32 @@ func ValidateRouteConfig(cfg *config.RouteConfig) error {
 	if err := ValidateSinkTypes(cfg); err != nil {
 		return err
 	}
-	return ValidateSourceTypes(cfg)
+	if err := ValidateSourceTypes(cfg); err != nil {
+		return err
+	}
+	return ValidateFunctionSteps(cfg)
+}
+
+// ValidateFunctionSteps checks the shape of each function step: a name, and an input expression that
+// compiles. Whether the route pins the name is checked when the route is built, by both the file path
+// and the management API.
+func ValidateFunctionSteps(cfg *config.RouteConfig) error {
+	for _, name := range sortedKeys(cfg.Routes) {
+		for i, st := range cfg.Routes[name].Steps {
+			if st.Function == nil {
+				continue
+			}
+			if st.Function.Name == "" {
+				return fmt.Errorf("route %q step %d (function): name is required", name, i)
+			}
+			if st.Function.Input != "" {
+				if _, err := steps.NewTranslateStep(st.Function.Input); err != nil {
+					return fmt.Errorf("route %q step %d (function): input expression: %w", name, i, err)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // ValidateRouteReferences checks what a route names: its source must be defined when the config

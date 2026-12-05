@@ -2,10 +2,12 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,6 +40,32 @@ type reloadState struct {
 	// drains tracks routes removed at runtime whose messages are still finishing.
 	drains  sync.WaitGroup
 	refused map[string]string // route -> version whose refusal has already been logged
+	// pinSigs is each running route's function pins when it was built. A poll that finds the
+	// database resolving a different pin rebuilds the route (R6).
+	pinSigs map[string]string
+}
+
+// pinSignature names the module each function step of a route resolves to right now. It is "" for a
+// route with no function steps and nil store (no database: no pins to change).
+func pinSignature(ctx context.Context, st *pgstore.Store, route string, spec config.RouteSpec) (string, error) {
+	if st == nil {
+		return "", nil
+	}
+	var parts []string
+	for _, step := range spec.Steps {
+		if step.Function == nil {
+			continue
+		}
+		hash, err := st.ResolvePin(ctx, route, step.Function.Name)
+		if errors.Is(err, pgstore.ErrNotPinned) {
+			hash = "unpinned"
+		} else if err != nil {
+			return "", fmt.Errorf("resolve pin for %q: %w", step.Function.Name, err)
+		}
+		parts = append(parts, step.Function.Name+"="+hash)
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ";"), nil
 }
 
 // generation returns a route's generation manager, or nil if the route is not running.
@@ -167,17 +195,34 @@ func (s *reloadState) reconcile(ctx context.Context) {
 		}
 		if s.cfg.Routes[name].RouteVersion != spec.RouteVersion {
 			s.changeRoute(ctx, name, spec)
+			continue
+		}
+		// The same version can still resolve a function to a new module: rebuild the route then.
+		current := s.cfg.Routes[name]
+		sig, err := pinSignature(ctx, s.store, name, current)
+		if err != nil {
+			log.Printf("[WARN] route %q: %v", name, err)
+			continue
+		}
+		if sig != s.pinSigs[name] {
+			s.changeRoute(ctx, name, current)
 		}
 	}
 }
 
 // addRoute starts a route the database has and the daemon does not run.
 func (s *reloadState) addRoute(ctx context.Context, name string, spec config.RouteSpec) {
-	ex, err := s.pipe.AddRoute(name, spec)
+	sig, err := pinSignature(ctx, s.store, name, spec)
 	if err != nil {
 		s.refuse(name, spec.RouteVersion, err)
 		return
 	}
+	ex, err := s.pipe.AddRoute(ctx, name, spec)
+	if err != nil {
+		s.refuse(name, spec.RouteVersion, err)
+		return
+	}
+	s.setPinSig(name, sig)
 	attachViewer(s.viewer, name, ex)
 	s.startExecutor(ctx, name, ex)
 	s.cfg.Routes[name] = spec
@@ -187,10 +232,16 @@ func (s *reloadState) addRoute(ctx context.Context, name string, spec config.Rou
 
 // changeRoute applies a recorded new version to a running route.
 func (s *reloadState) changeRoute(ctx context.Context, name string, spec config.RouteSpec) {
+	sig, err := pinSignature(ctx, s.store, name, spec)
+	if err != nil {
+		s.refuse(name, spec.RouteVersion, err)
+		return
+	}
 	if err := s.takeOver(ctx, name, spec); err != nil {
 		s.refuse(name, spec.RouteVersion, err)
 		return
 	}
+	s.setPinSig(name, sig)
 	delete(s.refused, name)
 	log.Printf("[INFO] route %q changed (version %s)", name, truncateVersion(spec.RouteVersion))
 }
@@ -231,7 +282,7 @@ func (s *reloadState) takeOver(ctx context.Context, name string, spec config.Rou
 		return fmt.Errorf("error_path changed: requires restart")
 	}
 	previous := gm.GetActiveGeneration()
-	newExecutor, err := s.pipe.BuildExecutor(name, spec, previous.Executor.GetOutputChannel(), previous.Executor.GetErrorChannel())
+	newExecutor, err := s.pipe.BuildExecutor(ctx, name, spec, previous.Executor.GetOutputChannel(), previous.Executor.GetErrorChannel())
 	if err != nil {
 		return fmt.Errorf("failed to build executor: %w", err)
 	}
@@ -300,4 +351,12 @@ func sortedRecordNames(m map[string]pgstore.RouteRecord) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// setPinSig records the pins a route was built with. Callers hold mu.
+func (s *reloadState) setPinSig(name, sig string) {
+	if s.pinSigs == nil {
+		s.pinSigs = make(map[string]string)
+	}
+	s.pinSigs[name] = sig
 }

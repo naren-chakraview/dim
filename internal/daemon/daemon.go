@@ -25,6 +25,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
 	"github.com/naren-chakraview/dim/internal/ops"
 	"github.com/naren-chakraview/dim/internal/pgstore"
+	"github.com/naren-chakraview/dim/internal/registry"
 	"github.com/naren-chakraview/dim/internal/sandbox"
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
@@ -206,11 +207,37 @@ func Run(opts Options) error {
 			return store.PutRecord(ctx, pgstore.RecordRow{
 				Route: rec.Route, Schema: rec.Schema, RecordID: rec.RecordID,
 				RouteVersion: rec.RouteVersion, ContractVersion: rec.ContractVersion,
-				Headers: rec.Headers, Body: rec.Body,
+				FunctionHash: rec.FunctionHash,
+				Headers:      rec.Headers, Body: rec.Body,
 				IngestedAt: rec.IngestedAt, ExpiresAt: rec.ExpiresAt,
 			})
 		})
 		go purgeRecordsLoop(ctx, store)
+	}
+
+	// Function steps run in a sandbox whose pins and records come from the instance database. With no
+	// database there is no runtime, and a route with a function step is refused at build.
+	var pinSigs map[string]string
+	if opts.Store != nil {
+		scfg, err := sandbox.ConfigFromEnv(os.Getenv)
+		if err != nil {
+			return fmt.Errorf("function sandbox: %w", err)
+		}
+		eng, err := sandbox.New(ctx, scfg, registry.Source{St: opts.Store}, nil,
+			sandbox.WithRecords(registry.Records{St: opts.Store}))
+		if err != nil {
+			return fmt.Errorf("function sandbox: %w", err)
+		}
+		defer func() { _ = eng.Close(context.Background()) }()
+		ctx = factory.WithFunctions(ctx, registry.Runtime{St: opts.Store, Eng: eng})
+		pinSigs = make(map[string]string, len(opts.Config.Routes))
+		for name, spec := range opts.Config.Routes {
+			sig, err := pinSignature(ctx, opts.Store, name, spec)
+			if err != nil {
+				return fmt.Errorf("route %q: %w", name, err)
+			}
+			pinSigs[name] = sig
+		}
 	}
 
 	pipe, err := factory.BuildRuntimePipeline(ctx, opts.Config, opts.Tracing, opts.Tenants)
@@ -261,6 +288,7 @@ func Run(opts Options) error {
 		store:   opts.Store,
 		exits:   make(chan exitResult, 256),
 		cancels: make(map[*engine.Executor]context.CancelFunc),
+		pinSigs: pinSigs,
 	}
 	for name, gm := range pipe.Gens {
 		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)

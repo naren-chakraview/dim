@@ -17,6 +17,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/pgstore"
+	"github.com/naren-chakraview/dim/internal/steps"
 )
 
 // ValidationError is a document or setting the API refuses. Its text is the same text the file
@@ -75,6 +76,20 @@ func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstor
 	spec, err := ValidateRoute(name, doc)
 	if err != nil {
 		return pgstore.RouteRecord{}, err
+	}
+	// A function step must name a function this route pins. The file path refuses the same case at
+	// build, with the same words, so a route is refused identically wherever it arrives.
+	for _, step := range spec.Steps {
+		if step.Function == nil {
+			continue
+		}
+		_, err := s.store.ResolvePin(ctx, name, step.Function.Name)
+		if errors.Is(err, pgstore.ErrNotPinned) {
+			return pgstore.RouteRecord{}, &ValidationError{Msg: steps.UnpinnedError(name, step.Function.Name).Error()}
+		}
+		if err != nil {
+			return pgstore.RouteRecord{}, fmt.Errorf("check function pins: %w", err)
+		}
 	}
 	return s.store.PutRoute(ctx, name, spec)
 }

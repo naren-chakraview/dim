@@ -66,6 +66,10 @@ type Metadata struct {
 
 	// ObligationFacet tracks authorization obligations applied (M2.5.2)
 	ObligationFacet interface{} `json:"obligation_facet,omitempty"`
+
+	// FunctionHash is the content hash of the last registry function that changed the body. A
+	// function step sets it; it is recorded with the message and never sent to sinks.
+	FunctionHash string
 }
 
 // Principal represents an authenticated identity
