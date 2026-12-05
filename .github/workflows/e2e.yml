@@ -121,6 +121,16 @@ jobs:
           S3_BUCKET: test-bucket
           AWS_DEFAULT_REGION: us-east-1
 
+      - name: Run live sink tests
+        # One live-pipeline test per sink type (file, http, kafka, database, s3, amqp), against the
+        # services above. Without DIM_LIVE_SINKS=1 these skip, so CI must set it to run them.
+        run: |
+          for i in {1..30}; do
+            if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/5433" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          DIM_LIVE_SINKS=1 go test -count=1 -v -timeout 10m -run 'TestLiveSink' ./internal/factory/
+
       - name: Stop services
         if: always()
         run: |
