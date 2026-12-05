@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -193,5 +194,57 @@ func TestAddRouteRefusesASinkThatIsNotRunning(t *testing.T) {
 	_, err = pipe.AddRoute(ctx, "added", config.RouteSpec{From: "in", Auth: "none", Steps: passThrough(), Sinks: []string{"ghost"}})
 	if err == nil || !strings.Contains(err.Error(), `sink "ghost", which is not running`) {
 		t.Fatalf("AddRoute naming a sink not running: err = %v", err)
+	}
+}
+
+// A route that names sinks and keeps records keeps them: the record store is written as the message
+// is delivered to a named sink, so a route with sinks keeps records as one without does.
+func TestRouteWithSinksKeepsRecords(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.RouteConfig{
+		Sources: testSources(dir),
+		Sinks:   mergeSinks(fileSinks(dir, "a", "b"), errorsSink(dir)),
+		Routes: map[string]config.RouteSpec{
+			"r": {From: "in", Auth: "none", Steps: passThrough(), ErrorPath: &config.ErrorPathSpec{Target: "errors"},
+				Sinks: []string{"a", "b"}, Records: &config.RecordsSpec{RetentionDays: 30}},
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var mu sync.Mutex
+	var got []Record
+	ctx = WithRecords(ctx, func(_ context.Context, rec Record) error {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, rec)
+		return nil
+	})
+
+	pipe, err := BuildRuntimePipeline(ctx, cfg, nil, nil)
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	exec := pipe.Gens["r"].GetActiveGeneration().Executor
+	stop := deliver(t, ctx, exec, exec.GetInputChannel(), pipe.Sinks)
+	defer stop()
+	waitLines(t, filepath.Join(dir, "a.jsonl"))
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) == 0 {
+		t.Fatal("route with named sinks kept no record")
+	}
+	if got[0].Route != "r" {
+		t.Fatalf("record route = %q, want r", got[0].Route)
 	}
 }

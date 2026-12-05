@@ -153,3 +153,12 @@ func TestInlineSinkDefinitionsAreSetAsideWithAWarning(t *testing.T) {
 		t.Fatalf("warnings = %q, want one naming route r and inline sink definitions", warnings)
 	}
 }
+
+// A route with no error_path is refused, naming the route and what is missing.
+func TestRouteWithoutErrorPathIsRefused(t *testing.T) {
+	doc := strings.Replace(obsBase, "    error_path:\n      target: out\n", "", 1)
+	_, _, err := LoadRouteConfigBytes([]byte(doc), t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), `route "r": error_path is required`) {
+		t.Fatalf("route without error_path: err = %v, want the required-error_path refusal", err)
+	}
+}

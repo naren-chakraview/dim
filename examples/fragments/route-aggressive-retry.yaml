@@ -10,6 +10,8 @@ $params:
 
 routes:
   payments-aggressive:
+    error_path:
+      target: errors   # the importing file defines the sink named errors
     from: kafka-payments
     auth: required
     steps:

@@ -117,6 +117,9 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 	config.Imports = originalImports
 	config.UnusedImports = unusedImports
 
+	if err := validateRouteErrorPaths(&config); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
 	if err := validateRouteSinkNames(&config); err != nil {
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
@@ -245,6 +248,22 @@ func ValidateRouteSinks(cfg *RouteConfig) error {
 			if _, ok := cfg.Sinks[sink]; !ok {
 				return fmt.Errorf("route %q sends to sink %q, which is not defined under sinks:", name, sink)
 			}
+		}
+	}
+	return nil
+}
+
+// validateRouteErrorPaths refuses a route with no error_path. A failed message needs a sink to go to,
+// and the schema would refuse the route anyway, with a message that does not name the cause.
+func validateRouteErrorPaths(cfg *RouteConfig) error {
+	var names []string
+	for name := range cfg.Routes {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if cfg.Routes[name].ErrorPath == nil {
+			return fmt.Errorf("route %q: error_path is required: name the sink that receives messages the route cannot deliver", name)
 		}
 	}
 	return nil

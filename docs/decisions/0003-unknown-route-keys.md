@@ -91,6 +91,23 @@ the implementation, and each is listed so it can be changed:
 - A route whose `sinks:` holds inline sink definitions, not names, is not refused. The key is set aside
   with a `[WARN]`, and the route delivers to `output`, as it did before `sinks` was read.
 
+## Owner's answers to the open questions (second round)
+
+1. **Inline sink definitions.** "sinks can be nil and behavior defaults to what is happening now; open a
+   new tracking item to make sure this decision can be revisited." Sinks may be unset, and behaviour
+   defaults to today's (the route delivers to `output`). Inline definitions are set aside with a warning.
+   Revisit: tracking issue #143.
+2. **Route OpenLineage.** "they should" (a route should configure OpenLineage). The design is in
+   `design/route-openlineage-design.md` (PR #144, design only). Nothing is implemented yet.
+3. **List-style `routes:` files.** Not yet answered (see below).
+4. **Records with fan-out.** "named sinks should keep records." The record keeper is attached to every
+   sink a route delivers to. The record store keeps one record per route, schema and record ID, so a
+   message delivered to two sinks is still one record.
+5. **`error_path`.** "error_path should not be optional." A route without `error_path` is refused at
+   load, with a message that names the route. The examples that lacked one were given one: `cluster`
+   and `claim-check` got an `errors` sink, `splitter` and `order-processing` use the sink they already
+   had for errors, and the two fragments target `errors`, which the importing file defines.
+
 ## Consequences
 
 - Route keys the loader does not read produce a warning, so a typo such as `retires:` is no longer
@@ -107,27 +124,17 @@ the implementation, and each is listed so it can be changed:
 
 ## Open questions
 
-These are not decided here. Each one needs a decision before the hard refusal can be switched on.
+Each one below needs a decision before the hard refusal can be switched on.
 
-1. **Inline sink definitions in routes.** Seven list-style files and two fragments write `sinks:` as a
-   list of objects (`name`, `type`, `config`). Should a route be able to define its sink inline, or should
-   those documents be rewritten to name sinks defined at the top level?
-2. **`lineage:` blocks.** `examples/order-processing/order-processing.yaml` gives two routes a `lineage:`
-   block with OpenLineage settings (`openlineage`, `on_export_failure`). The loader reads no route key that
-   configures OpenLineage, although `internal/lineage` has an emitter. Should a route configure OpenLineage,
-   or should the block be removed?
-3. **List-style `routes:` blocks.** Seven example files use a list of routes with `name:`, `sources:`,
-   `version:` and inline sinks. The loader refuses them at its typed parse, so their keys never reach the
-   key check, and their warnings do not fire. They should be rewritten in the mapping form, or the format
-   should be supported.
-4. **Records with fan-out.** A route with `records:` that names sinks other than `output` keeps no
-   records for those sinks. Should each named sink keep records, or should records follow only `output`?
-5. **`error_path` is required by the schema, but optional in code.** A route without `error_path` fails
-   schema validation (the struct marshals the missing value as `null`). This is outside this decision, and
-   it stops about ten examples from validating. It must be settled before the sweep can be clean.
-6. **Hard refusal.** The schema does not refuse unknown route keys yet. Once questions 1 to 5 are settled
-   and the sweep is clean, the switch is a one-line schema change (`additionalProperties: false` on the
-   route definition), and the key check is then a refusal.
+1. **Inline sink definitions.** Decided for now (see the owner's answers). Revisit: #143.
+2. **`lineage:` blocks.** Decided that routes should configure OpenLineage. Design: PR #144. The two
+   `lineage:` blocks in `order-processing.yaml` stay until it is implemented.
+3. **List-style `routes:` blocks.** Open. Seven example files use a list of routes, where each route
+   has a `name:` field, a `version:` field, a `sources:` list and inline `sinks:` objects. The loader
+   reads only the mapping form (`routes:` as a map from route name to route). So these files fail at the
+   first parse, and no warning fires for them. Options: rewrite them in the mapping form, or support the
+   list form. Recommended: rewrite them, since the mapping form is what every other example uses.
+4. **Hard refusal.** Not yet. It waits for questions 2 and 3, and for the sweep to be clean.
 
 ## Sweep result at acceptance
 
@@ -135,8 +142,8 @@ These are not decided here. Each one needs a decision before the hard refusal ca
   and the two inline-sink fragments, which are listed as open questions. `TestExamplesIntroduceNoUnknownRouteKeys`
   pins this.
 - **List-style examples:** seven files, not checked (open question 3).
-- **Other validation failures:** most examples fail validation for reasons outside this decision (open
-  question 5, duplicate keys, a `sources:` null, the `$params` fragments). Their exit codes are the same as
+- **Routes missing `error_path`:** none now (decision 5). Examples that lacked one were given one.
+- **Other validation failures:** most examples fail validation for reasons outside this decision (duplicate keys, a `sources:` null, the `$params` fragments). Their exit codes are the same as
   before this change. `examples/cluster/routes-cluster.yaml` validates once an `error_path` is added,
   and `sinks: - output` loads (checked on a temporary copy; the file in the repository is unchanged).
 
@@ -147,11 +154,12 @@ Config (`internal/config`):
 - `TestRouteSinksAreRead`, `TestRouteNamingUndefinedSinkFailsAtLoad`, `TestEmptySinksListIsRefused`,
   `TestDuplicateSinkIsRefused`, `TestSinksLeftOutOfVersionWhenUnset`
 - `TestInlineSinkDefinitionsAreSetAsideWithAWarning`
+- `TestRouteWithoutErrorPathIsRefused`
 - `TestExamplesIntroduceNoUnknownRouteKeys` (the sweep, with the pending questions as an allowlist)
 
 Factory (`internal/factory`):
 - `TestRouteWithSinksDeliversToEachNamedSink`, `TestRouteWithoutSinksDeliversToOutput`,
-  `TestSingleRouteWithSinksDeliversToEachNamedSink`, `TestAddRouteRefusesASinkThatIsNotRunning`
+  `TestSingleRouteWithSinksDeliversToEachNamedSink`, `TestAddRouteRefusesASinkThatIsNotRunning`, `TestRouteWithSinksKeepsRecords`
 
 Daemon (`internal/daemon`):
 - `TestTakeoverRefusesAChangeOfSinks`

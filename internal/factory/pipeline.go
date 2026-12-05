@@ -290,6 +290,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create sink %q: %w", name, err)
 		}
+		attachRecorder(ctx, adapter, cfg)
 		sinks = append(sinks, adapter)
 	}
 
@@ -427,9 +428,9 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 		if err != nil {
 			return nil, fmt.Errorf("failed to create sink %q: %w", name, err)
 		}
-		if name == outputSinkName {
-			attachRecorder(ctx, adapter, cfg)
-		}
+		// Records are kept for every sink a route delivers to. A message delivered to several sinks is
+		// one record: the record store keeps the first write per route, schema and record ID.
+		attachRecorder(ctx, adapter, cfg)
 		sinks = append(sinks, adapter)
 		createdSinks[name] = true
 	}

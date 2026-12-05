@@ -25,6 +25,8 @@ sinks:
 routes:
   # Route 1: Split orders into line items
   split-orders:
+    error_path:
+      target: split-errors
     from: orders
     auth: none
 

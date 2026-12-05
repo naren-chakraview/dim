@@ -169,6 +169,8 @@ routes:
 
   ingest-sftp-orders:
     from: sftp-orders
+    error_path:
+      target: orders-dlq
     auth: none
 
     contracts:
