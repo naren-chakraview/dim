@@ -26,6 +26,10 @@ type S3ExportConfig struct {
 	PathPrefix     string
 	BatchSize      int
 	FlushIntervalS int
+	// Uploader writes each batch. Required.
+	Uploader Uploader
+	// SubjectHash replaces a subject ID in exported records and logs (decision B). Required.
+	SubjectHash func(subject string) string
 }
 
 // PurgeLogReaper manages lifecycle of purge evidence records
@@ -39,6 +43,7 @@ type PurgeLogReaper struct {
 	wg            sync.WaitGroup
 	exportCh      chan *ExportRecord // Queue for S3 export (M2.6.2)
 	exportConfig  *S3ExportConfig    // S3 export configuration (M2.6.2)
+	exported      map[string]bool    // purge event IDs already queued for export this process
 }
 
 // NewPurgeLogReaper creates a new purge log reaper
@@ -54,12 +59,16 @@ func NewPurgeLogReaper(store *Store, ttl, warningLead, tickerCadence time.Durati
 		tickerCadence: tickerCadence,
 		stopCh:        make(chan struct{}),
 		exportCh:      make(chan *ExportRecord, 100),
+		exported:      make(map[string]bool),
 		exportConfig:  exportConfig,
 	}
 }
 
 // Start begins the background evidence reaper and warning scheduler
 func (plr *PurgeLogReaper) Start(ctx context.Context) error {
+	if plr.exportConfig != nil && (plr.exportConfig.Uploader == nil || plr.exportConfig.SubjectHash == nil) {
+		return fmt.Errorf("purge-log export needs an uploader and a subject hash")
+	}
 	ticker := time.NewTicker(plr.tickerCadence)
 
 	// Start export goroutine if configured (M2.6.2)
@@ -90,7 +99,7 @@ func (plr *PurgeLogReaper) Start(ctx context.Context) error {
 				now := time.Now().UTC()
 				warningThreshold := now.Add(plr.warningLead)
 
-				events, err := plr.store.QueryPurgeEvents(ctx, now, warningThreshold)
+				events, err := plr.store.QueryPurgeEventsExpiring(ctx, now, warningThreshold)
 				if err != nil {
 					log.Printf("[WARN] Failed to query purge events: %v", err)
 					continue
@@ -100,10 +109,12 @@ func (plr *PurgeLogReaper) Start(ctx context.Context) error {
 				for _, event := range events {
 					if event.ExpiresAt.Before(now.Add(plr.warningLead)) && event.ExpiresAt.After(now) {
 						daysLeft := int(event.ExpiresAt.Sub(now).Hours() / 24)
-						log.Printf("[WARN] Purge evidence for subject %q expires in %d days (purged_at=%s)", event.SubjectID, daysLeft, event.PurgedAt.Format(time.RFC3339))
+						log.Printf("[WARN] Purge evidence for subject %s expires in %d days (purged_at=%s)", plr.subjectLabel(event.SubjectID), daysLeft, event.PurgedAt.Format(time.RFC3339))
 
-						// Queue for export (M2.6.2)
-						if plr.exportConfig != nil {
+						// Queue for export (M2.6.2). Each event is exported once per process: the warning window spans
+						// many ticks, and an event must not be exported again on every one of them.
+						if plr.exportConfig != nil && !plr.exported[event.ID] {
+							plr.exported[event.ID] = true
 							exportRecord := &ExportRecord{
 								ID:                       event.ID,
 								Route:                    "purge-event",
@@ -112,7 +123,7 @@ func (plr *PurgeLogReaper) Start(ctx context.Context) error {
 								ExpiryWarningTriggeredAt: now,
 								Data: map[string]interface{}{
 									"id":           event.ID,
-									"subject_id":   event.SubjectID,
+									"subject_hash": plr.subjectLabel(event.SubjectID),
 									"event_type":   event.EventType,
 									"purged_count": event.PurgedCount,
 									"reason":       event.Reason,
@@ -123,21 +134,15 @@ func (plr *PurgeLogReaper) Start(ctx context.Context) error {
 							select {
 							case plr.exportCh <- exportRecord:
 							default:
-								log.Printf("[WARN] Export queue full, skipping export for %q", event.SubjectID)
+								log.Printf("[WARN] Export queue full, skipping export for subject %s", plr.subjectLabel(event.SubjectID))
 							}
 						}
 					}
 				}
 
 				// Delete expired evidence
-				expiredEvents, err := plr.store.QueryPurgeEvents(ctx, time.Time{}, now)
-				if err != nil {
-					log.Printf("[WARN] Failed to query expired purge events: %v", err)
-					continue
-				}
-
-				if len(expiredEvents) > 0 {
-					log.Printf("[INFO] Purge log reaper found %d expired evidence records", len(expiredEvents))
+				if err := plr.store.DeleteExpiredPurgeEvents(ctx, now); err != nil {
+					log.Printf("[WARN] Failed to delete expired purge evidence: %v", err)
 				}
 			}
 		}
@@ -216,11 +221,24 @@ func (plr *PurgeLogReaper) exportBatch(ctx context.Context, records []*ExportRec
 	}
 	key := fmt.Sprintf("%s%s/%s-%s-%03d.jsonl", plr.exportConfig.PathPrefix, dateDir, route, now.Format("2006-01-02"), batchNum%1000)
 
-	// Write to S3 (in production, would use S3 adapter here)
-	content := strings.Join(lines, "\n")
-	log.Printf("[INFO] Exporting %d records to s3://%s/%s (%d bytes)", len(lines), plr.exportConfig.Bucket, key, len(content))
-
+	content := strings.Join(lines, "\n") + "\n"
+	if err := plr.exportConfig.Uploader.Put(ctx, key, []byte(content)); err != nil {
+		return fmt.Errorf("export to s3://%s/%s: %w", plr.exportConfig.Bucket, key, err)
+	}
+	log.Printf("[INFO] Exported %d purge evidence records to s3://%s/%s", len(lines), plr.exportConfig.Bucket, key)
 	return nil
+}
+
+// subjectLabel is how a subject appears in logs and exports: its keyed hash. Without a hash
+// function it is redacted, so a raw subject ID never reaches a log line.
+func (plr *PurgeLogReaper) subjectLabel(subject string) string {
+	if subject == "" {
+		return ""
+	}
+	if plr.exportConfig == nil || plr.exportConfig.SubjectHash == nil {
+		return "(redacted)"
+	}
+	return plr.exportConfig.SubjectHash(subject)
 }
 
 // Stop gracefully stops the reaper

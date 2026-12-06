@@ -27,6 +27,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/pgstore"
 	"github.com/naren-chakraview/dim/internal/registry"
 	"github.com/naren-chakraview/dim/internal/sandbox"
+	"github.com/naren-chakraview/dim/internal/secrets"
 	"github.com/naren-chakraview/dim/internal/tenant"
 )
 
@@ -200,6 +201,12 @@ func Run(opts Options) error {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	lin, err := startLineageFromEnv(ctx, secrets.ResolverFromEnv)
+	if err != nil {
+		return err
+	}
+	defer lin.close()
+	ctx = lin.ctx
 	if opts.Store != nil {
 		store := opts.Store
 		ctx = factory.WithState(ctx, func(source string) restsrc.State { return store.Source(source) })

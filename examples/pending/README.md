@@ -8,7 +8,7 @@ can be brought back when the feature lands.
 | --- | --- |
 | `aggregator-example.yaml` | the `aggregate` step (the engine has it; the config schema and factory do not). The file also declares `routes:` twice. |
 | `splitter-example.yaml` | the `split` step (same as above). |
-| `M2_6_PURGE_LOG_EXPORT_EXAMPLE.yaml` | a top-level `purge_log` section, and purge-log auto-export to S3. The route schema has no such key. |
+| `M2_6_PURGE_LOG_EXPORT_EXAMPLE.yaml` | Purge-log export is now configured by daemon environment variables (see `docs/lineage-and-purge-log.md`), not by a `purge_log` section in a route file. This example needs rewriting as a settings example. |
 | `retry-policy-parameterized.yaml` | `$params` and `$ref` fragment references, and a retry step. Not in the spec. |
 | `route-aggressive-retry.yaml`, `route-conservative-retry.yaml` | the `$import`/`$params`/`$ref` mechanism above, `auth: required`, and inline sink definitions. |
 | `order-processing-common-steps.yaml` | top-level `functions:` and `fragments:` sections. The root schema accepts neither. |
