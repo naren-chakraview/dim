@@ -28,10 +28,4 @@ routes:
             retry_count: 0,
             timestamp: $now()
           }'
-    sinks:
-      - name: payment-processor
-        type: http
-        config:
-          url: "https://payment-api.example.com/process"
-          method: POST
-          timeout_sec: 30
+    sinks: [payment-processor]   # the importing file defines this sink at the top level

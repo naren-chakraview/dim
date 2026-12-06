@@ -18,7 +18,6 @@ import (
 var knownPendingWarnings = map[string]bool{}
 
 var warningKey = regexp.MustCompile(`route "([^"]+)": unknown key "([^"]+)"`)
-var inlineKey = regexp.MustCompile(`route "([^"]+)": sinks must be a list of sink names`)
 
 // The example corpus introduces no route key the loader does not read, beyond the pending questions
 // above. The check reads each mapping-style document as raw YAML, so it runs whether or not the
@@ -53,10 +52,8 @@ func TestExamplesIntroduceNoUnknownRouteKeys(t *testing.T) {
 			if _, isList := doc["routes"].([]interface{}); isList {
 				continue
 			}
-			for _, w := range setAsideInlineSinks(doc) {
-				if m := inlineKey.FindStringSubmatch(w); m != nil {
-					seen[rel+"|"+m[1]+"|inline"] = true
-				}
+			if err := refuseInlineSinks(doc); err != nil {
+				t.Errorf("%s: %v", rel, err)
 			}
 			for _, w := range unknownRouteKeyWarnings(doc) {
 				if m := warningKey.FindStringSubmatch(w); m != nil {

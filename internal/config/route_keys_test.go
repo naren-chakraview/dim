@@ -132,25 +132,24 @@ func TestSinksLeftOutOfVersionWhenUnset(t *testing.T) {
 	}
 }
 
-// A route whose sinks are inline definitions, not names, still loads: the key is set aside with a
-// warning and the route delivers to output, as it did before sinks was read. It is not a parse error.
-func TestInlineSinkDefinitionsAreSetAsideWithAWarning(t *testing.T) {
+// A route whose sinks are inline definitions is refused at load, naming the route. The file does not load,
+// so the route cannot silently deliver to output.
+func TestInlineSinkDefinitionsAreRefused(t *testing.T) {
 	doc := strings.Replace(obsBase, "    error_path:\n      target: out\n", "    error_path:\n      target: out\n    sinks:\n      - name: inline\n        type: http\n", 1)
-	cfg, warnings, err := LoadRouteConfigBytes([]byte(doc), t.TempDir())
-	if err != nil {
-		t.Fatalf("route with inline sink definitions did not load: %v", err)
+	_, _, err := LoadRouteConfigBytes([]byte(doc), t.TempDir())
+	if err == nil {
+		t.Fatal("route with inline sink definitions loaded")
 	}
-	if cfg.Routes["r"].Sinks != nil {
-		t.Fatalf("sinks = %v, want none (set aside)", cfg.Routes["r"].Sinks)
+	if !strings.Contains(err.Error(), `route "r"`) || !strings.Contains(err.Error(), "inline sink definitions are refused") {
+		t.Fatalf("error = %v, want it to name route r and the refusal", err)
 	}
-	found := false
-	for _, w := range warnings {
-		if strings.Contains(w, `route "r"`) && strings.Contains(w, "inline sink definitions") {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("warnings = %q, want one naming route r and inline sink definitions", warnings)
+}
+
+// A null sinks means output, as before: it is not refused.
+func TestNullSinksIsNotRefused(t *testing.T) {
+	doc := strings.Replace(obsBase, "    error_path:\n      target: out\n", "    error_path:\n      target: out\n    sinks:\n", 1)
+	if _, _, err := LoadRouteConfigBytes([]byte(doc), t.TempDir()); err != nil {
+		t.Fatalf("null sinks refused: %v", err)
 	}
 }
 

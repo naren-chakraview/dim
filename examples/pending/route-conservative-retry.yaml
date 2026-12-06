@@ -22,9 +22,4 @@ routes:
           expr: 'body.status = "new"'
       - translate:
           expr: '{ order_id: body.id, amount: body.total, timestamp: $now() }'
-    sinks:
-      - name: orders-db
-        type: database
-        config:
-          driver: postgres
-          table: orders_processed
+    sinks: [orders-db]   # the importing file defines this sink at the top level

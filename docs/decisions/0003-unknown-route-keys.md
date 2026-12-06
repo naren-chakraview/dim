@@ -88,7 +88,7 @@ the implementation, and each is listed so it can be changed:
 - A route's sinks cannot change while it runs. The change needs a restart, as an `error_path` change does.
 - A sink's records (the `records:` block) are kept for the `output` sink only. A route that names other
   sinks keeps no records for them (see the open questions).
-- A route whose `sinks:` holds inline sink definitions, not names, is not refused. The key is set aside
+- A route whose `sinks:` holds inline sink definitions, not names, is not refused. *(Superseded by 0006: inline definitions are now refused at load.)* The key is set aside
   with a `[WARN]`, and the route delivers to `output`, as it did before `sinks` was read.
 
 ## Owner's answers to the open questions (second round)
