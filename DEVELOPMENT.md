@@ -129,7 +129,7 @@ Executor (runs DAG stages in order; each stage has a worker pool)
           ├─ Retryable → retry with backoff, then dead-letter
           ├─ Non-retryable → dead-letter immediately
           ├─ Authorization denied → error_path
-          └─ Contract violation → on_violation sink
+          └─ Contract violation → error_path (strict); non-strict marks the message
     ↓
 Sink adapter (writes to Kafka, HTTP, file, etc.)
     ↓

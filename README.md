@@ -404,7 +404,7 @@ See [User Guide — Project structure](USER_GUIDE.md#project-structure-overview)
 - ✅ Role-Based Access Control (RBAC)
 - ✅ Attribute-Based Access Control (ABAC)
 - ✅ Data contracts with JSON Schema validation
-- ✅ Contract violation routing (`on_violation`)
+- 🚧 Contract violations: strict mode routes to `error_path`; non-strict mode marks the message and passes it on. `on_violation` is read but not routed yet
 - ✅ Contract version tracking
 
 ### M0.4: Lineage & Audit

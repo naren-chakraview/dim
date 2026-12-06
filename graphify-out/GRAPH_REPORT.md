@@ -1,7 +1,7 @@
-# Graph Report - strict-route-keys  (2026-12-05)
+# Graph Report - doc-corrections  (2026-12-06)
 
 ## Corpus Check
-- 456 files · ~565,011 words
+- 456 files · ~565,124 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -67,12 +67,12 @@
 10. `Store` - 49 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Parse()` --calls--> `ParseReplayCmd()`  [INFERRED]
-  internal/policy/grant.go → cmd/dimctl/replay.go
-- `Parse()` --calls--> `handleStepConfigChange()`  [INFERRED]
-  internal/policy/grant.go → web/src/App.tsx
-- `split()` --calls--> `formatLabel()`  [INFERRED]
-  cmd/brokerstub/main.go → web/src/hooks/useSchemaForm.ts
+- `ParseReplayCmd()` --calls--> `Parse()`  [INFERRED]
+  cmd/dimctl/replay.go → internal/policy/grant.go
+- `handleStepConfigChange()` --calls--> `Parse()`  [INFERRED]
+  web/src/App.tsx → internal/policy/grant.go
+- `formatLabel()` --calls--> `split()`  [INFERRED]
+  web/src/hooks/useSchemaForm.ts → cmd/brokerstub/main.go
 - `ParseTrust()` --calls--> `split()`  [INFERRED]
   internal/functions/trust.go → cmd/brokerstub/main.go
 - `TestAdmitRefusesAnOversizeModule()` --calls--> `contains()`  [INFERRED]

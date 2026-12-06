@@ -644,16 +644,15 @@ Retry sequence: attempt 1 (fails) → wait 1s → attempt 2 (fails) → wait 2s 
 Optional lineage configuration (audit trail and retention policies).
 
 ```yaml
-lineage:
-  retention_policy: pci         # Static: always use this policy
-  # OR:
-  retention_policy: default
-  retention_policy_expr: 'body.card_number ? "pci" : "default"'  # Dynamic
-  
-  subject_id_expr: 'principal.subject'  # Who was this message for?
+# Top-level keys of the route, not nested under a lineage: key (that nesting is ignored).
+retention_policy: pci                  # A label recorded on each lineage row. See below.
+subject_id_expr: 'principal.subject'   # Who the message was for. Context: body, headers, principal.subject
 ```
 
-Retention policies are defined separately. Export of purge evidence to S3 is configured for the daemon, not per route; see `design/M2_6_PURGE_LOG_AUTO_EXPORT.md`. It is not wired into the daemon yet.
+- **`subject_id_expr`** gives the subject of each lineage row. The daemon stores only a keyed hash of it (see `docs/lineage-and-purge-log.md`).
+- **`retention_policy`** is recorded on each lineage row as a label. It does not set how long a row is kept. For the daemon, rows are kept for `DIM_LINEAGE_RETENTION_DAYS` (default 30).
+- **`retention_policy_expr`** is accepted by the schema but has no effect: its resolver is not wired into the daemon. Open decision: remove it or wire it.
+- Purge evidence export to S3 is configured for the daemon, not per route. See `docs/lineage-and-purge-log.md`.
 
 ---
 
