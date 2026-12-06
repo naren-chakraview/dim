@@ -624,14 +624,9 @@ lineage:
   retention_policy_expr: 'body.card_number ? "pci" : "default"'  # Dynamic
   
   subject_id_expr: 'principal.subject'  # Who was this message for?
-  
-  export:                       # Phase 2 M2.6: auto-export at purge
-    format: jsonl               # default: jsonl
-    s3_bucket: audit-archive
-    s3_prefix: pii-purge/
 ```
 
-Retention policies are defined separately (see `design/M2_6_PURGE_LOG_AUTO_EXPORT.md`).
+Retention policies are defined separately. Export of purge evidence to S3 is configured for the daemon, not per route; see `design/M2_6_PURGE_LOG_AUTO_EXPORT.md`. It is not wired into the daemon yet.
 
 ---
 

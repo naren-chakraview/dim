@@ -24,6 +24,14 @@ type Step interface {
 	Execute(ctx context.Context, msg *Message) (*Message, error)
 }
 
+// FanOutStep is a step that turns one message into several. Each returned message is run through the
+// steps after this one, and each reaches the output (or the error path) on its own. An empty result
+// drops the message. The executor gives each child its own correlation ID, <parent>#<index>, and sets
+// ParentCorrelationID. A FanOutStep is also a Step: its Execute is not used by the executor.
+type FanOutStep interface {
+	ExecuteFanOut(ctx context.Context, msg *Message) ([]*Message, error)
+}
+
 // RetryPolicy defines retry behavior for failed steps
 type RetryPolicy struct {
 	MaxAttempts int // Maximum number of retry attempts (>= 1)
@@ -159,7 +167,7 @@ func NewExecutorWithTenantLimiting(name string, inputCh, outputCh, errorCh *Chan
 	// Normalize retry policy: nil or invalid defaults to no retry
 	normalizedPolicy := normalizeRetryPolicy(retryPolicy)
 
-	return &Executor{
+	e := &Executor{
 		name:            name,
 		inputCh:         inputCh,
 		outputCh:        outputCh,
@@ -173,6 +181,8 @@ func NewExecutorWithTenantLimiting(name string, inputCh, outputCh, errorCh *Chan
 		slotManager:     slotManager,
 		domain:          domain,
 	}
+	e.wireStepHooks()
+	return e
 }
 
 // normalizeRetryPolicy ensures retry policy has valid defaults
@@ -245,6 +255,9 @@ func (e *Executor) Run(ctx context.Context) error {
 
 	// Wait for all workers to finish
 	wg.Wait()
+
+	// Flush what the steps hold (aggregate groups) before the in-flight wait
+	e.drainSteps()
 
 	// After all workers exit, wait for in-flight messages to complete
 	deadline := time.Now().Add(30 * time.Second)
@@ -359,69 +372,71 @@ func (e *Executor) processMessageIteration(ctx context.Context, workerID int, ms
 
 	// Process the message through all steps
 	processStart := time.Now()
-	result, procErr, failedStepIndex := e.processMessageWithErrorTracking(ctx, msg)
-	if e.observer != nil {
-		// A message a filter drops is processed without error, so it counts as success.
-		e.observer.RecordMessage(msg.Metadata.CorrelationID, time.Since(processStart), procErr == nil)
-	}
+	outcomes := e.runSteps(ctx, msg, 0)
 
-	// Close message span with appropriate status
-	if msgSpan != nil {
-		e.tracingProvider.RecordMessageComplete(msgSpan, procErr == nil && result != nil, procErr)
-	}
-
-	// Handle errors
-	if procErr != nil {
-		// If we have an error channel, send a dead-letter envelope
-		if e.errorCh != nil {
-			stepType := "unknown"
-			if failedStepIndex >= 0 && failedStepIndex < len(e.stepNames) {
-				stepType = e.stepNames[failedStepIndex]
-			}
-
-			// Extract retry attempt count and original error
-			retryAttempt := 0
-			actualErr := procErr
-			if see, ok := procErr.(*stepExecutionError); ok {
-				retryAttempt = see.retryAttempt
-				actualErr = see.originalError
-			}
-
-			envelope := NewDeadLetterEnvelopeWithRetryAttempt(msg, actualErr, failedStepIndex, stepType, retryAttempt)
-			// Wrap envelope in a Message for the channel
-			envelopeMsg := &Message{
-				Headers: make(map[string]interface{}),
-				Body:    envelope,
-				Metadata: Metadata{
-					CorrelationID:   msg.Metadata.CorrelationID,
-					IngestedAt:      msg.Metadata.IngestedAt,
-					Route:           msg.Metadata.Route,
-					RouteVersion:    msg.Metadata.RouteVersion,
-					ContractVersion: msg.Metadata.ContractVersion,
-					Stage:           "error_path",
-					Principal:       msg.Metadata.Principal,
-				},
-			}
-
-			if sendErr := e.errorCh.Send(ctx, envelopeMsg); sendErr != nil {
-				log.Printf("[DEBUG] Executor %q worker %d error send failed: %v", e.name, workerID, sendErr)
-				return
+	// A message that fans out is one observed message: it succeeds only if no child failed.
+	succeeded := true
+	delivered := false
+	var firstErr error
+	for _, o := range outcomes {
+		if o.err != nil {
+			succeeded = false
+			if firstErr == nil {
+				firstErr = o.err
 			}
 		}
-		return
+		if o.result != nil {
+			delivered = true
+		}
+	}
+	if e.observer != nil {
+		// A message a filter drops is processed without error, so it counts as success.
+		e.observer.RecordMessage(msg.Metadata.CorrelationID, time.Since(processStart), succeeded)
 	}
 
-	// If a step returned nil (e.g., filter rejection), don't send to output
-	if result == nil {
-		return
+	if msgSpan != nil {
+		e.tracingProvider.RecordMessageComplete(msgSpan, succeeded && delivered, firstErr)
 	}
 
-	// Send successful result to output. ExecutedBy names this route, so a sink that
-	// cannot deliver it can send it to this route's error path (M7.1).
-	result.Metadata.ExecutedBy = e.name
-	if err := e.outputCh.Send(ctx, result); err != nil {
-		log.Printf("[DEBUG] Executor %q worker %d output send failed: %v", e.name, workerID, err)
+	e.deliver(ctx, workerID, outcomes)
+}
+
+// sendDeadLetter sends a failed outcome to the error channel as a dead-letter envelope, when one is configured.
+func (e *Executor) sendDeadLetter(ctx context.Context, workerID int, o stepOutcome) {
+	if e.errorCh == nil {
 		return
+	}
+	stepType := "unknown"
+	if o.failedStep >= 0 && o.failedStep < len(e.stepNames) {
+		stepType = e.stepNames[o.failedStep]
+	}
+
+	// Extract retry attempt count and original error
+	retryAttempt := 0
+	actualErr := o.err
+	if see, ok := o.err.(*stepExecutionError); ok {
+		retryAttempt = see.retryAttempt
+		actualErr = see.originalError
+	}
+
+	in := o.input
+	envelope := NewDeadLetterEnvelopeWithRetryAttempt(in, actualErr, o.failedStep, stepType, retryAttempt)
+	envelopeMsg := &Message{
+		Headers: make(map[string]interface{}),
+		Body:    envelope,
+		Metadata: Metadata{
+			CorrelationID:   in.Metadata.CorrelationID,
+			IngestedAt:      in.Metadata.IngestedAt,
+			Route:           in.Metadata.Route,
+			RouteVersion:    in.Metadata.RouteVersion,
+			ContractVersion: in.Metadata.ContractVersion,
+			Stage:           "error_path",
+			Principal:       in.Metadata.Principal,
+		},
+	}
+
+	if sendErr := e.errorCh.Send(ctx, envelopeMsg); sendErr != nil {
+		log.Printf("[DEBUG] Executor %q worker %d error send failed: %v", e.name, workerID, sendErr)
 	}
 }
 
@@ -443,12 +458,42 @@ func (see *stepExecutionError) Unwrap() error {
 	return see.originalError
 }
 
+// ProcessMessageAll processes one message through all configured steps and returns every message it
+// delivers: one for a plain route, one per child for a fan-out step, none if a step drops it.
+// The first failure is returned as the error.
+func (e *Executor) ProcessMessageAll(ctx context.Context, msg *Message) ([]*Message, error) {
+	var out []*Message
+	var firstErr error
+	for _, o := range e.runSteps(ctx, msg, 0) {
+		if o.err != nil {
+			if firstErr == nil {
+				firstErr = o.err
+			}
+			continue
+		}
+		if o.result != nil {
+			out = append(out, o.result)
+		}
+	}
+	return out, firstErr
+}
+
 // ProcessMessage processes a single message through all configured steps.
 // This is useful for testing individual message processing without running the full loop.
-// Returns the final message (may be nil if a step drops it) or an error if any step fails.
+// Returns the final message (nil if a step drops it) or an error if any step fails.
+// A message that fans out to several outputs is an error here; use ProcessMessageAll.
 func (e *Executor) ProcessMessage(ctx context.Context, msg *Message) (*Message, error) {
-	result, err, _ := e.processMessageWithErrorTracking(ctx, msg)
-	return result, err
+	outs, err := e.ProcessMessageAll(ctx, msg)
+	if err != nil {
+		return nil, err
+	}
+	if len(outs) > 1 {
+		return nil, fmt.Errorf("message produced %d outputs; use ProcessMessageAll", len(outs))
+	}
+	if len(outs) == 0 {
+		return nil, nil
+	}
+	return outs[0], nil
 }
 
 // InFlightCount returns the number of messages currently being processed across all workers.
@@ -485,23 +530,15 @@ func (e *Executor) GetDomain() string {
 	return e.domain
 }
 
-// executeStepWithRetry executes a step with configurable retry logic.
-// On transient errors: retries with exponential backoff
-// On permanent errors: returns immediately (no retry)
-// On success: returns the result
-//
-// Returns:
-// - result: the output message (may be nil if step dropped it)
-// - error: any error that occurred (wrapped with retry attempt count)
-// - retryAttempts: number of retry attempts made (0 if no retry)
-func (e *Executor) executeStepWithRetry(ctx context.Context, step Step, msg *Message) (*Message, error, int) {
-	// Determine max attempts from retry policy
+// retryCall runs call, retrying transient failures as the retry policy allows. It returns the call's
+// value, the final error (a *stepExecutionError unless the context was cancelled), and the retry count.
+func retryCall[T any](e *Executor, ctx context.Context, call func() (T, error)) (T, error, int) {
+	var zero T
 	maxAttempts := 1 // Default: no retry
 	if e.retryPolicy != nil && e.retryPolicy.MaxAttempts > 1 {
 		maxAttempts = e.retryPolicy.MaxAttempts
 	}
 
-	// Get backoff parameters
 	backoffMs := 1000
 	jitterMs := 100
 	if e.retryPolicy != nil {
@@ -512,86 +549,85 @@ func (e *Executor) executeStepWithRetry(ctx context.Context, step Step, msg *Mes
 	var lastErr error
 	var retryAttempts int
 
-	// Try executing the step up to maxAttempts times
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		// Check if context is cancelled before attempting
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err(), retryAttempts
+			return zero, ctx.Err(), retryAttempts
 		default:
 		}
 
-		// Execute the step
-		result, err := step.Execute(ctx, msg)
-
-		// Success: return immediately
+		result, err := call()
 		if err == nil {
 			return result, nil, retryAttempts
 		}
 
-		// Classify the error
 		errType := ClassifyError(err)
-
-		// Log the attempt
 		if attempt > 1 || maxAttempts > 1 {
 			log.Printf("[DEBUG] Executor %q step execution attempt %d/%d failed (error type: %s): %v",
 				e.name, attempt, maxAttempts, errType, err)
 		}
 
-		// If it's a permanent error, don't retry
 		if errType == ErrorTypePermanent {
-			return nil, &stepExecutionError{originalError: err, retryAttempt: retryAttempts}, retryAttempts
+			return zero, &stepExecutionError{originalError: err, retryAttempt: retryAttempts}, retryAttempts
 		}
 
-		// Store the error for potential final return
 		lastErr = err
-
-		// If this is the last attempt, break out of loop
 		if attempt == maxAttempts {
 			break
 		}
 
-		// For transient errors, sleep before retry
 		backoff := CalculateBackoff(attempt, backoffMs, jitterMs)
 		log.Printf("[DEBUG] Executor %q backing off for %v before retry attempt %d/%d",
 			e.name, backoff, attempt+1, maxAttempts)
 
-		// Check context again before sleeping
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err(), retryAttempts
+			return zero, ctx.Err(), retryAttempts
 		case <-time.After(backoff):
 			retryAttempts++
 		}
 	}
 
-	// All attempts exhausted
 	if lastErr == nil {
 		lastErr = fmt.Errorf("step execution failed after %d attempts", maxAttempts)
 	}
-
-	return nil, &stepExecutionError{originalError: lastErr, retryAttempt: retryAttempts}, retryAttempts
+	return zero, &stepExecutionError{originalError: lastErr, retryAttempt: retryAttempts}, retryAttempts
 }
 
-// processMessageWithErrorTracking is the internal implementation that tracks which step failed.
-// Returns (result, error, failedStepIndex).
-// failedStepIndex is -1 if no error, or the 0-based index of the failed step if an error occurred.
-// M0.2.2+: Implements retry logic for transient errors using executeStepWithRetry
-// M0.5.1+: Records step execution spans for distributed tracing
-func (e *Executor) processMessageWithErrorTracking(ctx context.Context, msg *Message) (*Message, error, int) {
+// stepOutcome is the final state of one message that left a step chain. It is delivered (result set),
+// dropped (result and err both nil), or failed (err set, with failedStep the index of the step that failed).
+// input is the message the chain started with: the parent for a plain route, the child for a fan-out child.
+type stepOutcome struct {
+	input      *Message
+	result     *Message
+	err        error
+	failedStep int
+}
+
+// runSteps applies the steps from index start to msg, retrying transient failures. A fan-out step's
+// children each continue through the steps after it, so runSteps returns one outcome per message that
+// leaves the chain, in array order.
+// M0.5.1+: Records step execution spans for distributed tracing.
+func (e *Executor) runSteps(ctx context.Context, msg *Message, start int) []stepOutcome {
 	current := msg
 
-	// Apply each step in sequence
-	for i, step := range e.steps {
+	for i := start; i < len(e.steps); i++ {
+		step := e.steps[i]
 		stepStartTime := time.Now()
 
-		// Execute step with retry logic for transient errors
-		result, err, _ := e.executeStepWithRetry(ctx, step, current)
+		var result *Message
+		var children []*Message
+		var err error
+		fan, isFan := step.(FanOutStep)
+		if isFan {
+			children, err, _ = retryCall(e, ctx, func() ([]*Message, error) { return fan.ExecuteFanOut(ctx, current) })
+		} else {
+			result, err, _ = retryCall(e, ctx, func() (*Message, error) { return step.Execute(ctx, current) })
+		}
 
 		stepDuration := time.Since(stepStartTime)
-		stepSuccess := err == nil && result != nil
+		stepSuccess := err == nil && (result != nil || children != nil)
 
-		// Record step execution span
 		if e.tracingProvider != nil {
 			stepType := "unknown"
 			if i < len(e.stepNames) {
@@ -602,24 +638,37 @@ func (e *Executor) processMessageWithErrorTracking(ctx context.Context, msg *Mes
 		}
 
 		if err != nil {
-			// Preserve stepExecutionError type to maintain retry attempt information
 			if see, ok := err.(*stepExecutionError); ok {
 				see.stepIndex = i
-				return nil, see, i
+				return []stepOutcome{{input: msg, err: see, failedStep: i}}
 			}
-			// For other error types, wrap with context
-			return nil, fmt.Errorf("step %d in executor %q failed: %w", i, e.name, err), i
+			return []stepOutcome{{input: msg, err: fmt.Errorf("step %d in executor %q failed: %w", i, e.name, err), failedStep: i}}
 		}
 
-		// If a step returns nil (e.g., filter rejection), stop processing and return nil
+		if isFan {
+			outcomes := make([]stepOutcome, 0, len(children))
+			for n, child := range children {
+				if child == nil {
+					outcomes = append(outcomes, stepOutcome{input: msg, failedStep: i,
+						err: fmt.Errorf("step %d in executor %q returned a nil fan-out message", i, e.name)})
+					continue
+				}
+				child.Metadata.ParentCorrelationID = current.Metadata.CorrelationID
+				child.Metadata.CorrelationID = fmt.Sprintf("%s#%d", current.Metadata.CorrelationID, n)
+				outcomes = append(outcomes, e.runSteps(ctx, child, i+1)...)
+			}
+			return outcomes
+		}
+
+		// A step that returns nil (e.g., filter rejection) drops the message
 		if result == nil {
-			return nil, nil, -1
+			return []stepOutcome{{input: msg, failedStep: -1}}
 		}
 
 		current = result
 	}
 
-	return current, nil, -1
+	return []stepOutcome{{input: msg, result: current, failedStep: -1}}
 }
 
 // convertPrincipal converts engine.Principal to observability.Principal
