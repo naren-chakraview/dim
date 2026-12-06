@@ -20,12 +20,11 @@ type ViolationInfo struct {
 // route violations to a separate sink or fail the pipeline in strict mode.
 // Contract violations are permanent errors (don't retry).
 type ContractStep struct {
-	contractStore   *config.ContractStore
-	routeName       string
-	contractID      string
-	strict          bool
-	contract        *config.ContractSpec
-	onViolationSink string
+	contractStore *config.ContractStore
+	routeName     string
+	contractID    string
+	strict        bool
+	contract      *config.ContractSpec
 }
 
 // NewContractStep creates a new contract validation step.
@@ -55,13 +54,17 @@ func NewContractStep(contractStore *config.ContractStore, routeName, contractID 
 		return nil, err
 	}
 
+	// on_violation was removed. It would otherwise be kept in the contract's extension map and ignored.
+	if _, ok := contract.Extra["on_violation"]; ok {
+		return nil, fmt.Errorf("contract %q: on_violation was removed and has no effect; strict violations go to error_path, non-strict violations are marked on the message", contractID)
+	}
+
 	return &ContractStep{
-		contractStore:   contractStore,
-		routeName:       routeName,
-		contractID:      contractID,
-		strict:          contract.Strict,
-		contract:        contract,
-		onViolationSink: contract.OnViolation,
+		contractStore: contractStore,
+		routeName:     routeName,
+		contractID:    contractID,
+		strict:        contract.Strict,
+		contract:      contract,
 	}, nil
 }
 
@@ -70,7 +73,7 @@ func NewContractStep(contractStore *config.ContractStore, routeName, contractID 
 //   - (msg with contract_version stamped, nil) if validation passes
 //   - (nil, error) if validation fails in strict mode
 //   - (msg with violation marker, nil) if validation fails in non-strict mode
-//     (caller is responsible for routing to on_violation sink)
+//     (non-strict: the caller routes the marked message)
 func (cs *ContractStep) Execute(ctx context.Context, msg *engine.Message) (*engine.Message, error) {
 	if msg == nil {
 		return nil, nil
@@ -101,16 +104,10 @@ func (cs *ContractStep) Execute(ctx context.Context, msg *engine.Message) (*engi
 		}
 	}
 
-	// Non-strict mode: stamp violation marker and pass through for on_violation routing
-	// Caller is responsible for routing based on onViolationSink
+	// Non-strict mode: stamp the violation marker and pass the message on
 	msg.Metadata.ContractVersion = cs.contract.Version
 	msg.Metadata.ContractViolation = violation
 	return msg, nil
-}
-
-// GetOnViolationSink returns the sink name where violations should be routed
-func (cs *ContractStep) GetOnViolationSink() string {
-	return cs.onViolationSink
 }
 
 // ContractViolationError represents a contract validation error

@@ -509,7 +509,7 @@ sinks:
       subject: orders-valid-value
       version: latest                  # or pin an exact version
       enforce: true
-      on_violation: { to: orders-dlq }
+      # on_violation was removed (see the lineage and contracts docs); strict violations go to error_path
 ```
 
 **Inline** contracts are the simpler, no-infrastructure default — a schema file sits beside the route YAML, versioned in the same repo, the same way a fragment (§6.2) does. **Registry-backed** contracts are the upgrade path for teams that already run, or want to run, a schema registry as shared infrastructure across many domains — appropriate once contract reuse and cross-domain discovery matter more than "get started with nothing running."
