@@ -31,11 +31,10 @@ func setupContractStoreWithPaymentSchema(t *testing.T) *config.ContractStore {
 	}
 
 	contract := config.ContractSpec{
-		ID:          "payment-schema",
-		Version:     "1.0.0",
-		Schema:      schema,
-		OnViolation: "payment-dlq",
-		Strict:      false,
+		ID:      "payment-schema",
+		Version: "1.0.0",
+		Schema:  schema,
+		Strict:  false,
 	}
 
 	err := store.LoadContracts("payment-processor", []config.ContractSpec{contract})
@@ -61,11 +60,10 @@ func setupContractStoreWithStrictContract(t *testing.T) *config.ContractStore {
 	}
 
 	contract := config.ContractSpec{
-		ID:          "strict-contract",
-		Version:     "2.0.0",
-		Schema:      schema,
-		OnViolation: "error-dlq",
-		Strict:      true,
+		ID:      "strict-contract",
+		Version: "2.0.0",
+		Schema:  schema,
+		Strict:  true,
 	}
 
 	err := store.LoadContracts("strict-route", []config.ContractSpec{contract})
@@ -453,17 +451,16 @@ func TestContractStepNilMessage(t *testing.T) {
 	}
 }
 
-// Test14: OnViolationSink retrieval
-func TestContractStepOnViolationSink(t *testing.T) {
+// on_violation was removed: a contract that still sets it is refused, not silently ignored.
+func TestContractStepRefusesOnViolation(t *testing.T) {
 	store := setupContractStoreWithPaymentSchema(t)
-	step, err := NewContractStep(store, "payment-processor", "payment-schema")
+	c, err := store.GetContractByID("payment-processor", "payment-schema")
 	if err != nil {
-		t.Fatalf("NewContractStep failed: %v", err)
+		t.Fatal(err)
 	}
-
-	sink := step.GetOnViolationSink()
-	if sink != "payment-dlq" {
-		t.Errorf("Expected on_violation sink 'payment-dlq', got %q", sink)
+	c.Extra = map[string]interface{}{"on_violation": "payment-dlq"}
+	if _, err := NewContractStep(store, "payment-processor", "payment-schema"); err == nil {
+		t.Fatal("contract with on_violation was accepted")
 	}
 }
 

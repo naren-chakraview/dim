@@ -2,8 +2,7 @@
 #
 # This example demonstrates the complete data contract enforcement system:
 # - M0.3.5: Load inline JSON Schema contracts at startup
-# - M0.3.6: Validate payloads and classify violations. Strict mode routes to error_path; non-strict marks the
-#   message. on_violation routing is not implemented yet: the key is read, nothing routes on it
+# - M0.3.6: Validate payloads and classify violations. Strict mode routes to error_path; non-strict marks the message
 # - M0.3.7: Stamp contract_version on message metadata and lineage records
 #
 # Data contracts enforce schema compliance on incoming messages, either failing
@@ -75,9 +74,7 @@ routes:
             },
             "additionalProperties": false
           }
-        # Route violations to payment-dlq for non-strict processing
-        on_violation: payment-dlq
-        # Strict mode: if false (default), the message is marked and passes on (on_violation is not routed yet)
+        # Strict mode: if false (default), the message is marked and passes on
         # If true, violations cause pipeline failure with error path routing
         strict: false
 
@@ -113,7 +110,6 @@ routes:
               }
             }
           }
-        on_violation: payment-error-sink
         # Strict mode: reject non-conforming messages with error
         strict: true
 
@@ -182,7 +178,6 @@ routes:
               "amount": {"type": "number"}
             }
           }
-        on_violation: audit-violations-dlq
         strict: false
 
     steps:
@@ -227,8 +222,7 @@ routes:
 #   → Contract Step (validates) ✗
 #   → Stamp violation marker
 #   → Continue through steps (with violation marker)
-#   → violation marker stays on the message (on_violation routing is not implemented yet)
-#   → Payment DLQ Sink (not reached by this route's non-strict path yet)
+#   → violation marker stays on the message and it passes on
 #   → Lineage includes contract_version + violation reason
 #
 # ❌ STRICT VIOLATION PATH (Non-Conforming - Strict):

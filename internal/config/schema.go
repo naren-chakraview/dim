@@ -214,7 +214,6 @@ type ContractSpec struct {
 	Schema          interface{}            `yaml:"schema" json:"schema"`                     // JSON Schema (can be YAML object or JSON string) — inline contract
 	Registry        *RegistryRefSpec       `yaml:"registry" json:"registry,omitempty"`       // registry-backed contract reference (R18.3)
 	ContractVersion string                 `yaml:"contract_version" json:"contract_version"` // resolved version tag (R18.3): "sha256:..." for inline, "apicurio:group:subject:version" for registry
-	OnViolation     string                 `yaml:"on_violation" json:"on_violation"`         // sink name or route for violations
 	Strict          bool                   `yaml:"strict,omitempty" json:"strict,omitempty"` // fail pipeline on violation? (default: false)
 	Extra           map[string]interface{} `yaml:",inline" json:"-"`                         // extensibility
 }

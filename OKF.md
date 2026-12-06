@@ -141,7 +141,7 @@ A living document for tracking business intent, architectural decisions, concurr
 1. **Retryable** (timeout, 5xx): retry with backoff, then dead-letter
 2. **Non-retryable** (4xx, malformed input): no retry, straight to dead-letter
 3. **Authorization denied** (`authorize` step): no retry, goes to the route's `error_path`
-4. **Contract violation** (schema mismatch): no retry; strict mode routes to `error_path`, non-strict passes the message on marked. `on_violation` routing is not implemented yet
+4. **Contract violation** (schema mismatch): no retry; strict mode routes to `error_path`, non-strict passes the message on marked
 
 **Rationale:**
 - Each type needs different handling (retry vs. no-retry)
