@@ -341,7 +341,7 @@ func (s *Store) QueryByRoute(ctx context.Context, routeName string, since, until
 	ORDER BY created_at ASC
 	`
 
-	rows, err := s.db.QueryContext(ctx, query, routeName, since, until)
+	rows, err := s.db.QueryContext(ctx, query, routeName, since.UTC(), until.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +403,7 @@ func (s *Store) QueryExpiredRecords(ctx context.Context, until time.Time) ([]Lin
 	ORDER BY expires_at ASC
 	`
 
-	rows, err := s.db.QueryContext(ctx, query, until)
+	rows, err := s.db.QueryContext(ctx, query, until.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +484,7 @@ func (s *Store) QueryPurgeEvents(ctx context.Context, since, until time.Time) ([
 	ORDER BY purged_at ASC
 	`
 
-	rows, err := s.db.QueryContext(ctx, query, since, until)
+	rows, err := s.db.QueryContext(ctx, query, since.UTC(), until.UTC())
 	if err != nil {
 		return nil, err
 	}
