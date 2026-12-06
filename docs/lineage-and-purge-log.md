@@ -14,7 +14,8 @@ Both are off unless the instance sets `DIM_LINEAGE_PATH`. The design and decisio
 | `DIM_LINEAGE_PATH` | Path of the lineage store (a local SQLite file, one per instance). Unset: lineage is off. | unset |
 | `DIM_LINEAGE_DOMAIN` | Secret domain the subject-hash key is read from. Required with `DIM_LINEAGE_PATH`. | unset |
 | `DIM_LINEAGE_KEY_SECRET` | Name of the secret holding the subject-hash key. Required with `DIM_LINEAGE_PATH`. | unset |
-| `DIM_LINEAGE_RETENTION_DAYS` | How long a metadata row is kept. | 30 |
+| `DIM_LINEAGE_RETENTION_DAYS` | How long a metadata row is kept under the `default` policy. | 30 |
+| `DIM_LINEAGE_RETENTION_POLICIES` | Named windows for routes, as `name=days` pairs, for example `pci=365,short-term=7`. A route selects one with `retention_policy` or `retention_policy_expr`. | unset |
 | `DIM_PURGE_LOG_S3_BUCKET` | Bucket that purge evidence is exported to. Setting it turns the export on. Requires `DIM_LINEAGE_PATH`. | unset |
 | `DIM_PURGE_LOG_DOMAIN` | Secret domain the export credentials are read from. Required with the bucket. | unset |
 | `DIM_PURGE_LOG_S3_SECRET` | Name of the secret holding the export credentials. Required with the bucket. | unset |
@@ -67,5 +68,7 @@ should tolerate duplicates, keyed by `id`.
   the daemon starts.
 - **A lineage write failure is logged, not retried.** The message is delivered, and its row is missing. The log
   line reads "record not kept", the same message used for records.
-- **The retention policy name does not change the duration.** Every metadata row uses
-  `DIM_LINEAGE_RETENTION_DAYS`.
+- **A route's policy name that is not configured keeps its rows for the `default` window**, and the daemon logs a
+  warning once for that name. A typo therefore keeps rows for 30 days, not for the window the name was meant to
+  give. A route whose `retention_policy_expr` does not give a string keeps nothing, and its record write is logged
+  as not kept.

@@ -645,13 +645,15 @@ Optional lineage configuration (audit trail and retention policies).
 
 ```yaml
 # Top-level keys of the route, not nested under a lineage: key (that nesting is ignored).
-retention_policy: pci                  # A label recorded on each lineage row. See below.
+retention_policy: pci                  # A named window, below. Or use retention_policy_expr, not both.
+# retention_policy_expr: 'body.card_number ? "pci" : "default"'   # The name is chosen per message
 subject_id_expr: 'principal.subject'   # Who the message was for. Context: body, headers, principal.subject
 ```
 
 - **`subject_id_expr`** gives the subject of each lineage row. The daemon stores only a keyed hash of it (see `docs/lineage-and-purge-log.md`).
-- **`retention_policy`** is recorded on each lineage row as a label. It does not set how long a row is kept. For the daemon, rows are kept for `DIM_LINEAGE_RETENTION_DAYS` (default 30).
-- **`retention_policy_expr`** is accepted by the schema but has no effect: its resolver is not wired into the daemon. Open decision: remove it or wire it.
+- **`retention_policy`** names the window a row is kept for. The daemon sets the windows: `default` is `DIM_LINEAGE_RETENTION_DAYS` (30 unless set), and other names come from `DIM_LINEAGE_RETENTION_POLICIES`, for example `pci=365`.
+- **`retention_policy_expr`** gives that name for each message. Its context is the same as `subject_id_expr`: `body`, `headers` and `principal.subject`. It must yield a string. A route cannot set both keys.
+- A name that is not configured keeps the row for the `default` window, with a warning. See `docs/lineage-and-purge-log.md`.
 - Purge evidence export to S3 is configured for the daemon, not per route. See `docs/lineage-and-purge-log.md`.
 
 ---
