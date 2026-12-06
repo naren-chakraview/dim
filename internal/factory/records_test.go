@@ -32,7 +32,7 @@ func deliverOne(t *testing.T, ctx context.Context, cfg *config.RouteConfig, msg 
 		return nil
 	})
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	attachRecorder(ctx, cs, cfg)
+	_ = attachDelivery(ctx, cs, cfg)
 	cs.deliver(ctx, msg)
 	return got
 }
@@ -78,7 +78,7 @@ func TestRouteWithoutRecordsBlockKeepsNothing(t *testing.T) {
 // instance-database feature, and a local build has none.
 func TestNoWriterMeansNothingKept(t *testing.T) {
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	attachRecorder(context.Background(), cs, recordsConfig(30))
+	_ = attachDelivery(context.Background(), cs, recordsConfig(30))
 	if cs.onDelivered != nil {
 		t.Fatal("recorder attached without a record writer")
 	}
@@ -95,7 +95,7 @@ func TestRecordWriteFailureDoesNotFailDelivery(t *testing.T) {
 		delivered++
 		return nil
 	}}
-	attachRecorder(ctx, cs, recordsConfig(30))
+	_ = attachDelivery(ctx, cs, recordsConfig(30))
 	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{}, "invoices", "rv-1"))
 	if delivered != 1 {
 		t.Fatalf("delivered = %d, want 1", delivered)
@@ -128,7 +128,7 @@ func TestFileSinkRouteKeepsRecords(t *testing.T) {
 		got = append(got, rec)
 		return nil
 	})
-	attachRecorder(ctx, adapter, recordsConfig(30))
+	_ = attachDelivery(ctx, adapter, recordsConfig(30))
 	if err := adapter.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

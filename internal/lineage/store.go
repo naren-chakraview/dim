@@ -185,6 +185,25 @@ func (s *Store) executeWrite(req writeRequest) error {
 	case "delete_by_subject":
 		return s.deleteBySubjectDB(req.data["subject_id"].(string))
 
+	case "insert_lineage_metadata":
+		return s.insertLineageMetadata(
+			req.data["id"].(string),
+			req.data["route_name"].(string),
+			req.data["subject_hash"].(string),
+			req.data["route_version"].(string),
+			req.data["contract_version"].(string),
+			req.data["retention_policy"].(string),
+			req.data["created_at"].(time.Time),
+			req.data["processed_at"].(time.Time),
+			req.data["expires_at"].(time.Time),
+		)
+
+	case "delete_expired_lineage":
+		return s.deleteExpired("lineage_records", req.data["now"].(time.Time))
+
+	case "delete_expired_purge_events":
+		return s.deleteExpired("purge_events", req.data["now"].(time.Time))
+
 	case "insert_purge_event":
 		return s.insertPurgeEventDB(
 			req.data["id"].(string),
@@ -199,6 +218,84 @@ func (s *Store) executeWrite(req writeRequest) error {
 	default:
 		return fmt.Errorf("unknown write operation: %s", req.op)
 	}
+}
+
+// MetadataRecord is one delivered message as lineage keeps it: where the message came from, and the
+// hash of its subject. It holds no body and no headers.
+type MetadataRecord struct {
+	ID              string // the correlation ID
+	Route           string
+	RouteVersion    string
+	ContractVersion string
+	RetentionPolicy string
+	SubjectHash     string // "" when the message has no subject
+	IngestedAt      time.Time
+	ExpiresAt       time.Time
+}
+
+// RecordLineageMetadata stores one metadata row. A message delivered to several sinks produces the same row
+// more than once; the first write stands (the ID is the primary key).
+func (s *Store) RecordLineageMetadata(ctx context.Context, rec MetadataRecord) error {
+	req := writeRequest{
+		op: "insert_lineage_metadata",
+		data: map[string]interface{}{
+			"id":               rec.ID,
+			"route_name":       rec.Route,
+			"subject_hash":     rec.SubjectHash,
+			"route_version":    rec.RouteVersion,
+			"contract_version": rec.ContractVersion,
+			"retention_policy": rec.RetentionPolicy,
+			"created_at":       rec.IngestedAt.UTC(),
+			"processed_at":     time.Now().UTC(),
+			"expires_at":       rec.ExpiresAt.UTC(),
+		},
+		respCh: make(chan error, 1),
+	}
+	select {
+	case s.writeQ <- req:
+		return <-req.respCh
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// insertLineageMetadata inserts a metadata row, ignoring one whose ID is already kept.
+func (s *Store) insertLineageMetadata(id, routeName, subjectHash, routeVersion, contractVersion, retentionPolicy string, createdAt, processedAt, expiresAt time.Time) error {
+	query := `
+	INSERT OR IGNORE INTO lineage_records (
+		id, route_name, subject_id, message_body, message_headers, metadata,
+		route_version, contract_version, principal, retention_policy,
+		created_at, processed_at, expires_at
+	) VALUES (?, ?, ?, '', '', '{}', ?, ?, '', ?, ?, ?, ?)
+	`
+	_, err := s.db.Exec(query, id, routeName, subjectHash, routeVersion, contractVersion, retentionPolicy, createdAt, processedAt, expiresAt)
+	return err
+}
+
+// DeleteExpiredLineage removes lineage rows whose expiry has passed.
+func (s *Store) DeleteExpiredLineage(ctx context.Context, now time.Time) error {
+	return s.writeExpiry(ctx, "delete_expired_lineage", now)
+}
+
+// DeleteExpiredPurgeEvents removes purge evidence whose expiry has passed.
+func (s *Store) DeleteExpiredPurgeEvents(ctx context.Context, now time.Time) error {
+	return s.writeExpiry(ctx, "delete_expired_purge_events", now)
+}
+
+func (s *Store) writeExpiry(ctx context.Context, op string, now time.Time) error {
+	req := writeRequest{op: op, data: map[string]interface{}{"now": now.UTC()}, respCh: make(chan error, 1)}
+	select {
+	case s.writeQ <- req:
+		return <-req.respCh
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// deleteExpired removes the rows of table whose expires_at is before now. Both tables store UTC times.
+func (s *Store) deleteExpired(table string, now time.Time) error {
+	_, err := s.db.Exec("DELETE FROM "+table+" WHERE expires_at < ?", now)
+	return err
 }
 
 // insertLineage performs the actual insert
@@ -426,7 +523,7 @@ func (s *Store) RecordPurgeEvent(ctx context.Context, eventID, eventType, subjec
 			"purged_count": purgedCount,
 			"reason":       reason,
 			"purged_at":    time.Now().UTC(),
-			"expires_at":   expiresAt,
+			"expires_at":   expiresAt.UTC(), // stored and compared in UTC: a local offset breaks the expiry deletes
 		},
 		respCh: make(chan error, 1),
 	}
@@ -440,6 +537,32 @@ func (s *Store) RecordPurgeEvent(ctx context.Context, eventID, eventType, subjec
 }
 
 // QueryPurgeEvents queries purge events within a time range
+// QueryPurgeEventsExpiring returns purge evidence whose expiry falls in (after, before], oldest expiry first.
+// The purge-log warning uses it to find evidence close to expiring.
+func (s *Store) QueryPurgeEventsExpiring(ctx context.Context, after, before time.Time) ([]PurgeEvent, error) {
+	query := `
+	SELECT id, event_type, subject_id, purged_count, reason, purged_at, expires_at
+	FROM purge_events
+	WHERE expires_at > ? AND expires_at <= ?
+	ORDER BY expires_at ASC
+	`
+	rows, err := s.db.QueryContext(ctx, query, after.UTC(), before.UTC())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []PurgeEvent
+	for rows.Next() {
+		var e PurgeEvent
+		if err := rows.Scan(&e.ID, &e.EventType, &e.SubjectID, &e.PurgedCount, &e.Reason, &e.PurgedAt, &e.ExpiresAt); err != nil {
+			return nil, err
+		}
+		events = append(events, e)
+	}
+	return events, rows.Err()
+}
+
 func (s *Store) QueryPurgeEvents(ctx context.Context, since, until time.Time) ([]PurgeEvent, error) {
 	query := `
 	SELECT id, event_type, subject_id, purged_count, reason, purged_at, expires_at
