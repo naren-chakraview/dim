@@ -61,7 +61,7 @@ func TestPurgeBySubject(t *testing.T) {
 
 	// Just test the purge function with minimal setup
 	// The main functionality test is that purge records an event and calls delete
-	opts := PurgeOpts{SubjectID: "test-subject"}
+	opts := PurgeOpts{SubjectID: "test-subject", SubjectKey: []byte("test-key")}
 	_, err = Purge(ctx, store, opts)
 	if err != nil && err.Error() != "sql: no rows in result set" {
 		t.Fatalf("Purge failed: %v", err)
@@ -89,7 +89,7 @@ func TestPurgeEventRecorded(t *testing.T) {
 		created_at, processed_at, expires_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
-		"msg-1", "route", "subj-123", "body", "headers", "metadata",
+		"msg-1", "route", SubjectHash([]byte("test-key"), "subj-123"), "body", "headers", "metadata",
 		"v1", "", "user", "default",
 		now, now, now.Add(30*24*time.Hour),
 	)
@@ -98,7 +98,7 @@ func TestPurgeEventRecorded(t *testing.T) {
 	}
 
 	// Purge and verify event is recorded
-	opts := PurgeOpts{SubjectID: "subj-123"}
+	opts := PurgeOpts{SubjectID: "subj-123", SubjectKey: []byte("test-key")}
 	count, err := Purge(ctx, store, opts)
 	if err != nil {
 		t.Fatalf("Purge failed: %v", err)
@@ -122,8 +122,8 @@ func TestPurgeEventRecorded(t *testing.T) {
 		t.Errorf("Expected event type 'manual_purge', got %q", events[0].EventType)
 	}
 
-	if events[0].SubjectID != "subj-123" {
-		t.Errorf("Expected subject 'subj-123', got %q", events[0].SubjectID)
+	if want := SubjectHash([]byte("test-key"), "subj-123"); events[0].SubjectID != want {
+		t.Errorf("Expected the subject hash %q, got %q", want, events[0].SubjectID)
 	}
 
 	if events[0].PurgedCount != 1 {

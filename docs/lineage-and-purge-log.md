@@ -62,8 +62,9 @@ should tolerate duplicates, keyed by `id`.
 
 - **One store per instance.** Purge evidence is not shared between instances (decision A, to be revisited with
   clustered mode).
-- **Manual purges store raw subject IDs.** `dimctl lineage purge` records the subject ID as given in its purge
-  event, because the CLI does not hold the key. Exports hash it; the local table does not. Open decision.
+- **Manual purges use the same key.** `dimctl lineage purge --subject` matches and records the keyed hash, so it
+  needs `DIM_LINEAGE_DOMAIN` and `DIM_LINEAGE_KEY_SECRET`. Purge events written before this change are hashed when
+  the daemon starts.
 - **A lineage write failure is logged, not retried.** The message is delivered, and its row is missing. The log
   line reads "record not kept", the same message used for records.
 - **The retention policy name does not change the duration.** Every metadata row uses

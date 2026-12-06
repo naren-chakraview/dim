@@ -223,29 +223,22 @@ dimctl lineage export [options]
 
 #### `lineage purge`
 
-Manually purge lineage records (beyond retention policy).
+Delete the lineage rows of one subject, and record a purge event.
 
 ```bash
-dimctl lineage purge [options]
+dimctl lineage purge --subject <id> [--db <path>]
 ```
 
 **Options:**
-- `--route <name>` — Purge from this route
-- `--before <date>` — Delete records before this date (required)
-- `--reason <text>` — Reason for purge (for audit trail)
-- `--dry-run` — Show what would be deleted without deleting
-- `--auto-export` — Export to S3 before deleting (if configured)
+- `--subject <id>` — Subject to purge (required). Rows are matched by the keyed hash of the subject, so the command needs the same key the daemon uses: set `DIM_LINEAGE_DOMAIN` and `DIM_LINEAGE_KEY_SECRET`, and make the secret resolvable. Without the key the command fails and deletes nothing.
+- `--db <path>` — Lineage database (default `./lineage.db`; the daemon's is `DIM_LINEAGE_PATH`)
+
+Bulk purge by route or date is not implemented yet: the command refuses without `--subject`.
 
 **Example:**
 ```bash
-# Preview what would be deleted
-./dimctl lineage purge --before 2023-01-01 --dry-run
-
-# Purge with reason
-./dimctl lineage purge --before 2023-01-01 --reason "GDPR right to be forgotten" --auto-export
-
-# Verify purge evidence
-./dimctl lineage query --route payment-processing --since 2023-01-01 --limit 10
+DIM_LINEAGE_DOMAIN=payments DIM_LINEAGE_KEY_SECRET=lineage-key \
+  dimctl lineage purge --subject cust-48213 --db /var/lib/dim/lineage.db
 ```
 
 ---

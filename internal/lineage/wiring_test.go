@@ -120,10 +120,10 @@ func TestReaperExportsEachEventOnceWithHashedSubject(t *testing.T) {
 	up := &recordingUploader{}
 	cfg := &S3ExportConfig{
 		Bucket: "audit", PathPrefix: "purge/", BatchSize: 1, FlushIntervalS: 1,
-		Uploader:    up,
-		SubjectHash: func(subject string) string { return SubjectHash(key, subject) },
+		Uploader: up,
 	}
-	if err := s.RecordPurgeEvent(ctx, "p1", "manual_purge", "alice", "gdpr", 3, time.Now().Add(3*24*time.Hour)); err != nil {
+	// Purge stores the hash of the subject, so the event holds the hash.
+	if err := s.RecordPurgeEvent(ctx, "p1", "manual_purge", SubjectHash(key, "alice"), "gdpr", 3, time.Now().Add(3*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 

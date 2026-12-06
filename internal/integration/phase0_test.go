@@ -492,23 +492,25 @@ func TestPhase0LineageIntegration(t *testing.T) {
 		}
 	})
 
+	// The subject-hash key the purge hashes with; records are stored under the same hash.
+	purgeKey := []byte("integration-subject-key")
+
 	// Test scenario C: Purge with evidence
 	t.Run("PurgeWithEvidence", func(t *testing.T) {
 		// Create a record to purge
 		msg := engine.NewMessage(map[string]interface{}{"amount": 300}, "payment", "v1")
-		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: "user-125", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
+		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: lineage.SubjectHash(purgeKey, "user-125"), IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
 			t.Fatalf("RecordLineageMetadata failed: %v", err)
 		}
 
 		// Purge it using the lineage purge function
-		purgeOpts := lineage.PurgeOpts{SubjectID: "user-125"}
+		purgeOpts := lineage.PurgeOpts{SubjectID: "user-125", SubjectKey: purgeKey}
 		purgedCount, err := lineage.Purge(ctx, store, purgeOpts)
 		if err != nil {
-			t.Logf("Purge returned error: %v (acceptable if not fully implemented)", err)
-		} else {
-			if purgedCount > 0 {
-				t.Logf("✓ Purge deleted %d records", purgedCount)
-			}
+			t.Fatalf("Purge failed: %v", err)
+		}
+		if purgedCount != 1 {
+			t.Errorf("Purge deleted %d records, want 1", purgedCount)
 		}
 	})
 

@@ -155,7 +155,6 @@ func TestPurgeLogExportOnExpiry(t *testing.T) {
 		BatchSize:      10,
 		FlushIntervalS: 5,
 		Uploader:       &recordingUploader{},
-		SubjectHash:    func(subject string) string { return "h:" + subject },
 	}
 
 	reaper := NewPurgeLogReaper(
