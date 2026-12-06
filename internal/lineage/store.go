@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -195,6 +196,9 @@ func (s *Store) executeWrite(req writeRequest) error {
 		}
 		_, err := s.db.Exec("DELETE FROM purge_exports WHERE event_id NOT IN (SELECT id FROM purge_events)")
 		return err
+
+	case "rehash_purge_subjects":
+		return s.rehashPurgeSubjectsDB(req.data["moves"].([]purgeSubjectMove))
 
 	case "mark_purge_exported":
 		ids := req.data["ids"].([]string)
@@ -560,4 +564,88 @@ func (s *Store) IsPurgeExported(ctx context.Context, eventID string) (bool, erro
 		return false, err
 	}
 	return n > 0, nil
+}
+
+// purgeSubjectMove is one purge event whose stored subject is a raw ID, to be rewritten as its hash.
+type purgeSubjectMove struct {
+	oldID, newID, newSubject string
+}
+
+// isSubjectHash reports whether s has the shape of a SubjectHash: 64 lower-case hex digits.
+func isSubjectHash(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for _, c := range s {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+// RehashPurgeSubjects rewrites purge events stored before subjects were hashed. A stored subject that is not a
+// hash is replaced by its keyed hash, and an event ID that ends in the raw subject is rewritten to end in the
+// hash. Export marks follow their events. It returns how many events it rewrote, and is safe to run again.
+func (s *Store) RehashPurgeSubjects(ctx context.Context, key []byte) (int, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id, subject_id FROM purge_events WHERE subject_id IS NOT NULL AND subject_id != ''")
+	if err != nil {
+		return 0, err
+	}
+	var moves []purgeSubjectMove
+	for rows.Next() {
+		var id, subject string
+		if err := rows.Scan(&id, &subject); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if isSubjectHash(subject) {
+			continue
+		}
+		hash := SubjectHash(key, subject)
+		newID := id
+		// purge-<unix-nanos>-<subject>: replace the trailing raw subject, keep the rest
+		if strings.HasPrefix(id, "purge-") && strings.HasSuffix(id, "-"+subject) {
+			newID = strings.TrimSuffix(id, subject) + hash
+		}
+		moves = append(moves, purgeSubjectMove{oldID: id, newID: newID, newSubject: hash})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err
+	}
+	rows.Close()
+	if len(moves) == 0 {
+		return 0, nil
+	}
+
+	req := writeRequest{op: "rehash_purge_subjects", data: map[string]interface{}{"moves": moves}, respCh: make(chan error, 1)}
+	select {
+	case s.writeQ <- req:
+		if err := <-req.respCh; err != nil {
+			return 0, err
+		}
+		return len(moves), nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+
+func (s *Store) rehashPurgeSubjectsDB(moves []purgeSubjectMove) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, m := range moves {
+		if m.oldID != m.newID {
+			if _, err := tx.Exec("UPDATE purge_exports SET event_id = ? WHERE event_id = ?", m.newID, m.oldID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec("UPDATE purge_events SET id = ?, subject_id = ? WHERE id = ?", m.newID, m.newSubject, m.oldID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

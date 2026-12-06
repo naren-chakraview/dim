@@ -13,6 +13,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/lineage"
 	"github.com/naren-chakraview/dim/internal/observability"
+	"github.com/naren-chakraview/dim/internal/secrets"
 	"github.com/naren-chakraview/dim/internal/testing"
 	"github.com/naren-chakraview/dim/internal/validation"
 	"github.com/spf13/cobra"
@@ -277,7 +278,17 @@ var lineagePurgeCmd = &cobra.Command{
 			return fmt.Errorf("--subject is required for purge")
 		}
 
-		opts := lineage.PurgeOpts{SubjectID: subjectID}
+		// The store holds keyed hashes of subject IDs, so the purge needs the same key the daemon uses.
+		resolver, err := secrets.ResolverFromEnv(ctx)
+		if err != nil {
+			return fmt.Errorf("subject-hash key: %w", err)
+		}
+		key, err := lineage.LoadSubjectKey(resolver, os.Getenv(lineage.KeyDomainEnv), os.Getenv(lineage.KeySecretEnv))
+		if err != nil {
+			return err
+		}
+
+		opts := lineage.PurgeOpts{SubjectID: subjectID, SubjectKey: key}
 		count, err := lineage.Purge(ctx, store, opts)
 		if err != nil {
 			return err

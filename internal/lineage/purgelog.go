@@ -28,8 +28,6 @@ type S3ExportConfig struct {
 	FlushIntervalS int
 	// Uploader writes each batch. Required.
 	Uploader Uploader
-	// SubjectHash replaces a subject ID in exported records and logs (decision B). Required.
-	SubjectHash func(subject string) string
 }
 
 // PurgeLogReaper manages lifecycle of purge evidence records
@@ -67,7 +65,7 @@ func NewPurgeLogReaper(store *Store, ttl, warningLead, tickerCadence time.Durati
 
 // Start begins the background evidence reaper and warning scheduler
 func (plr *PurgeLogReaper) Start(ctx context.Context) error {
-	if plr.exportConfig != nil && (plr.exportConfig.Uploader == nil || plr.exportConfig.SubjectHash == nil) {
+	if plr.exportConfig != nil && plr.exportConfig.Uploader == nil {
 		return fmt.Errorf("purge-log export needs an uploader and a subject hash")
 	}
 	ticker := time.NewTicker(plr.tickerCadence)
@@ -269,16 +267,11 @@ func (plr *PurgeLogReaper) exportBatch(ctx context.Context, records []*ExportRec
 	return nil
 }
 
-// subjectLabel is how a subject appears in logs and exports: its keyed hash. Without a hash
-// function it is redacted, so a raw subject ID never reaches a log line.
+// subjectLabel is how a subject appears in logs and exports. Purge events store the keyed hash of the
+// subject (decision B), so the stored value is emitted unchanged: hashing it again would stop it matching
+// the lineage rows.
 func (plr *PurgeLogReaper) subjectLabel(subject string) string {
-	if subject == "" {
-		return ""
-	}
-	if plr.exportConfig == nil || plr.exportConfig.SubjectHash == nil {
-		return "(redacted)"
-	}
-	return plr.exportConfig.SubjectHash(subject)
+	return subject
 }
 
 // Stop gracefully stops the reaper

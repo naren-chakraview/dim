@@ -40,8 +40,7 @@ func (e errString) Error() string { return string(e) }
 func exportConfig(up Uploader) *S3ExportConfig {
 	return &S3ExportConfig{
 		Bucket: "audit", PathPrefix: "purge/", BatchSize: 1, FlushIntervalS: 1,
-		Uploader:    up,
-		SubjectHash: func(subject string) string { return "h:" + subject },
+		Uploader: up,
 	}
 }
 

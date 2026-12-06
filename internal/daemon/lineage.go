@@ -18,8 +18,8 @@ import (
 // exported to S3 only when DIM_PURGE_LOG_S3_BUCKET is also set (decisions C and Q-S).
 const (
 	LineagePathEnv        = "DIM_LINEAGE_PATH"
-	LineageDomainEnv      = "DIM_LINEAGE_DOMAIN"
-	LineageKeySecretEnv   = "DIM_LINEAGE_KEY_SECRET"
+	LineageDomainEnv      = lineage.KeyDomainEnv
+	LineageKeySecretEnv   = lineage.KeySecretEnv
 	LineageRetentionEnv   = "DIM_LINEAGE_RETENTION_DAYS"
 	PurgeLogBucketEnv     = "DIM_PURGE_LOG_S3_BUCKET"
 	PurgeLogSecretEnv     = "DIM_PURGE_LOG_S3_SECRET"
@@ -127,18 +127,24 @@ func startLineageFromEnv(ctx context.Context, resolver func(context.Context) (*s
 }
 
 func startLineage(ctx context.Context, s lineageSettings, r *secrets.Resolver) (*lineageRuntime, error) {
-	key, err := secrets.ResolveScoped(r, s.domain, "${SECRET:"+s.keySecret+"}")
+	hashKey, err := lineage.LoadSubjectKey(r, s.domain, s.keySecret)
 	if err != nil {
 		return nil, fmt.Errorf("lineage key: %w", err)
 	}
-	if key == "" {
-		return nil, fmt.Errorf("lineage key: secret %q is empty", s.keySecret)
-	}
-	hashKey := []byte(key)
 
 	store, err := lineage.NewStore(s.path)
 	if err != nil {
 		return nil, fmt.Errorf("lineage store: %w", err)
+	}
+	// Purge events written before subjects were hashed hold raw subject IDs. Hash them now, before any purge
+	// or export reads them.
+	rehashed, err := store.RehashPurgeSubjects(ctx, hashKey)
+	if err != nil {
+		_ = store.Close()
+		return nil, fmt.Errorf("purge evidence rehash: %w", err)
+	}
+	if rehashed > 0 {
+		log.Printf("[INFO] hashed %d purge events that were stored with raw subject IDs", rehashed)
 	}
 	retention := time.Duration(s.retentionDays) * 24 * time.Hour
 
@@ -185,7 +191,6 @@ func startLineage(ctx context.Context, s lineageSettings, r *secrets.Resolver) (
 				BatchSize:      purgeExportBatchSize,
 				FlushIntervalS: purgeExportFlushSecs,
 				Uploader:       lineage.NewS3Uploader(client, s.purgeBucket),
-				SubjectHash:    func(subject string) string { return lineage.SubjectHash(hashKey, subject) },
 			})
 		if err := reaper.Start(lctx); err != nil {
 			cancel()
