@@ -76,19 +76,44 @@ type RetryPolicy struct {
 // StepSpec represents a single pipeline step
 type StepSpec struct {
 	// One of these fields is populated based on step type
-	Filter       *FilterSpec       `yaml:"filter,omitempty" json:"filter,omitempty"`
-	Translate    *TranslateSpec    `yaml:"translate,omitempty" json:"translate,omitempty"`
-	Route        *RouteStepSpec    `yaml:"route,omitempty" json:"route,omitempty"`
-	Wiretap      *WiretapSpec      `yaml:"wiretap,omitempty" json:"wiretap,omitempty"`
-	Idempotent   *IdempotentSpec   `yaml:"idempotent,omitempty" json:"idempotent,omitempty"`
-	Authorize    *AuthorizeSpec    `yaml:"authorize,omitempty" json:"authorize,omitempty"`
-	Contract     *ContractStepSpec `yaml:"contract,omitempty" json:"contract,omitempty"`           // Contract validation step (M0.3.5)
-	ClaimCheck   *ClaimCheckSpec   `yaml:"claim_check,omitempty" json:"claim_check,omitempty"`     // Claim check step (M3.2)
-	ClaimResolve *ClaimResolveSpec `yaml:"claim_resolve,omitempty" json:"claim_resolve,omitempty"` // Claim resolve step (M3.2)
-	Function     *FunctionStepSpec `yaml:"function,omitempty" json:"function,omitempty"`           // Registry function step (M9.3)
+	Filter       *FilterSpec        `yaml:"filter,omitempty" json:"filter,omitempty"`
+	Translate    *TranslateSpec     `yaml:"translate,omitempty" json:"translate,omitempty"`
+	Route        *RouteStepSpec     `yaml:"route,omitempty" json:"route,omitempty"`
+	Wiretap      *WiretapSpec       `yaml:"wiretap,omitempty" json:"wiretap,omitempty"`
+	Idempotent   *IdempotentSpec    `yaml:"idempotent,omitempty" json:"idempotent,omitempty"`
+	Authorize    *AuthorizeSpec     `yaml:"authorize,omitempty" json:"authorize,omitempty"`
+	Contract     *ContractStepSpec  `yaml:"contract,omitempty" json:"contract,omitempty"`           // Contract validation step (M0.3.5)
+	ClaimCheck   *ClaimCheckSpec    `yaml:"claim_check,omitempty" json:"claim_check,omitempty"`     // Claim check step (M3.2)
+	ClaimResolve *ClaimResolveSpec  `yaml:"claim_resolve,omitempty" json:"claim_resolve,omitempty"` // Claim resolve step (M3.2)
+	Function     *FunctionStepSpec  `yaml:"function,omitempty" json:"function,omitempty"`           // Registry function step (M9.3)
+	Split        *SplitStepSpec     `yaml:"split,omitempty" json:"split,omitempty"`
+	Aggregate    *AggregateStepSpec `yaml:"aggregate,omitempty" json:"aggregate,omitempty"`
 
 	// Extra fields for extensibility
 	Extra map[string]interface{} `yaml:",inline" json:"-"`
+}
+
+// SplitStepSpec emits one message per element of the array Expr produces, in array order. Each
+// element's output_expr sees the element as body; the parent's fields are reached through $$ in Expr.
+// The same fields as steps.SplitSpec, minus on_error, which the step does not use.
+type SplitStepSpec struct {
+	Expr       string `yaml:"expr" json:"expr"`
+	OutputExpr string `yaml:"output_expr,omitempty" json:"output_expr,omitempty"`
+	OnNonArray string `yaml:"on_non_array,omitempty" json:"on_non_array,omitempty"`
+}
+
+// AggregateStepSpec holds messages per correlation key until the group completes, then emits one
+// message for the group. A count group must have timeout_ms, so every group has a bound (decision D2.2).
+// The same fields as steps.AggregateSpec, minus on_error, which the step does not use.
+type AggregateStepSpec struct {
+	CorrelationKey     string `yaml:"correlation_key" json:"correlation_key"`
+	CompletionStrategy string `yaml:"completion_strategy" json:"completion_strategy"`
+	Count              int    `yaml:"count,omitempty" json:"count,omitempty"`
+	TimeoutMs          int    `yaml:"timeout_ms,omitempty" json:"timeout_ms,omitempty"`
+	WindowMs           int    `yaml:"window_ms,omitempty" json:"window_ms,omitempty"`
+	MaxMessages        int    `yaml:"max_messages,omitempty" json:"max_messages,omitempty"`
+	OutputExpr         string `yaml:"output_expr,omitempty" json:"output_expr,omitempty"`
+	OnNullCorrelation  string `yaml:"on_null_correlation,omitempty" json:"on_null_correlation,omitempty"`
 }
 
 // FunctionStepSpec runs a registry function on the message. Name is resolved through this route's

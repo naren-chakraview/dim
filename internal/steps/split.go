@@ -81,7 +81,7 @@ func (ss *SplitStep) Execute(ctx context.Context, msg *engine.Message) ([]*engin
 	// Handle non-array results
 	if result == nil {
 		if ss.onNonArray == "error_path" {
-			return nil, fmt.Errorf("split expression evaluated to null")
+			return nil, fmt.Errorf("split expression evaluated to null (JSONata also reports an empty array this way; see docs/LANGUAGE_REFERENCE.md)")
 		}
 		// "skip" — no outputs
 		return []*engine.Message{}, nil
@@ -91,7 +91,7 @@ func (ss *SplitStep) Execute(ctx context.Context, msg *engine.Message) ([]*engin
 	arrayElements, ok := result.([]interface{})
 	if !ok {
 		if ss.onNonArray == "error_path" {
-			return nil, fmt.Errorf("split expression must produce array, got %T", result)
+			return nil, fmt.Errorf("split expression must produce array, got %T (a path that maps over a one-element array gives one value; wrap the expression in [ ])", result)
 		}
 		// "skip" — no outputs
 		return []*engine.Message{}, nil
@@ -147,6 +147,29 @@ func (ss *SplitStep) Execute(ctx context.Context, msg *engine.Message) ([]*engin
 	}
 
 	return outputs, nil
+}
+
+// splitFanOut runs a SplitStep inside the executor. The executor sees a fan-out step, so it calls
+// ExecuteFanOut; Execute is never used on a route.
+type splitFanOut struct {
+	split *SplitStep
+}
+
+var _ engine.FanOutStep = (*splitFanOut)(nil)
+
+// AsEngineStep wraps a split step for a route. Its children are run through the rest of the route.
+func (ss *SplitStep) AsEngineStep() engine.Step {
+	return &splitFanOut{split: ss}
+}
+
+// Execute refuses: a split produces many messages, and only ExecuteFanOut can return them.
+func (f *splitFanOut) Execute(ctx context.Context, msg *engine.Message) (*engine.Message, error) {
+	return nil, fmt.Errorf("split produces many messages; the executor must call ExecuteFanOut")
+}
+
+// ExecuteFanOut returns one message per array element.
+func (f *splitFanOut) ExecuteFanOut(ctx context.Context, msg *engine.Message) ([]*engine.Message, error) {
+	return f.split.Execute(ctx, msg)
 }
 
 // SplitterFacet captures split metadata for lineage (inverse of AggregatorFacet)

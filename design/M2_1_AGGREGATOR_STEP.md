@@ -1,6 +1,6 @@
 # M2.1 Aggregator Step — Design
 
-**Status:** Design phase (M2.1.1)  
+**Status:** Implemented and wired into the route spec (aggregate step, `examples/aggregator-example.yaml`); count groups require `timeout_ms`. See `docs/LANGUAGE_REFERENCE.md`.  
 **Date:** 2026-09-04
 
 ## Overview

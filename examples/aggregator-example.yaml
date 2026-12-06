@@ -1,0 +1,58 @@
+# Order line-item aggregation: line items sharing an order_id are held until ten have arrived or thirty
+# seconds have passed, then emitted as one order message.
+#
+# count groups must have timeout_ms, so every group completes even when it never fills (decision D2.2).
+# correlation_key is evaluated against the message body, so it names a body field directly (order_id).
+# The group's output body has messages (each {body, headers}), correlation_key, count, first_ingested,
+# last_ingested and completion_trigger. A later step reads them with body.*.
+#
+# Held groups are lost if the daemon restarts; their messages are not redelivered (decision D2.1).
+#
+# Send ten line items with the same order_id to see one output line:
+#   for i in 1 2 3 4 5 6 7 8 9 10; do
+#     curl -X POST http://localhost:8080/line-items -H "Content-Type: application/json" \
+#       -d "{\"order_id\": \"ORD-001\", \"sku\": \"SKU-$i\", \"qty\": $i}"
+#   done
+#
+# Expect one line in ./output/orders-batched.jsonl with count 10.
+version: 1
+
+sources:
+  line-items:
+    type: http
+    auth: none
+    url: http://localhost:8080/line-items
+
+sinks:
+  orders-batched:
+    type: file
+    path: ./output/orders-batched.jsonl
+  aggregate-errors:
+    type: file
+    path: ./output/aggregator-errors.jsonl
+
+routes:
+  aggregate-by-count:
+    from: line-items
+    auth: none
+    error_path:
+      target: aggregate-errors
+    steps:
+      - filter:
+          expr: "body.order_id != null and body.sku != null and body.qty != null"
+      - aggregate:
+          correlation_key: order_id
+          completion_strategy: count
+          count: 10
+          timeout_ms: 30000
+      - translate:
+          expr: |
+            {
+              "order_id": body.correlation_key,
+              "line_items": [body.messages.body],
+              "item_count": body.count,
+              "total_qty": $sum(body.messages.body.qty),
+              "completion": body.completion_trigger
+            }
+    sinks:
+      - orders-batched

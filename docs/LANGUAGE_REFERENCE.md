@@ -558,32 +558,57 @@ Deduplicate messages based on an ID.
 
 Duplicate messages (same ID within TTL) are dropped.
 
-### aggregate
-
-Group and collect messages (Phase 2: M2.1).
-
-```yaml
-- aggregate:
-    correlation_key: "$.customer_id"  # Group by this expression
-    aggregation_fn: count             # or: sum, avg, min, max, collect
-    aggregation_field: "$.amount"     # For sum/avg/min/max
-    timeout_minutes: 5                # Emit group after timeout
-    max_concurrent_groups: 1000       # Concurrent group limit
-```
-
-Emits a single message per group with aggregated value.
-
 ### split
 
-Emit multiple messages from an array (Phase 2: M2.2).
+Turn one message into one message per element of an array. Each element continues through the rest of the route, in array order.
 
 ```yaml
 - split:
-    path: "$.items"               # Array to expand
-    preserve_original: false      # Include parent fields?
+    expr: |                        # Required: JSONata producing the array
+      [body.line_items.{
+        "order_id": $$.body.order_id,
+        "sku": sku,
+        "line_total": qty * price
+      }]
+    output_expr: "body.sku"        # Optional: transform each element (its context is the element as body)
+    on_non_array: error_path       # error_path (default) or skip
 ```
 
-Takes 1 message with an array, emits N messages (one per array element).
+- Wrap the expression in `[ ]` when it maps over an array. A path that maps a one-element array gives a single value, which JSONata does not present as an array; the brackets keep it an array.
+- Inside a mapping, `$$` is the whole message context (`$$.body`, `$$.headers`, `$$.metadata`).
+- An expression that produces no value is an error (`on_non_array` applies). JSONata reports an empty array the same way as a missing field, so an empty array currently goes to the error path. Open decision; see `design/WIRE_SPLIT_AGGREGATE_PURGELOG.md`.
+- Children get IDs `<parent>#<index>` and carry the parent's correlation ID, so each can be traced back to its input.
+
+Example: `examples/splitter-example.yaml`.
+
+### aggregate
+
+Hold messages that share a correlation key until the group completes, then emit one message for the group.
+
+```yaml
+- aggregate:
+    correlation_key: order_id      # Required: JSONata evaluated against the message body
+    completion_strategy: count     # count or time_window
+    count: 10                      # count: complete at this many messages
+    timeout_ms: 30000              # count: REQUIRED, complete a group that never fills (at least 100)
+    output_expr: "{...}"           # Optional: transform the group's output body
+    on_null_correlation: error_path
+```
+
+```yaml
+- aggregate:
+    correlation_key: order_id
+    completion_strategy: time_window
+    window_ms: 5000                # REQUIRED: each group completes this long after its first message
+    max_messages: 100              # Optional early completion (default 1000)
+```
+
+- A `count` aggregate without `timeout_ms` is refused when the route loads. Every group has a bound (decision D2.2, `docs/decisions/0004-aggregate-count-requires-timeout.md`).
+- The group's output body has `messages` (each `{body, headers}`), `correlation_key`, `count`, `first_ingested`, `last_ingested` and `completion_trigger`. A later step reads them with `body.*`.
+- The output's correlation ID is `<key>@<unix-nanoseconds>`, and its metadata lists the member correlation IDs.
+- **Groups are held in memory.** A restart loses them and does not redeliver their messages (decision D2.1).
+
+Example: `examples/aggregator-example.yaml`.
 
 ---
 

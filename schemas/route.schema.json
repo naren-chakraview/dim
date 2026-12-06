@@ -509,7 +509,7 @@
     "step": {
       "type": "object",
       "title": "Pipeline Step",
-      "description": "A single processing step in the pipeline (filter, translate, route, wiretap, idempotent, authorize, or function)",
+      "description": "A single processing step in the pipeline (filter, translate, route, wiretap, idempotent, authorize, contract, claim_check, claim_resolve, function, split, or aggregate)",
       "oneOf": [
         {
           "$ref": "#/definitions/filter_step"
@@ -540,8 +540,122 @@
         },
         {
           "$ref": "#/definitions/function_step"
+        },
+        {
+          "$ref": "#/definitions/split_step"
+        },
+        {
+          "$ref": "#/definitions/aggregate_step"
         }
       ]
+    },
+    "split_step": {
+      "type": "object",
+      "title": "Split Step",
+      "description": "Emit one message per element of an array. Each element continues through the rest of the route in array order.",
+      "required": ["split"],
+      "properties": {
+        "split": {
+          "type": "object",
+          "title": "Split Options",
+          "required": ["expr"],
+          "additionalProperties": false,
+          "properties": {
+            "expr": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Split Expression",
+              "description": "JSONata expression producing the array. The message is {body, headers, metadata}. A non-array result is an error unless on_non_array is skip."
+            },
+            "output_expr": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Output Expression",
+              "description": "Optional JSONata expression for each element. Its context is the element as body, with the message's headers and metadata."
+            },
+            "on_non_array": {
+              "type": "string",
+              "enum": ["error_path", "skip"],
+              "default": "error_path",
+              "title": "On non-array",
+              "description": "What to do when expr does not produce an array."
+            }
+          }
+        }
+      }
+    },
+    "aggregate_step": {
+      "type": "object",
+      "title": "Aggregate Step",
+      "description": "Hold messages per correlation key until the group completes, then emit one message for the group. Held groups are lost on restart.",
+      "required": ["aggregate"],
+      "properties": {
+        "aggregate": {
+          "type": "object",
+          "title": "Aggregate Options",
+          "required": ["correlation_key", "completion_strategy"],
+          "additionalProperties": false,
+          "properties": {
+            "correlation_key": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Correlation Key",
+              "description": "JSONata expression evaluated against the message body (not the {body, headers, metadata} wrapper), giving the group key. Example: order_id."
+            },
+            "completion_strategy": {
+              "type": "string",
+              "enum": ["count", "time_window"],
+              "title": "Completion Strategy"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Count",
+              "description": "count strategy: complete the group when it holds this many messages."
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 100,
+              "title": "Timeout (ms)",
+              "description": "count strategy, required: complete a group that has not filled within this time."
+            },
+            "window_ms": {
+              "type": "integer",
+              "minimum": 100,
+              "title": "Window (ms)",
+              "description": "time_window strategy, required: complete each group this long after its first message."
+            },
+            "max_messages": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Max messages",
+              "description": "time_window strategy: complete the group early at this many messages. Default 1000."
+            },
+            "output_expr": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Output Expression",
+              "description": "Optional JSONata expression for the group's output body. Its context has messages, correlation_key, count, first_ingested, last_ingested and completion_trigger."
+            },
+            "on_null_correlation": {
+              "type": "string",
+              "enum": ["error_path", "skip"],
+              "default": "error_path",
+              "title": "On null correlation key"
+            }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "completion_strategy": { "const": "count" } }, "required": ["completion_strategy"] },
+              "then": { "required": ["count", "timeout_ms"] }
+            },
+            {
+              "if": { "properties": { "completion_strategy": { "const": "time_window" } }, "required": ["completion_strategy"] },
+              "then": { "required": ["window_ms"] }
+            }
+          ]
+        }
+      }
     },
     "function_step": {
       "type": "object",

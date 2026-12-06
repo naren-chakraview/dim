@@ -1,0 +1,57 @@
+# Order line-item split: one order in, one message per line item out.
+#
+# split emits one message per element of the array its expression produces, in array order. Each
+# message then runs through the rest of the route and reaches the route's sinks.
+#
+# The split expression is wrapped in [ ] so a single line item is still an array. The order's own fields
+# are reached through $$, the whole message context ({body, headers, metadata}): inside the mapping,
+# bare names such as sku are the line item's fields.
+#
+# Run it, then send an order with three line items:
+#   curl -X POST http://localhost:8080/orders -H "Content-Type: application/json" -d '{
+#     "order_id": "ORD-001", "customer": "Alice",
+#     "line_items": [
+#       {"sku": "PROD-A", "qty": 2, "price": 100},
+#       {"sku": "PROD-B", "qty": 1, "price": 50},
+#       {"sku": "PROD-C", "qty": 3, "price": 75}
+#     ]}'
+#
+# Expect three lines in ./output/split-line-items.jsonl, one per line item, each with its order_id.
+version: 1
+
+sources:
+  orders:
+    type: http
+    auth: none
+    url: http://localhost:8080/orders
+
+sinks:
+  line-items:
+    type: file
+    path: ./output/split-line-items.jsonl
+  split-errors:
+    type: file
+    path: ./output/split-errors.jsonl
+
+routes:
+  split-orders:
+    from: orders
+    auth: none
+    error_path:
+      target: split-errors
+    steps:
+      - filter:
+          expr: "body.order_id != null and body.line_items != null"
+      - split:
+          expr: |
+            [body.line_items.{
+              "order_id": $$.body.order_id,
+              "customer": $$.body.customer,
+              "sku": sku,
+              "qty": qty,
+              "unit_price": price,
+              "line_total": qty * price
+            }]
+          on_non_array: error_path
+    sinks:
+      - line-items

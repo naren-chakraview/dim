@@ -2683,6 +2683,169 @@
       "description": "Run a registry function on the message. The function must be pinned for this route."
     },
     {
+      "name": "split-step",
+      "type": "step",
+      "config_schema": {
+        "description": "Emit one message per element of an array. Each element continues through the rest of the route in array order.",
+        "properties": {
+          "split": {
+            "additionalProperties": false,
+            "properties": {
+              "expr": {
+                "description": "JSONata expression producing the array. The message is {body, headers, metadata}. A non-array result is an error unless on_non_array is skip.",
+                "minLength": 1,
+                "title": "Split Expression",
+                "type": "string"
+              },
+              "on_non_array": {
+                "default": "error_path",
+                "description": "What to do when expr does not produce an array.",
+                "enum": [
+                  "error_path",
+                  "skip"
+                ],
+                "title": "On non-array",
+                "type": "string"
+              },
+              "output_expr": {
+                "description": "Optional JSONata expression for each element. Its context is the element as body, with the message's headers and metadata.",
+                "minLength": 1,
+                "title": "Output Expression",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expr"
+            ],
+            "title": "Split Options",
+            "type": "object"
+          }
+        },
+        "required": [
+          "split"
+        ],
+        "title": "Split Step",
+        "type": "object"
+      },
+      "description": "Emit one message per element of an array. Each element continues through the rest of the route in array order."
+    },
+    {
+      "name": "aggregate-step",
+      "type": "step",
+      "config_schema": {
+        "description": "Hold messages per correlation key until the group completes, then emit one message for the group. Held groups are lost on restart.",
+        "properties": {
+          "aggregate": {
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "completion_strategy": {
+                      "const": "count"
+                    }
+                  },
+                  "required": [
+                    "completion_strategy"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "count",
+                    "timeout_ms"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "completion_strategy": {
+                      "const": "time_window"
+                    }
+                  },
+                  "required": [
+                    "completion_strategy"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "window_ms"
+                  ]
+                }
+              }
+            ],
+            "properties": {
+              "completion_strategy": {
+                "enum": [
+                  "count",
+                  "time_window"
+                ],
+                "title": "Completion Strategy",
+                "type": "string"
+              },
+              "correlation_key": {
+                "description": "JSONata expression evaluated against the message body (not the {body, headers, metadata} wrapper), giving the group key. Example: order_id.",
+                "minLength": 1,
+                "title": "Correlation Key",
+                "type": "string"
+              },
+              "count": {
+                "description": "count strategy: complete the group when it holds this many messages.",
+                "minimum": 1,
+                "title": "Count",
+                "type": "integer"
+              },
+              "max_messages": {
+                "description": "time_window strategy: complete the group early at this many messages. Default 1000.",
+                "minimum": 1,
+                "title": "Max messages",
+                "type": "integer"
+              },
+              "on_null_correlation": {
+                "default": "error_path",
+                "enum": [
+                  "error_path",
+                  "skip"
+                ],
+                "title": "On null correlation key",
+                "type": "string"
+              },
+              "output_expr": {
+                "description": "Optional JSONata expression for the group's output body. Its context has messages, correlation_key, count, first_ingested, last_ingested and completion_trigger.",
+                "minLength": 1,
+                "title": "Output Expression",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "count strategy, required: complete a group that has not filled within this time.",
+                "minimum": 100,
+                "title": "Timeout (ms)",
+                "type": "integer"
+              },
+              "window_ms": {
+                "description": "time_window strategy, required: complete each group this long after its first message.",
+                "minimum": 100,
+                "title": "Window (ms)",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "correlation_key",
+              "completion_strategy"
+            ],
+            "title": "Aggregate Options",
+            "type": "object"
+          }
+        },
+        "required": [
+          "aggregate"
+        ],
+        "title": "Aggregate Step",
+        "type": "object"
+      },
+      "description": "Hold messages per correlation key until the group completes, then emit one message for the group. Held groups are lost on restart."
+    },
+    {
       "name": "claim-check",
       "type": "eip",
       "config_schema": {
