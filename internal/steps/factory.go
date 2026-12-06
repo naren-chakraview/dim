@@ -107,6 +107,12 @@ func BuildStepsFromSpecWithFunctions(ctx context.Context, stepSpecs []config.Ste
 		if spec.ClaimResolve != nil {
 			stepTypeCount++
 		}
+		if spec.Split != nil {
+			stepTypeCount++
+		}
+		if spec.Aggregate != nil {
+			stepTypeCount++
+		}
 		if spec.Function != nil {
 			stepTypeCount++
 		}
@@ -159,6 +165,33 @@ func BuildStepsFromSpecWithFunctions(ctx context.Context, stepSpecs []config.Ste
 				return nil, nil, fmt.Errorf("step %d (route): %w", i, err)
 			}
 			stepNames = append(stepNames, "route")
+		case spec.Split != nil:
+			split, splitErr := NewSplitStep(&SplitSpec{
+				Expr:       spec.Split.Expr,
+				OutputExpr: spec.Split.OutputExpr,
+				OnNonArray: spec.Split.OnNonArray,
+			})
+			if splitErr != nil {
+				return nil, nil, fmt.Errorf("step %d (split): %w", i, splitErr)
+			}
+			step = split.AsEngineStep()
+			stepNames = append(stepNames, "split")
+		case spec.Aggregate != nil:
+			agg, aggErr := NewAggregateStep(&AggregateSpec{
+				CorrelationKey:     spec.Aggregate.CorrelationKey,
+				CompletionStrategy: spec.Aggregate.CompletionStrategy,
+				Count:              spec.Aggregate.Count,
+				TimeoutMs:          spec.Aggregate.TimeoutMs,
+				WindowMs:           spec.Aggregate.WindowMs,
+				MaxMessages:        spec.Aggregate.MaxMessages,
+				OutputExpr:         spec.Aggregate.OutputExpr,
+				OnNullCorrelation:  spec.Aggregate.OnNullCorrelation,
+			})
+			if aggErr != nil {
+				return nil, nil, fmt.Errorf("step %d (aggregate): %w", i, aggErr)
+			}
+			step = agg
+			stepNames = append(stepNames, "aggregate")
 		case spec.Wiretap != nil:
 			step, err = NewWiretapStep(spec.Wiretap.Sink)
 			if err != nil {

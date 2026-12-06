@@ -1,6 +1,6 @@
 # M2.2 Splitter Step — Design
 
-**Status:** Design phase (M2.2.1)  
+**Status:** Implemented and wired into the route spec (split step, `examples/splitter-example.yaml`). See `docs/LANGUAGE_REFERENCE.md`.  
 **Date:** 2026-09-05
 
 ## Overview

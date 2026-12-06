@@ -114,8 +114,9 @@ func TestSchemaAdapterEnumMatchesImplementedAdapters(t *testing.T) {
 	}
 }
 
-// Steps must be the real StepSpec set; aggregate and split are not loadable from a route.
-func TestServedCatalogHasNoPhantomSteps(t *testing.T) {
+// Steps must be the real StepSpec set: each served step is loadable from a route, and each loadable
+// step is served. split and aggregate are loadable (their schema and builder are wired).
+func TestServedCatalogHasTheLoadableSteps(t *testing.T) {
 	caps, err := ServedCapabilities("step")
 	if err != nil {
 		t.Fatal(err)
@@ -124,15 +125,9 @@ func TestServedCatalogHasNoPhantomSteps(t *testing.T) {
 	for _, c := range caps {
 		names = append(names, c.Name)
 	}
-	for _, phantom := range []string{"aggregate-step", "split-step"} {
-		for _, n := range names {
-			if n == phantom {
-				t.Errorf("phantom step %q is served", phantom)
-			}
-		}
-	}
 	want := []string{"filter-step", "translate-step", "route-step", "wiretap-step", "idempotent-step",
-		"authorize-step", "contract-step", "claim_check-step", "claim_resolve-step", "function-step"}
+		"authorize-step", "contract-step", "claim_check-step", "claim_resolve-step", "function-step",
+		"split-step", "aggregate-step"}
 	if !reflect.DeepEqual(names, want) {
 		t.Errorf("steps = %v, want %v", names, want)
 	}
@@ -149,8 +144,9 @@ func TestServedCatalogCounts(t *testing.T) {
 	}
 	// 10 source types (http, file, sftp, s3, kafka, amqp, database, rest, csv, database-cdc) + 7 sink
 	// types (sftp, rest and database-cdc are not sinks; csv is) = 17 adapter entries.
-	if counts["adapter"] != 17 || counts["step"] != 10 || counts["eip"] != 4 {
-		t.Errorf("counts = %v, want adapter=17 step=10 eip=4", counts)
+	// 12 steps: the 10 StepSpec steps plus split and aggregate.
+	if counts["adapter"] != 17 || counts["step"] != 12 || counts["eip"] != 4 {
+		t.Errorf("counts = %v, want adapter=17 step=12 eip=4", counts)
 	}
 }
 

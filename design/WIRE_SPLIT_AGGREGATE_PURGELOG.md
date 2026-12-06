@@ -154,6 +154,13 @@ C. **S3 credentials.** Environment variables cannot hold `${SECRET:name}` refere
 Still open: **A** (purge evidence in a local per-instance store or in the instance database) and **B** (whether subject IDs
 are allowed in lineage metadata rows). Purge-log wiring waits on both.
 
+## Split and aggregate wiring: findings (PR for feat/wire-split-aggregate)
+
+- **Empty array (decided: zero outputs; a missing field stays an error).** The split step reads its source path to tell an empty array from a missing field, because JSONata reports both as no value and no expression over the path can separate them. An expression with no plain source path cannot make the distinction; its empty result gives zero outputs.
+- **One-element mapping.** A path that maps a one-element array returns a single value, so the step rejects it. Documented; the expression is wrapped in `[ ]`.
+- **correlation_key runs on the body.** It is evaluated against `msg.Body`, not the `{body, headers, metadata}` wrapper that filter, split and translate use. Kept, because the aggregate tests and its output expression work the same way; the schema and reference say so.
+- **Unknown keys inside a step are dropped, not refused.** The loader validates the typed struct, so an unknown key in any step (`filter` included) is silently ignored. This predates the change and is not fixed here.
+
 ## Purge-log questions: decisions
 
 - **A (storage): accepted for now.** Purge evidence stays in a local store per instance. To be revisited when
