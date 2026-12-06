@@ -153,3 +153,15 @@ C. **S3 credentials.** Environment variables cannot hold `${SECRET:name}` refere
 
 Still open: **A** (purge evidence in a local per-instance store or in the instance database) and **B** (whether subject IDs
 are allowed in lineage metadata rows). Purge-log wiring waits on both.
+
+## Purge-log questions: decisions
+
+- **A (storage): accepted for now.** Purge evidence stays in a local store per instance. To be revisited when
+  clustered mode needs shared purge evidence.
+- **B (subject IDs): accepted with a change.** The metadata row carries a keyed hash of the subject ID, not the
+  subject ID. The key is an HMAC-SHA256 key, held as a named secret (see C). A plain, unkeyed hash is not used:
+  subject IDs are often guessable (sequential numbers, emails), so an unkeyed hash can be reversed by trying
+  candidates. Purge by subject computes the same keyed hash from the subject it is given. Rotating the key
+  breaks that lookup, so rotation is a separate decision.
+- **C (S3 credentials): accepted, recommended option (a).** An environment variable names a secret in the
+  instance's secret domain, read through the secret provider, as the management API reads its token.
