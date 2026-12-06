@@ -2499,6 +2499,7 @@
         "description": "Enforce authorization policies (RBAC or ABAC)",
         "properties": {
           "authorize": {
+            "additionalProperties": false,
             "properties": {
               "desc": {
                 "description": "Documentation for this step. Has no effect on routing.",
@@ -2519,21 +2520,6 @@
                 ],
                 "title": "Authorization Mode",
                 "type": "string"
-              },
-              "on_deny": {
-                "description": "Routing on authorization denial",
-                "properties": {
-                  "target": {
-                    "description": "Sink name to route denied messages to",
-                    "title": "Target Sink",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "target"
-                ],
-                "title": "On Deny",
-                "type": "object"
               },
               "pdp": {
                 "description": "Policy decision point settings for PBAC mode",

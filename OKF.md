@@ -140,7 +140,7 @@ A living document for tracking business intent, architectural decisions, concurr
 **Decision:** Four distinct failure classifications, each with its own handling:
 1. **Retryable** (timeout, 5xx): retry with backoff, then dead-letter
 2. **Non-retryable** (4xx, malformed input): no retry, straight to dead-letter
-3. **Authorization denied** (`authorize` step): no retry, routes to `on_deny` (distinct sink, auditable outcome)
+3. **Authorization denied** (`authorize` step): no retry, goes to the route's `error_path`
 4. **Contract violation** (schema mismatch): no retry, routes to `on_violation` (distinct classification, tells compliance stories)
 
 **Rationale:**

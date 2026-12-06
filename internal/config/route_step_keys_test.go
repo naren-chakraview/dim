@@ -145,3 +145,13 @@ func setDiff(a, b map[string]bool) []string {
 	sort.Strings(out)
 	return out
 }
+
+// on_deny was parsed but never read, so it is refused rather than accepted with no effect. Denials go
+// to the route's error_path.
+func TestOnDenyIsRefusedAsAnUnknownKey(t *testing.T) {
+	step := "authorize:\n          mode: rbac\n          require_roles: [x]\n          on_deny:\n            target: unauthorized-dlq"
+	_, _, err := LoadRouteConfigBytes(routeWithStep(step), "")
+	if err == nil || !strings.Contains(err.Error(), "on_deny") {
+		t.Fatalf("on_deny accepted or unnamed: %v", err)
+	}
+}

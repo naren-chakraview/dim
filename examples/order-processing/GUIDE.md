@@ -30,7 +30,7 @@ that use features the current spec does not accept yet (see `examples/pending/RE
 
 ### 4. **Authorization** (PBAC through an OPA policy decision point)
 - ✅ **`authorize` step with `mode: pbac`** and a `pdp` endpoint
-- ✅ **Denials routed to `unauthorized-dlq`** via `on_deny`
+- ✅ **Denials go to the route's `error_path`**, the same as other failures
 - The endpoint in the example is a placeholder; point it at a running OPA to exercise it.
 
 **File:** `order-processing.yaml`, the `ingest-orders` route's authorize step

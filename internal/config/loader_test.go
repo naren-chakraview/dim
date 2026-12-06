@@ -404,8 +404,7 @@ routes:
     steps:
       - authorize:
           mode: rbac
-          rules:
-            - role: admin
+          require_roles: [admin]
 `
 
 	tmpFile := filepath.Join(t.TempDir(), "test_auth_object.yaml")

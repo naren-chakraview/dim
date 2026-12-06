@@ -923,25 +923,13 @@
                 }
               }
             },
-            "on_deny": {
-              "type": "object",
-              "title": "On Deny",
-              "description": "Routing on authorization denial",
-              "required": ["target"],
-              "properties": {
-                "target": {
-                  "type": "string",
-                  "title": "Target Sink",
-                  "description": "Sink name to route denied messages to"
-                }
-              }
-            },
             "desc": {
               "type": "string",
               "title": "Description",
               "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
