@@ -50,11 +50,13 @@ A message delivered to several sinks gives one row: the store keeps the first wr
 ## Export
 
 When the bucket is set, the reaper looks for purge evidence that expires within the next seven days. Each such
-event is written once per process, as one JSON line, in a batch of up to 1000 records or after five minutes,
+event is written once, as one JSON line, in a batch of up to 1000 records or after five minutes,
 to `<prefix><route>-<date>-<n>.jsonl`. The subject in an exported record is its keyed hash, not the subject ID.
 
-**Restart:** the once-per-process rule is in memory. After a restart, events still in the warning window are
-exported again. The receiving side must tolerate duplicates, keyed by `id`.
+An event is recorded as exported only after its batch uploads. A failed batch is retried on the next tick, and a
+restart does not export an event that was already recorded. The export is at-least-once: if the daemon stops
+after an upload succeeds but before the record is written, that batch can be exported again. The receiving side
+should tolerate duplicates, keyed by `id`.
 
 ## Known limits
 

@@ -126,6 +126,13 @@ func initSchema(db *sql.DB) error {
 
 	CREATE INDEX IF NOT EXISTS idx_purge_purged_at ON purge_events (purged_at);
 	CREATE INDEX IF NOT EXISTS idx_purge_expires_at ON purge_events (expires_at);
+
+	-- A purge event whose evidence has been written to the export. Kept in the store so a restart does not
+	-- export it again. A mark is removed with its event.
+	CREATE TABLE IF NOT EXISTS purge_exports (
+		event_id TEXT PRIMARY KEY,
+		exported_at DATETIME NOT NULL
+	);
 	`
 
 	if _, err := db.Exec(schema); err != nil {
@@ -183,7 +190,21 @@ func (s *Store) executeWrite(req writeRequest) error {
 		return s.deleteExpired("lineage_records", req.data["now"].(time.Time))
 
 	case "delete_expired_purge_events":
-		return s.deleteExpired("purge_events", req.data["now"].(time.Time))
+		if err := s.deleteExpired("purge_events", req.data["now"].(time.Time)); err != nil {
+			return err
+		}
+		_, err := s.db.Exec("DELETE FROM purge_exports WHERE event_id NOT IN (SELECT id FROM purge_events)")
+		return err
+
+	case "mark_purge_exported":
+		ids := req.data["ids"].([]string)
+		now := time.Now().UTC()
+		for _, id := range ids {
+			if _, err := s.db.Exec("INSERT OR IGNORE INTO purge_exports (event_id, exported_at) VALUES (?, ?)", id, now); err != nil {
+				return err
+			}
+		}
+		return nil
 
 	case "insert_purge_event":
 		return s.insertPurgeEventDB(
@@ -514,4 +535,29 @@ func (s *Store) Close() error {
 	}
 
 	return nil
+}
+
+// MarkPurgeExported records that the purge events with these IDs have been written to the export. Call it
+// only after the upload succeeded.
+func (s *Store) MarkPurgeExported(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	req := writeRequest{op: "mark_purge_exported", data: map[string]interface{}{"ids": ids}, respCh: make(chan error, 1)}
+	select {
+	case s.writeQ <- req:
+		return <-req.respCh
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// IsPurgeExported reports whether the purge event with this ID is already recorded as exported.
+func (s *Store) IsPurgeExported(ctx context.Context, eventID string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM purge_exports WHERE event_id = ?", eventID).Scan(&n)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
