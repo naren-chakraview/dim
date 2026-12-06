@@ -20,6 +20,7 @@ Both are off unless the instance sets `DIM_LINEAGE_PATH`. The design and decisio
 | `DIM_PURGE_LOG_DOMAIN` | Secret domain the export credentials are read from. Required with the bucket. | unset |
 | `DIM_PURGE_LOG_S3_SECRET` | Name of the secret holding the export credentials. Required with the bucket. | unset |
 | `DIM_PURGE_LOG_S3_REGION` | Region of the bucket. | us-east-1 |
+| `DIM_PURGE_LOG_S3_ENDPOINT` | S3-compatible endpoint for the export, such as LocalStack (`http://localhost:4566`). Unset means AWS. | unset |
 | `DIM_PURGE_LOG_S3_PREFIX` | Key prefix for exported batches. | purge-log/ |
 | `DIM_PURGE_LOG_RETENTION_DAYS` | How long purge evidence is kept before it is deleted. | 365 |
 
@@ -72,3 +73,14 @@ should tolerate duplicates, keyed by `id`.
   warning once for that name. A typo therefore keeps rows for 30 days, not for the window the name was meant to
   give. A route whose `retention_policy_expr` does not give a string keeps nothing, and its record write is logged
   as not kept.
+
+## Testing against LocalStack
+
+The compose stack in `deploy/docker-compose.e2e.yml` runs LocalStack with S3 and Secrets Manager. Set
+`DIM_LIVE_LOCALSTACK=http://localhost:4566` to run the live tests:
+
+```bash
+DIM_LIVE_LOCALSTACK=http://localhost:4566 go test ./internal/lineage ./internal/daemon -run LocalStack -v
+```
+
+They create their own buckets and secrets under unique names. Without the variable they are skipped.

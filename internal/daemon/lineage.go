@@ -32,40 +32,43 @@ const (
 	PurgeLogSecretEnv           = "DIM_PURGE_LOG_S3_SECRET"
 	PurgeLogDomainEnv           = "DIM_PURGE_LOG_DOMAIN"
 	PurgeLogRegionEnv           = "DIM_PURGE_LOG_S3_REGION"
-	PurgeLogPrefixEnv           = "DIM_PURGE_LOG_S3_PREFIX"
-	PurgeLogRetentionEnv        = "DIM_PURGE_LOG_RETENTION_DAYS"
-	defaultLineageDays          = 30
-	defaultPurgeLogDays         = 365
-	defaultPurgeLogRegion       = "us-east-1"
-	defaultPurgeLogPrefix       = "purge-log/"
-	purgeWarningLead            = 7 * 24 * time.Hour
-	purgeTickerCadence          = time.Hour
-	purgeExportBatchSize        = 1000
-	purgeExportFlushSecs        = 300
-	lineageSweepInterval        = time.Hour
+	// PurgeLogEndpointEnv points the export at an S3-compatible endpoint, such as LocalStack. Unset means AWS.
+	PurgeLogEndpointEnv   = "DIM_PURGE_LOG_S3_ENDPOINT"
+	PurgeLogPrefixEnv     = "DIM_PURGE_LOG_S3_PREFIX"
+	PurgeLogRetentionEnv  = "DIM_PURGE_LOG_RETENTION_DAYS"
+	defaultLineageDays    = 30
+	defaultPurgeLogDays   = 365
+	defaultPurgeLogRegion = "us-east-1"
+	defaultPurgeLogPrefix = "purge-log/"
+	purgeWarningLead      = 7 * 24 * time.Hour
+	purgeTickerCadence    = time.Hour
+	purgeExportBatchSize  = 1000
+	purgeExportFlushSecs  = 300
+	lineageSweepInterval  = time.Hour
 )
 
 // lineageSettings is the environment configuration of lineage and the purge-log export.
 type lineageSettings struct {
-	path, domain, keySecret                                         string
-	retentionDays                                                   int
-	retentionPolicies                                               map[string]int // named windows, in days; not "default"
-	purgeBucket, purgeSecret, purgeDomain, purgeRegion, purgePrefix string
-	purgeRetentionDays                                              int
+	path, domain, keySecret                                                        string
+	retentionDays                                                                  int
+	retentionPolicies                                                              map[string]int // named windows, in days; not "default"
+	purgeBucket, purgeSecret, purgeDomain, purgeRegion, purgePrefix, purgeEndpoint string
+	purgeRetentionDays                                                             int
 }
 
 // lineageSettingsFromEnv reads and checks the settings. A missing secret name or domain is refused, naming
 // the setting, so a misconfigured instance does not start with lineage silently off.
 func lineageSettingsFromEnv(getenv func(string) string) (lineageSettings, error) {
 	s := lineageSettings{
-		path:        getenv(LineagePathEnv),
-		domain:      getenv(LineageDomainEnv),
-		keySecret:   getenv(LineageKeySecretEnv),
-		purgeBucket: getenv(PurgeLogBucketEnv),
-		purgeSecret: getenv(PurgeLogSecretEnv),
-		purgeDomain: getenv(PurgeLogDomainEnv),
-		purgeRegion: getenv(PurgeLogRegionEnv),
-		purgePrefix: getenv(PurgeLogPrefixEnv),
+		path:          getenv(LineagePathEnv),
+		domain:        getenv(LineageDomainEnv),
+		keySecret:     getenv(LineageKeySecretEnv),
+		purgeBucket:   getenv(PurgeLogBucketEnv),
+		purgeSecret:   getenv(PurgeLogSecretEnv),
+		purgeDomain:   getenv(PurgeLogDomainEnv),
+		purgeRegion:   getenv(PurgeLogRegionEnv),
+		purgeEndpoint: getenv(PurgeLogEndpointEnv),
+		purgePrefix:   getenv(PurgeLogPrefixEnv),
 	}
 	var err error
 	if s.retentionDays, err = positiveDays(getenv(LineageRetentionEnv), defaultLineageDays, LineageRetentionEnv); err != nil {
@@ -262,7 +265,7 @@ func startLineage(ctx context.Context, s lineageSettings, r *secrets.Resolver) (
 			_ = store.Close()
 			return nil, fmt.Errorf("purge-log credentials: %w", err)
 		}
-		client, err := lineage.NewS3Client(lctx, s.purgeRegion, parsed, "")
+		client, err := lineage.NewS3Client(lctx, s.purgeRegion, parsed, s.purgeEndpoint)
 		if err != nil {
 			cancel()
 			_ = store.Close()
