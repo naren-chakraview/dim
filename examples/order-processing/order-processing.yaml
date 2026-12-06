@@ -86,8 +86,6 @@ routes:
           pdp:
             endpoint: http://opa:8181/v1/data/dim/order/decide
             timeout: 5000
-          on_deny:
-            target: unauthorized-dlq
 
       - filter:
           expr: 'body.id != null and body.amount != null'

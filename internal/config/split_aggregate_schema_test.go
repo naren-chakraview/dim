@@ -64,8 +64,8 @@ func TestSplitAndAggregateStepsRefuseWhatTheRulesForbid(t *testing.T) {
 				t.Fatal("invalid step accepted")
 			}
 			// The loader's message names the step's position, not the rule; the rule is checked by the schema.
-			if !strings.Contains(err.Error(), "/steps/0") {
-				t.Errorf("error %q does not name the step at /steps/0 (wanted a rule like %q)", err, tc.want)
+			if !strings.Contains(err.Error(), "step 0") {
+				t.Errorf("error %q does not name the step (wanted a rule like %q)", err, tc.want)
 			}
 		})
 	}

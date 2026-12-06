@@ -121,14 +121,14 @@ Route registry (loads config, resolves imports, compiles DAG, computes route_ver
     ↓
 Executor (runs DAG stages in order; each stage has a worker pool)
     ├─ Step: filter (JSONata predicate)
-    ├─ Step: authorize (RBAC/ABAC, routes to on_deny on rejection)
+    ├─ Step: authorize (RBAC/ABAC, rejection goes to error_path)
     ├─ Step: translate (JSONata transformation)
     ├─ Step: route (conditional branching, fan-out to multiple sinks)
     └─ On error at any stage:
        └─ Error classifier (retryable? non-retryable? authorization? contract?)
           ├─ Retryable → retry with backoff, then dead-letter
           ├─ Non-retryable → dead-letter immediately
-          ├─ Authorization denied → on_deny sink
+          ├─ Authorization denied → error_path
           └─ Contract violation → on_violation sink
     ↓
 Sink adapter (writes to Kafka, HTTP, file, etc.)
@@ -158,7 +158,7 @@ Metrics + tracing (OTel spans + Prometheus counters)
 
 **Authorization as structure:**
 - Every route declares `auth: none` or carry `authorize` steps
-- Denials route to a distinct sink (`on_deny`), not silent discard
+- Denials go to the route's `error_path`, not silent discard
 - Auditable: denial events are lineage events
 
 **Contracts as independent versioning:**

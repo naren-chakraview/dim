@@ -112,6 +112,10 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 	if err := validateObservabilityBlock(resolvedConfig); err != nil {
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
+	// Steps are refused on unknown keys too, on the document as written.
+	if err := validateRouteSteps(resolvedConfig); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
 
 	// Restore the original imports list for validation purposes
 	config.Imports = originalImports
@@ -391,6 +395,103 @@ func validateObservabilityBlock(doc map[string]interface{}) error {
 		return fmt.Errorf("observability: schema validation error: %w", err)
 	}
 	return nil
+}
+
+// stepDefinitions maps each step key a route may use to its definition in the route schema.
+var stepDefinitions = map[string]string{
+	"filter":        "filter_step",
+	"translate":     "translate_step",
+	"route":         "route_step",
+	"wiretap":       "wiretap_step",
+	"idempotent":    "idempotent_step",
+	"authorize":     "authorize_step",
+	"contract":      "contract_step",
+	"claim_check":   "claim_check_step",
+	"claim_resolve": "claim_resolve_step",
+	"function":      "function_step",
+	"split":         "split_step",
+	"aggregate":     "aggregate_step",
+}
+
+// validateRouteSteps checks every step against its schema definition, on the document as written. The
+// typed structs read only the keys they know, so without this a typo such as "bogus" inside a filter
+// step, or a stray key beside it, is dropped with no error.
+func validateRouteSteps(doc map[string]interface{}) error {
+	routes, ok := doc["routes"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	data, err := readSchemaBytes()
+	if err != nil {
+		return err
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("route.schema.json", bytes.NewReader(data)); err != nil {
+		return fmt.Errorf("failed to parse schema: %w", err)
+	}
+	compiled := map[string]*jsonschema.Schema{}
+
+	var routeNames []string
+	for name := range routes {
+		routeNames = append(routeNames, name)
+	}
+	sort.Strings(routeNames)
+	for _, routeName := range routeNames {
+		body, ok := routes[routeName].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		steps, ok := body["steps"].([]interface{})
+		if !ok {
+			continue
+		}
+		for i, raw := range steps {
+			step, ok := raw.(map[string]interface{})
+			if !ok {
+				return fmt.Errorf("route %q, step %d: a step must be a mapping", routeName, i)
+			}
+			var def string
+			for _, key := range sortedKeys(step) {
+				if d, known := stepDefinitions[key]; known {
+					def = d
+					break
+				}
+			}
+			if def == "" {
+				return fmt.Errorf("route %q, step %d: no known step type (got keys %s)", routeName, i, strings.Join(sortedKeys(step), ", "))
+			}
+			schema, ok := compiled[def]
+			if !ok {
+				schema, err = compiler.Compile("route.schema.json#/definitions/" + def)
+				if err != nil {
+					return fmt.Errorf("failed to compile %s: %w", def, err)
+				}
+				compiled[def] = schema
+			}
+			jsonData, err := json.Marshal(step)
+			if err != nil {
+				return fmt.Errorf("route %q, step %d: %w", routeName, i, err)
+			}
+			var obj interface{}
+			if err := json.Unmarshal(jsonData, &obj); err != nil {
+				return fmt.Errorf("route %q, step %d: %w", routeName, i, err)
+			}
+			if err := schema.Validate(obj); err != nil {
+				return fmt.Errorf("route %q, step %d: %w", routeName, i, err)
+			}
+		}
+	}
+	return nil
+}
+
+// sortedKeys returns a mapping's keys in order, so errors are the same on every run.
+func sortedKeys(m map[string]interface{}) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // getSchemaDir returns the path to the schemas directory

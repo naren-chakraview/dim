@@ -579,10 +579,16 @@
               "default": "error_path",
               "title": "On non-array",
               "description": "What to do when expr does not produce an array."
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
           }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "aggregate_step": {
       "type": "object",
@@ -642,20 +648,44 @@
               "enum": ["error_path", "skip"],
               "default": "error_path",
               "title": "On null correlation key"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
           },
           "allOf": [
             {
-              "if": { "properties": { "completion_strategy": { "const": "count" } }, "required": ["completion_strategy"] },
-              "then": { "required": ["count", "timeout_ms"] }
+              "if": {
+                "properties": {
+                  "completion_strategy": {
+                    "const": "count"
+                  }
+                },
+                "required": ["completion_strategy"]
+              },
+              "then": {
+                "required": ["count", "timeout_ms"]
+              }
             },
             {
-              "if": { "properties": { "completion_strategy": { "const": "time_window" } }, "required": ["completion_strategy"] },
-              "then": { "required": ["window_ms"] }
+              "if": {
+                "properties": {
+                  "completion_strategy": {
+                    "const": "time_window"
+                  }
+                },
+                "required": ["completion_strategy"]
+              },
+              "then": {
+                "required": ["window_ms"]
+              }
             }
           ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "function_step": {
       "type": "object",
@@ -685,70 +715,78 @@
               "minLength": 1,
               "title": "Grant Header",
               "description": "Message header that carries the run's signed grant (default dim-grant)."
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
           }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "filter_step": {
       "type": "object",
       "title": "Filter Step",
       "description": "Boolean predicate to include/exclude messages",
-      "required": [
-        "filter"
-      ],
+      "required": ["filter"],
       "properties": {
         "filter": {
           "type": "object",
-          "required": [
-            "expr"
-          ],
+          "required": ["expr"],
           "properties": {
             "expr": {
               "type": "string",
               "title": "Filter Expression",
               "description": "JSONata expression that evaluates to boolean"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "translate_step": {
       "type": "object",
       "title": "Translate Step",
       "description": "Transform the message body using a JSONata expression",
-      "required": [
-        "translate"
-      ],
+      "required": ["translate"],
       "properties": {
         "translate": {
           "type": "object",
-          "required": [
-            "expr"
-          ],
+          "required": ["expr"],
           "properties": {
             "expr": {
               "type": "string",
               "title": "Transform Expression",
               "description": "JSONata expression to transform the message"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "route_step": {
       "type": "object",
       "title": "Content-Based Router Step",
       "description": "Route messages to different branches based on content evaluation",
-      "required": [
-        "route"
-      ],
+      "required": ["route"],
       "properties": {
         "route": {
           "type": "object",
-          "required": [
-            "expr"
-          ],
+          "required": ["expr"],
           "properties": {
             "expr": {
               "type": "string",
@@ -774,78 +812,83 @@
               "type": "string",
               "title": "Default Target",
               "description": "Default route/sink if expression doesn't match any case"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "wiretap_step": {
       "type": "object",
       "title": "Wiretap Step",
       "description": "Duplicate the message to a secondary sink without altering main flow",
-      "required": [
-        "wiretap"
-      ],
+      "required": ["wiretap"],
       "properties": {
         "wiretap": {
           "type": "object",
-          "required": [
-            "sink"
-          ],
+          "required": ["sink"],
           "properties": {
             "sink": {
               "type": "string",
               "title": "Tap Sink",
               "description": "Sink name to duplicate the message to"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "idempotent_step": {
       "type": "object",
       "title": "Idempotent Deduplication Step",
       "description": "Suppress duplicate messages using a deduplication key",
-      "required": [
-        "idempotent"
-      ],
+      "required": ["idempotent"],
       "properties": {
         "idempotent": {
           "type": "object",
-          "required": [
-            "key_expr"
-          ],
+          "required": ["key_expr"],
           "properties": {
             "key_expr": {
               "type": "string",
               "title": "Deduplication Key Expression",
               "description": "JSONata expression to extract the dedup key from the message"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "authorize_step": {
       "type": "object",
       "title": "Authorization Step",
       "description": "Enforce authorization policies (RBAC or ABAC)",
-      "required": [
-        "authorize"
-      ],
+      "required": ["authorize"],
       "properties": {
         "authorize": {
           "type": "object",
-          "required": [
-            "mode"
-          ],
+          "required": ["mode"],
           "properties": {
             "mode": {
               "type": "string",
-              "enum": [
-                "rbac",
-                "abac",
-                "pbac"
-              ],
+              "enum": ["rbac", "abac", "pbac"],
               "title": "Authorization Mode",
               "description": "Authorization mode: 'rbac' (role-based), 'abac' (attribute-based) or 'pbac' (policy decision point)"
             },
@@ -866,9 +909,7 @@
               "type": "object",
               "title": "PDP",
               "description": "Policy decision point settings for PBAC mode",
-              "required": [
-                "endpoint"
-              ],
+              "required": ["endpoint"],
               "properties": {
                 "endpoint": {
                   "type": "string",
@@ -882,24 +923,16 @@
                 }
               }
             },
-            "on_deny": {
-              "type": "object",
-              "title": "On Deny",
-              "description": "Routing on authorization denial",
-              "required": [
-                "target"
-              ],
-              "properties": {
-                "target": {
-                  "type": "string",
-                  "title": "Target Sink",
-                  "description": "Sink name to route denied messages to"
-                }
-              }
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "contract_step": {
       "type": "object",
@@ -916,16 +949,19 @@
             "strict": {
               "type": "boolean",
               "description": "Enforce strictly"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
           },
-          "required": [
-            "id"
-          ]
+          "required": ["id"],
+          "additionalProperties": false
         }
       },
-      "required": [
-        "contract"
-      ]
+      "required": ["contract"],
+      "additionalProperties": false
     },
     "claim_check_step": {
       "type": "object",
@@ -955,13 +991,18 @@
               "type": "string",
               "title": "Content Type",
               "description": "MIME type hint for the stored payload"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
       },
-      "required": [
-        "claim_check"
-      ]
+      "required": ["claim_check"],
+      "additionalProperties": false
     },
     "claim_resolve_step": {
       "type": "object",
@@ -981,13 +1022,18 @@
               "type": "string",
               "title": "Payload Field Path",
               "description": "Where to restore the payload (default: \"body\")"
+            },
+            "desc": {
+              "type": "string",
+              "title": "Description",
+              "description": "Documentation for this step. Has no effect on routing."
             }
-          }
+          },
+          "additionalProperties": false
         }
       },
-      "required": [
-        "claim_resolve"
-      ]
+      "required": ["claim_resolve"],
+      "additionalProperties": false
     }
   }
 }
