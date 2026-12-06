@@ -31,7 +31,9 @@ func TestQueriesMatchTheSameInstantInAnyZone(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Errorf("QueryByRoute in PST found %d rows (err %v), want 1", len(rows), err)
 	}
-	events, err := s.QueryPurgeEvents(ctx, since, until)
+	// Purge events are stamped with the current time, so their window is around now, in PST.
+	now := time.Now().In(pst)
+	events, err := s.QueryPurgeEvents(ctx, now.Add(-time.Hour), now.Add(time.Hour))
 	if err != nil || len(events) != 1 {
 		t.Errorf("QueryPurgeEvents in PST found %d (err %v), want 1", len(events), err)
 	}
