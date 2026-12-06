@@ -1,6 +1,6 @@
 # M2.6 Purge-Log Auto-Export on Expiry Warning — Design Document
 
-**Status:** M2.6.1 Design  
+**Status:** Implemented. Export is wired into the daemon (#152); exports are recorded so a restart does not repeat them (#156); subjects are hashed in purge events (#158). The decisions below stand as written.  
 **Date:** 2026-09-05
 
 ## Overview
