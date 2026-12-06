@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -87,10 +88,12 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 		return nil, nil, fmt.Errorf("failed to resolve imports: %w", err)
 	}
 
-	// A route's sinks must be names. Some documents give inline sink definitions instead (a list of
-	// objects with name, type and config). The typed struct cannot read those, so the key is set
-	// aside with a warning: the route then delivers to output, as it did before sinks was read.
-	sinkWarnings := setAsideInlineSinks(resolvedConfig)
+	// A route's sinks must be names. Inline sink definitions (objects with name, type and config) are
+	// refused: the typed struct cannot read them, and a route that seemed to define its sink would
+	// silently deliver to output.
+	if err := refuseInlineSinks(resolvedConfig); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
 
 	// Convert resolved config back to YAML and then to RouteConfig
 	resolvedYAML, err := yaml.Marshal(resolvedConfig)
@@ -106,7 +109,7 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 
 	// A route key the struct does not read is dropped with no error. Report each one from the raw
 	// document, so the author sees it. The route still loads.
-	warnings := append(sinkWarnings, unknownRouteKeyWarnings(resolvedConfig)...)
+	warnings := unknownRouteKeyWarnings(resolvedConfig)
 
 	// Observability is refused on unknown keys before the typed validation below.
 	if err := validateObservabilityBlock(resolvedConfig); err != nil {
@@ -146,9 +149,10 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 	return &config, warnings, nil
 }
 
-// setAsideInlineSinks removes a route's sinks key when it is not a list of names, and returns a
-// warning for each route so changed. It runs on the raw document, before the typed parse.
-func setAsideInlineSinks(doc map[string]interface{}) []string {
+// refuseInlineSinks refuses a route whose sinks are not a list of names: inline sink definitions, or any
+// other mapping or scalar. A null sinks is fine (it means output). It names every such route, and it runs
+// on the raw document, before the typed parse.
+func refuseInlineSinks(doc map[string]interface{}) error {
 	routes, ok := doc["routes"].(map[string]interface{})
 	if !ok {
 		return nil
@@ -158,20 +162,17 @@ func setAsideInlineSinks(doc map[string]interface{}) []string {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	var out []string
+	var errs []error
 	for _, name := range names {
 		body, ok := routes[name].(map[string]interface{})
 		if !ok {
 			continue
 		}
-		raw, present := body["sinks"]
-		if !present || isListOfNames(raw) {
-			continue
+		if raw, present := body["sinks"]; present && !isListOfNames(raw) {
+			errs = append(errs, fmt.Errorf("route %q: sinks must be a list of sink names; inline sink definitions are refused: define the sink at the top level under sinks: and name it here", name))
 		}
-		delete(body, "sinks")
-		out = append(out, fmt.Sprintf("route %q: sinks must be a list of sink names; inline sink definitions are not supported and are ignored, so the route delivers to output", name))
 	}
-	return out
+	return errors.Join(errs...)
 }
 
 // isListOfNames reports whether a raw value is a list of strings (or null, which is absent).
