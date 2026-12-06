@@ -68,3 +68,58 @@ func TestRouteWithoutSubjectGivesEmptySubject(t *testing.T) {
 		t.Errorf("subject = %q, want empty", got.Subject)
 	}
 }
+
+func retentionConfig(static, dynamic string) *config.RouteConfig {
+	return &config.RouteConfig{Routes: map[string]config.RouteSpec{
+		"orders": {RetentionPolicy: static, RetentionPolicyExpr: dynamic},
+	}}
+}
+
+// retention_policy_expr is evaluated for each message, so the policy follows the message.
+func TestRetentionExpressionChoosesThePolicyPerMessage(t *testing.T) {
+	var got []LineageEvent
+	ctx := WithLineage(context.Background(), func(_ context.Context, ev LineageEvent) error {
+		got = append(got, ev)
+		return nil
+	})
+	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.kind = "card" ? "pci" : "default"`)); err != nil {
+		t.Fatal(err)
+	}
+	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{"kind": "card"}, "orders", "rv-1"))
+	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{"kind": "book"}, "orders", "rv-1"))
+
+	if len(got) != 2 || got[0].RetentionPolicy != "pci" || got[1].RetentionPolicy != "default" {
+		t.Fatalf("policies = %+v, want pci then default", got)
+	}
+}
+
+// An expression that does not give a policy name keeps nothing: a row under the wrong window is not kept.
+func TestRetentionExpressionThatIsNotAStringKeepsNothing(t *testing.T) {
+	var got []LineageEvent
+	ctx := WithLineage(context.Background(), func(_ context.Context, ev LineageEvent) error {
+		got = append(got, ev)
+		return nil
+	})
+	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.amount`)); err != nil {
+		t.Fatal(err)
+	}
+	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{"amount": 12}, "orders", "rv-1"))
+
+	if len(got) != 0 {
+		t.Errorf("a non-string policy kept %d rows", len(got))
+	}
+}
+
+// A route with both keys is ambiguous, so it is refused at build, and so is an expression that does not compile.
+func TestRetentionKeysAreRefusedWhenAmbiguousOrBroken(t *testing.T) {
+	ctx := WithLineage(context.Background(), func(context.Context, LineageEvent) error { return nil })
+	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
+	if err := attachDelivery(ctx, cs, retentionConfig("pci", `"pci"`)); err == nil {
+		t.Error("a route with both retention keys was accepted")
+	}
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.(`)); err == nil {
+		t.Error("an uncompilable retention_policy_expr was accepted")
+	}
+}

@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"regexp"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/naren-chakraview/dim/internal/factory"
@@ -17,31 +20,36 @@ import (
 // the keyed hash of each subject, under the key the named secret holds (decision B). Purge evidence is
 // exported to S3 only when DIM_PURGE_LOG_S3_BUCKET is also set (decisions C and Q-S).
 const (
-	LineagePathEnv        = "DIM_LINEAGE_PATH"
-	LineageDomainEnv      = lineage.KeyDomainEnv
-	LineageKeySecretEnv   = lineage.KeySecretEnv
-	LineageRetentionEnv   = "DIM_LINEAGE_RETENTION_DAYS"
-	PurgeLogBucketEnv     = "DIM_PURGE_LOG_S3_BUCKET"
-	PurgeLogSecretEnv     = "DIM_PURGE_LOG_S3_SECRET"
-	PurgeLogDomainEnv     = "DIM_PURGE_LOG_DOMAIN"
-	PurgeLogRegionEnv     = "DIM_PURGE_LOG_S3_REGION"
-	PurgeLogPrefixEnv     = "DIM_PURGE_LOG_S3_PREFIX"
-	PurgeLogRetentionEnv  = "DIM_PURGE_LOG_RETENTION_DAYS"
-	defaultLineageDays    = 30
-	defaultPurgeLogDays   = 365
-	defaultPurgeLogRegion = "us-east-1"
-	defaultPurgeLogPrefix = "purge-log/"
-	purgeWarningLead      = 7 * 24 * time.Hour
-	purgeTickerCadence    = time.Hour
-	purgeExportBatchSize  = 1000
-	purgeExportFlushSecs  = 300
-	lineageSweepInterval  = time.Hour
+	LineagePathEnv      = "DIM_LINEAGE_PATH"
+	LineageDomainEnv    = lineage.KeyDomainEnv
+	LineageKeySecretEnv = lineage.KeySecretEnv
+	LineageRetentionEnv = "DIM_LINEAGE_RETENTION_DAYS"
+	// LineageRetentionPoliciesEnv names more retention windows, as name=days pairs separated by commas, for example
+	// "pci=365,short=7". A route picks one with retention_policy or retention_policy_expr. The name "default" is
+	// DIM_LINEAGE_RETENTION_DAYS.
+	LineageRetentionPoliciesEnv = "DIM_LINEAGE_RETENTION_POLICIES"
+	PurgeLogBucketEnv           = "DIM_PURGE_LOG_S3_BUCKET"
+	PurgeLogSecretEnv           = "DIM_PURGE_LOG_S3_SECRET"
+	PurgeLogDomainEnv           = "DIM_PURGE_LOG_DOMAIN"
+	PurgeLogRegionEnv           = "DIM_PURGE_LOG_S3_REGION"
+	PurgeLogPrefixEnv           = "DIM_PURGE_LOG_S3_PREFIX"
+	PurgeLogRetentionEnv        = "DIM_PURGE_LOG_RETENTION_DAYS"
+	defaultLineageDays          = 30
+	defaultPurgeLogDays         = 365
+	defaultPurgeLogRegion       = "us-east-1"
+	defaultPurgeLogPrefix       = "purge-log/"
+	purgeWarningLead            = 7 * 24 * time.Hour
+	purgeTickerCadence          = time.Hour
+	purgeExportBatchSize        = 1000
+	purgeExportFlushSecs        = 300
+	lineageSweepInterval        = time.Hour
 )
 
 // lineageSettings is the environment configuration of lineage and the purge-log export.
 type lineageSettings struct {
 	path, domain, keySecret                                         string
 	retentionDays                                                   int
+	retentionPolicies                                               map[string]int // named windows, in days; not "default"
 	purgeBucket, purgeSecret, purgeDomain, purgeRegion, purgePrefix string
 	purgeRetentionDays                                              int
 }
@@ -61,6 +69,9 @@ func lineageSettingsFromEnv(getenv func(string) string) (lineageSettings, error)
 	}
 	var err error
 	if s.retentionDays, err = positiveDays(getenv(LineageRetentionEnv), defaultLineageDays, LineageRetentionEnv); err != nil {
+		return s, err
+	}
+	if s.retentionPolicies, err = parseRetentionPolicies(getenv(LineageRetentionPoliciesEnv)); err != nil {
 		return s, err
 	}
 	if s.purgeRetentionDays, err = positiveDays(getenv(PurgeLogRetentionEnv), defaultPurgeLogDays, PurgeLogRetentionEnv); err != nil {
@@ -87,6 +98,91 @@ func lineageSettingsFromEnv(getenv func(string) string) (lineageSettings, error)
 			PurgeLogBucketEnv, PurgeLogSecretEnv, PurgeLogDomainEnv)
 	}
 	return s, nil
+}
+
+// policyNameRE is the shape of a retention policy name: lower-case letters, digits, "-" and "_".
+var policyNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// parseRetentionPolicies reads DIM_LINEAGE_RETENTION_POLICIES. Empty means none. A name is refused if it is not
+// well formed, is "default" (which DIM_LINEAGE_RETENTION_DAYS sets), repeats, or has no positive day count.
+func parseRetentionPolicies(raw string) (map[string]int, error) {
+	out := map[string]int{}
+	if strings.TrimSpace(raw) == "" {
+		return out, nil
+	}
+	for _, pair := range strings.Split(raw, ",") {
+		name, days, ok := strings.Cut(strings.TrimSpace(pair), "=")
+		name = strings.TrimSpace(name)
+		if !ok || !policyNameRE.MatchString(name) {
+			return nil, fmt.Errorf("%s: %q is not name=days, with a name of lower-case letters, digits, - or _", LineageRetentionPoliciesEnv, strings.TrimSpace(pair))
+		}
+		if name == "default" {
+			return nil, fmt.Errorf("%s: \"default\" is set by %s, not here", LineageRetentionPoliciesEnv, LineageRetentionEnv)
+		}
+		if _, dup := out[name]; dup {
+			return nil, fmt.Errorf("%s: policy %q is named twice", LineageRetentionPoliciesEnv, name)
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(days))
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("%s: policy %q needs a positive whole number of days, got %q", LineageRetentionPoliciesEnv, name, strings.TrimSpace(days))
+		}
+		out[name] = n
+	}
+	return out, nil
+}
+
+// retentionTable maps a route's policy name to its window. A name that is not configured keeps its rows under
+// "default" and logs once, so a typo shortens nothing silently.
+type retentionTable struct {
+	defaultWindow time.Duration
+	windows       map[string]time.Duration
+	mu            sync.Mutex
+	warned        map[string]bool
+}
+
+func newRetentionTable(defaultDays int, named map[string]int) *retentionTable {
+	t := &retentionTable{
+		defaultWindow: time.Duration(defaultDays) * 24 * time.Hour,
+		windows:       map[string]time.Duration{},
+		warned:        map[string]bool{},
+	}
+	for name, days := range named {
+		t.windows[name] = time.Duration(days) * 24 * time.Hour
+	}
+	return t
+}
+
+// resolve gives the policy a row is kept under, and its window. "" and "default" are the default window.
+func (t *retentionTable) resolve(name string) (string, time.Duration) {
+	if name == "" || name == "default" {
+		return "default", t.defaultWindow
+	}
+	if w, ok := t.windows[name]; ok {
+		return name, w
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.warned[name] {
+		t.warned[name] = true
+		log.Printf("[WARN] retention policy %q is not configured in %s: its lineage rows are kept for the default window", name, LineageRetentionPoliciesEnv)
+	}
+	return "default", t.defaultWindow
+}
+
+// newLineageWriter stores a lineage event: the subject as its keyed hash, and the row's expiry from its policy.
+func newLineageWriter(store *lineage.Store, hashKey []byte, policies *retentionTable) factory.LineageWriter {
+	return func(ctx context.Context, ev factory.LineageEvent) error {
+		hash := ""
+		if ev.Subject != "" {
+			hash = lineage.SubjectHash(hashKey, ev.Subject)
+		}
+		policy, window := policies.resolve(ev.RetentionPolicy)
+		return store.RecordLineageMetadata(ctx, lineage.MetadataRecord{
+			ID: ev.CorrelationID, Route: ev.Route, RouteVersion: ev.RouteVersion, ContractVersion: ev.ContractVersion,
+			RetentionPolicy: policy, SubjectHash: hash,
+			IngestedAt: ev.IngestedAt, ExpiresAt: ev.IngestedAt.Add(window),
+		})
+	}
 }
 
 func positiveDays(raw string, def int, name string) (int, error) {
@@ -146,19 +242,7 @@ func startLineage(ctx context.Context, s lineageSettings, r *secrets.Resolver) (
 	if rehashed > 0 {
 		log.Printf("[INFO] hashed %d purge events that were stored with raw subject IDs", rehashed)
 	}
-	retention := time.Duration(s.retentionDays) * 24 * time.Hour
-
-	write := func(ctx context.Context, ev factory.LineageEvent) error {
-		hash := ""
-		if ev.Subject != "" {
-			hash = lineage.SubjectHash(hashKey, ev.Subject)
-		}
-		return store.RecordLineageMetadata(ctx, lineage.MetadataRecord{
-			ID: ev.CorrelationID, Route: ev.Route, RouteVersion: ev.RouteVersion, ContractVersion: ev.ContractVersion,
-			RetentionPolicy: ev.RetentionPolicy, SubjectHash: hash,
-			IngestedAt: ev.IngestedAt, ExpiresAt: ev.IngestedAt.Add(retention),
-		})
-	}
+	write := newLineageWriter(store, hashKey, newRetentionTable(s.retentionDays, s.retentionPolicies))
 
 	lctx, cancel := context.WithCancel(ctx)
 	rt := &lineageRuntime{ctx: factory.WithLineage(lctx, write), cancel: cancel, store: store, write: write}

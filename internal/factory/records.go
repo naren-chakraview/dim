@@ -123,8 +123,9 @@ func lineageFrom(ctx context.Context) LineageWriter {
 
 // lineageRoute is one route's lineage settings, compiled once at build.
 type lineageRoute struct {
-	retention string
-	subject   *expr.Evaluator // nil when the route has no subject_id_expr
+	retention     string
+	retentionExpr *expr.Evaluator // nil unless the route has retention_policy_expr
+	subject       *expr.Evaluator // nil when the route has no subject_id_expr
 }
 
 // lineageHook returns the function that keeps a route's delivered messages as lineage, or nil when the build
@@ -136,7 +137,17 @@ func lineageHook(ctx context.Context, cfg *config.RouteConfig) (func(context.Con
 	}
 	routes := map[string]lineageRoute{}
 	for name, route := range cfg.Routes {
+		if route.RetentionPolicy != "" && route.RetentionPolicyExpr != "" {
+			return nil, fmt.Errorf("route %q: set retention_policy or retention_policy_expr, not both", name)
+		}
 		lr := lineageRoute{retention: route.RetentionPolicy}
+		if route.RetentionPolicyExpr != "" {
+			ev, err := expr.CompileExpression(route.RetentionPolicyExpr)
+			if err != nil {
+				return nil, fmt.Errorf("route %q: retention_policy_expr: %w", name, err)
+			}
+			lr.retentionExpr = ev
+		}
 		if route.SubjectIDExpr != "" {
 			ev, err := expr.CompileExpression(route.SubjectIDExpr)
 			if err != nil {
@@ -155,6 +166,11 @@ func lineageHook(ctx context.Context, cfg *config.RouteConfig) (func(context.Con
 		if err != nil {
 			return fmt.Errorf("route %q: subject_id_expr: %w", msg.Metadata.Route, err)
 		}
+		// A policy that cannot be worked out keeps nothing rather than a row under the wrong window.
+		policy, err := retentionOf(lr, msg)
+		if err != nil {
+			return fmt.Errorf("route %q: retention_policy_expr: %w", msg.Metadata.Route, err)
+		}
 		ingested := msg.Metadata.IngestedAt
 		if ingested.IsZero() {
 			ingested = time.Now()
@@ -164,11 +180,37 @@ func lineageHook(ctx context.Context, cfg *config.RouteConfig) (func(context.Con
 			Route:           msg.Metadata.Route,
 			RouteVersion:    msg.Metadata.RouteVersion,
 			ContractVersion: msg.Metadata.ContractVersion,
-			RetentionPolicy: lr.retention,
+			RetentionPolicy: policy,
 			Subject:         subject,
 			IngestedAt:      ingested.UTC(),
 		})
 	}, nil
+}
+
+// retentionOf gives the retention policy name for one message: the route's static name, or what its expression
+// yields. The expression must yield a string; anything else is an error.
+func retentionOf(lr lineageRoute, msg *engine.Message) (string, error) {
+	if lr.retentionExpr == nil {
+		return lr.retention, nil
+	}
+	v, err := lr.retentionExpr.Eval(exprContext(msg))
+	if err != nil {
+		return "", err
+	}
+	s, ok := v.(string)
+	if !ok || s == "" {
+		return "", fmt.Errorf("must yield a policy name, got %v", v)
+	}
+	return s, nil
+}
+
+// exprContext is what the route's expressions see: the body, the headers and the principal's subject.
+func exprContext(msg *engine.Message) map[string]interface{} {
+	principal := map[string]interface{}{}
+	if msg.Metadata.Principal != nil {
+		principal["subject"] = msg.Metadata.Principal.Subject
+	}
+	return map[string]interface{}{"body": msg.Body, "headers": msg.Headers, "principal": principal}
 }
 
 // subjectOf evaluates a route's subject expression over the message's body, headers and principal.
@@ -177,11 +219,7 @@ func subjectOf(ev *expr.Evaluator, msg *engine.Message) (string, error) {
 	if ev == nil {
 		return "", nil
 	}
-	principal := map[string]interface{}{}
-	if msg.Metadata.Principal != nil {
-		principal["subject"] = msg.Metadata.Principal.Subject
-	}
-	v, err := ev.Eval(map[string]interface{}{"body": msg.Body, "headers": msg.Headers, "principal": principal})
+	v, err := ev.Eval(exprContext(msg))
 	if err != nil {
 		return "", err
 	}
