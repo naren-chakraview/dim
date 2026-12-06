@@ -165,3 +165,29 @@ are allowed in lineage metadata rows). Purge-log wiring waits on both.
   breaks that lookup, so rotation is a separate decision.
 - **C (S3 credentials): accepted, recommended option (a).** An environment variable names a secret in the
   instance's secret domain, read through the secret provider, as the management API reads its token.
+
+## Purge-log: findings before implementation
+
+Checking the code for the decided design found three gaps that need decisions first.
+
+1. **The S3 export has never uploaded anything.** `PurgeLogReaper.exportBatch` builds the JSONL, logs it, and
+   returns nil ("in production, would use S3 adapter here"). The M2.6.2 commit describes the export as
+   implemented, but nothing is sent to S3.
+2. **Expired purge evidence is not deleted.** The reaper's expiry step queries the expired rows and logs a count.
+   Nothing removes them, so the 365-day retention in the example is not enforced.
+3. **Lineage metadata rows have no deletion path.** `RecordLineage` sets `expires_at` to 30 days from write, and
+   no reaper runs for lineage. Recording subject-linked metadata with no deletion would keep it indefinitely.
+   The retention reaper (`internal/lineage/reaper.go`) is never started, and nothing configures the retention
+   durations it needs.
+
+Questions (none of these is decided yet):
+
+- **Q-R (retention).** How long do lineage metadata rows and purge evidence live? My recommendation: one duration
+  per kind, set by environment variables (`DIM_LINEAGE_RETENTION_DAYS`, default 30; `DIM_PURGE_LOG_RETENTION_DAYS`,
+  default 365, as in the example). A route's `retention_policy` name would not change the duration yet.
+- **Q-S (S3 credentials).** The secret named by `DIM_PURGE_LOG_S3_SECRET` holds a JSON object with
+  `access_key_id` and `secret_access_key`, read through the secret provider in `DIM_PURGE_LOG_DOMAIN`. The alternative
+  is the default AWS credential chain (instance role), which needs no secret. My recommendation: the secret, since
+  you chose the secret provider for C.
+- **Q-D (deletion).** Implement deletion of expired purge evidence, as the reaper's comment says it should?
+  My recommendation: yes, with the Q-R durations.
