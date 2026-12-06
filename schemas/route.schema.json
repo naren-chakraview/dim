@@ -565,7 +565,7 @@
               "type": "string",
               "minLength": 1,
               "title": "Split Expression",
-              "description": "JSONata expression producing the array. The message is {body, headers, metadata}. A non-array result is an error unless on_non_array is skip."
+              "description": "JSONata expression producing the array. The message is {body, headers, metadata}. An empty array gives zero outputs; a missing or non-array value is an error unless on_non_array is skip."
             },
             "output_expr": {
               "type": "string",

@@ -2,17 +2,26 @@ package steps
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
+	"strings"
 
+	"github.com/blues/jsonata-go"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/expr"
 )
+
+// sourcePathRE matches an expression that starts from a plain path into the body, optionally inside
+// [ ], such as body.line_items or [body.line_items.{...}]. Group 1 is the path.
+var sourcePathRE = regexp.MustCompile(`^\s*\[?\s*(body(?:\.[A-Za-z_][A-Za-z0-9_]*)+)`)
 
 // SplitStep splits one message into many by evaluating an array expression (M2.2.2, Phase 2)
 type SplitStep struct {
 	splitEvaluator  *expr.Evaluator // Compiled split expression
 	outputEvaluator *expr.Evaluator // Compiled output transformation (optional)
 	onNonArray      string          // "error_path" or "skip"
+	sourcePath      []string        // keys from the body to the array, when the expression starts with a plain path
 }
 
 // SplitSpec defines splitter configuration
@@ -53,10 +62,16 @@ func NewSplitStep(spec *SplitSpec) (*SplitStep, error) {
 		}
 	}
 
+	var sourcePath []string
+	if m := sourcePathRE.FindStringSubmatch(spec.Expr); m != nil {
+		sourcePath = strings.Split(m[1], ".")[1:]
+	}
+
 	return &SplitStep{
 		splitEvaluator:  splitEval,
 		outputEvaluator: outputEval,
 		onNonArray:      spec.OnNonArray,
+		sourcePath:      sourcePath,
 	}, nil
 }
 
@@ -75,13 +90,28 @@ func (ss *SplitStep) Execute(ctx context.Context, msg *engine.Message) ([]*engin
 	// Evaluate split expression
 	result, err := ss.splitEvaluator.Eval(evalContext)
 	if err != nil {
-		return nil, fmt.Errorf("split expression evaluation failed: %w", err)
+		if !errors.Is(err, jsonata.ErrUndefined) {
+			return nil, fmt.Errorf("split expression evaluation failed: %w", err)
+		}
+		result = nil // the path matched no value; the source check below decides what that means
+	}
+
+	// JSONata gives an empty array no value, the same as a missing field, so it cannot tell them apart.
+	// The source path can: an empty array is a valid input with zero outputs, and a missing field is a
+	// non-array, handled as null below.
+	if ss.sourcePath != nil {
+		switch ss.sourceState(msg.Body) {
+		case sourceEmpty:
+			return []*engine.Message{}, nil
+		case sourceMissing:
+			result = nil
+		}
 	}
 
 	// Handle non-array results
 	if result == nil {
 		if ss.onNonArray == "error_path" {
-			return nil, fmt.Errorf("split expression evaluated to null (JSONata also reports an empty array this way; see docs/LANGUAGE_REFERENCE.md)")
+			return nil, fmt.Errorf("split expression evaluated to null: its source path is missing from the message")
 		}
 		// "skip" — no outputs
 		return []*engine.Message{}, nil
@@ -147,6 +177,32 @@ func (ss *SplitStep) Execute(ctx context.Context, msg *engine.Message) ([]*engin
 	}
 
 	return outputs, nil
+}
+
+type sourceKind int
+
+const (
+	sourcePresent sourceKind = iota
+	sourceEmpty              // the path leads to an empty array
+	sourceMissing            // the path leads nowhere
+)
+
+// sourceState walks the source path through the message body.
+func (ss *SplitStep) sourceState(body interface{}) sourceKind {
+	cur := body
+	for _, key := range ss.sourcePath {
+		m, ok := cur.(map[string]interface{})
+		if !ok {
+			return sourceMissing
+		}
+		if cur, ok = m[key]; !ok {
+			return sourceMissing
+		}
+	}
+	if list, ok := cur.([]interface{}); ok && len(list) == 0 {
+		return sourceEmpty
+	}
+	return sourcePresent
 }
 
 // splitFanOut runs a SplitStep inside the executor. The executor sees a fan-out step, so it calls

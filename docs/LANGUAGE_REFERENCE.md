@@ -576,7 +576,7 @@ Turn one message into one message per element of an array. Each element continue
 
 - Wrap the expression in `[ ]` when it maps over an array. A path that maps a one-element array gives a single value, which JSONata does not present as an array; the brackets keep it an array.
 - Inside a mapping, `$$` is the whole message context (`$$.body`, `$$.headers`, `$$.metadata`).
-- An expression that produces no value is an error (`on_non_array` applies). JSONata reports an empty array the same way as a missing field, so an empty array currently goes to the error path. Open decision; see `design/WIRE_SPLIT_AGGREGATE_PURGELOG.md`.
+- An empty array gives zero outputs. A missing field is a non-array: it goes to the error path, or is skipped with `on_non_array: skip`. The step tells the two apart by reading the source path (`body.line_items`), since JSONata reports both as no value. An expression with no plain source path cannot make this distinction; its empty result gives zero outputs.
 - Children get IDs `<parent>#<index>` and carry the parent's correlation ID, so each can be traced back to its input.
 
 Example: `examples/splitter-example.yaml`.

@@ -113,3 +113,46 @@ func TestCountAggregateEmitsOneGroupWhenFilled(t *testing.T) {
 		t.Errorf("aggregator facet = %+v, want 2 members", second[0].Metadata.AggregatorFacet)
 	}
 }
+
+// An empty array is a valid input: zero outputs, no error. JSONata reports it as no value, so the
+// step reads the source path to know it is an empty array rather than a missing field.
+func TestSplitOfEmptyArrayGivesZeroOutputs(t *testing.T) {
+	cases := map[string]struct {
+		expr string
+		body map[string]interface{}
+	}{
+		"plain path":      {`body.items`, map[string]interface{}{"items": []interface{}{}}},
+		"nested path":     {`body.order.items`, map[string]interface{}{"order": map[string]interface{}{"items": []interface{}{}}}},
+		"wrapped mapping": {`[body.items.{"sku": sku}]`, map[string]interface{}{"items": []interface{}{}}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			outs, err := runRoute(t, []config.StepSpec{{Split: &config.SplitStepSpec{Expr: tc.expr}}}, tc.body)
+			if err != nil {
+				t.Fatalf("empty array refused: %v", err)
+			}
+			if len(outs) != 0 {
+				t.Errorf("empty array produced %d outputs, want 0", len(outs))
+			}
+		})
+	}
+}
+
+// A missing field is not an empty array: it is a non-array, so the default refuses it, and
+// on_non_array: skip gives zero outputs. This holds for the wrapped form too, which JSONata would
+// otherwise answer with an empty array.
+func TestSplitOfMissingFieldIsStillANonArray(t *testing.T) {
+	for _, expr := range []string{`body.items`, `[body.items.{"sku": sku}]`} {
+		t.Run(expr, func(t *testing.T) {
+			specs := []config.StepSpec{{Split: &config.SplitStepSpec{Expr: expr}}}
+			if _, err := runRoute(t, specs, map[string]interface{}{"other": 1}); err == nil {
+				t.Fatal("missing field accepted by default")
+			}
+			skip := []config.StepSpec{{Split: &config.SplitStepSpec{Expr: expr, OnNonArray: "skip"}}}
+			outs, err := runRoute(t, skip, map[string]interface{}{"other": 1})
+			if err != nil || len(outs) != 0 {
+				t.Errorf("skip: outputs=%d err=%v, want 0 and no error", len(outs), err)
+			}
+		})
+	}
+}
