@@ -8,4 +8,4 @@ fragments:
     - authorize:
         mode: rbac
         require_roles: [domain-member]
-        on_deny: { to: unauthorized-dlq }
+        on_deny: { target: unauthorized-dlq }

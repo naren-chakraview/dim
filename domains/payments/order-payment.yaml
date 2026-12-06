@@ -13,7 +13,7 @@ routes:
     steps:
       - fragment: governance-baseline
       - filter:
-          expr: true
+          expr: "true"
 sinks:
   output:
     type: file

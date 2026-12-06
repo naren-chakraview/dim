@@ -490,6 +490,8 @@ auth:
 
 ## Steps
 
+Each step is one key (its type) with a body. A key the step does not know, or a stray key beside the type, is refused when the route loads, and the error names it. `desc` is allowed inside any step body as documentation and has no effect.
+
 ### filter
 
 Keep or drop messages based on a condition.

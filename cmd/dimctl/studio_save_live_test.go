@@ -32,7 +32,7 @@ routes:
       # keep this comment
       - fragment: governance-baseline
       - filter:
-          expr: true
+          expr: "true"
 sinks:
   output:
     type: file
@@ -58,7 +58,7 @@ routes:
     steps:
       # keep this comment
       - filter:
-          expr: true
+          expr: "true"
       - translate:
           expr: "payload | {id: .id}"
 sinks:

@@ -2300,10 +2300,17 @@
       "name": "filter-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Boolean predicate to include/exclude messages",
         "properties": {
           "filter": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "expr": {
                 "description": "JSONata expression that evaluates to boolean",
                 "title": "Filter Expression",
@@ -2328,10 +2335,17 @@
       "name": "translate-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Transform the message body using a JSONata expression",
         "properties": {
           "translate": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "expr": {
                 "description": "JSONata expression to transform the message",
                 "title": "Transform Expression",
@@ -2356,9 +2370,11 @@
       "name": "route-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Route messages to different branches based on content evaluation",
         "properties": {
           "route": {
+            "additionalProperties": false,
             "properties": {
               "cases": {
                 "additionalProperties": {
@@ -2378,6 +2394,11 @@
               "default": {
                 "description": "Default route/sink if expression doesn't match any case",
                 "title": "Default Target",
+                "type": "string"
+              },
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
                 "type": "string"
               },
               "expr": {
@@ -2404,10 +2425,17 @@
       "name": "wiretap-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Duplicate the message to a secondary sink without altering main flow",
         "properties": {
           "wiretap": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "sink": {
                 "description": "Sink name to duplicate the message to",
                 "title": "Tap Sink",
@@ -2432,10 +2460,17 @@
       "name": "idempotent-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Suppress duplicate messages using a deduplication key",
         "properties": {
           "idempotent": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "key_expr": {
                 "description": "JSONata expression to extract the dedup key from the message",
                 "title": "Deduplication Key Expression",
@@ -2460,10 +2495,16 @@
       "name": "authorize-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Enforce authorization policies (RBAC or ABAC)",
         "properties": {
           "authorize": {
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "expr": {
                 "description": "JSONata expression evaluated in ABAC mode",
                 "title": "Expression",
@@ -2541,10 +2582,17 @@
       "name": "contract-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Enforce schema contracts on message payloads",
         "properties": {
           "contract": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "id": {
                 "description": "Contract identifier",
                 "type": "string"
@@ -2572,13 +2620,20 @@
       "name": "claim_check-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Externalize large payloads to reduce memory usage",
         "properties": {
           "claim_check": {
+            "additionalProperties": false,
             "properties": {
               "content_type": {
                 "description": "MIME type hint for the stored payload",
                 "title": "Content Type",
+                "type": "string"
+              },
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
                 "type": "string"
               },
               "payload_field": {
@@ -2613,10 +2668,17 @@
       "name": "claim_resolve-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Retrieve externalized payloads from claim check store",
         "properties": {
           "claim_resolve": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "payload_field_path": {
                 "description": "Where to restore the payload (default: \"body\")",
                 "title": "Payload Field Path",
@@ -2644,11 +2706,17 @@
       "name": "function-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Run a registry function on the message. The function must be pinned for this route.",
         "properties": {
           "function": {
             "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "grant_header": {
                 "description": "Message header that carries the run's signed grant (default dim-grant).",
                 "minLength": 1,
@@ -2686,11 +2754,17 @@
       "name": "split-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Emit one message per element of an array. Each element continues through the rest of the route in array order.",
         "properties": {
           "split": {
             "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "expr": {
                 "description": "JSONata expression producing the array. The message is {body, headers, metadata}. An empty array gives zero outputs; a missing or non-array value is an error unless on_non_array is skip.",
                 "minLength": 1,
@@ -2733,6 +2807,7 @@
       "name": "aggregate-step",
       "type": "step",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Hold messages per correlation key until the group completes, then emit one message for the group. Held groups are lost on restart.",
         "properties": {
           "aggregate": {
@@ -2795,6 +2870,11 @@
                 "title": "Count",
                 "type": "integer"
               },
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "max_messages": {
                 "description": "time_window strategy: complete the group early at this many messages. Default 1000.",
                 "minimum": 1,
@@ -2849,13 +2929,20 @@
       "name": "claim-check",
       "type": "eip",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Externalize large payloads to reduce memory usage",
         "properties": {
           "claim_check": {
+            "additionalProperties": false,
             "properties": {
               "content_type": {
                 "description": "MIME type hint for the stored payload",
                 "title": "Content Type",
+                "type": "string"
+              },
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
                 "type": "string"
               },
               "payload_field": {
@@ -2890,9 +2977,11 @@
       "name": "content-based-router",
       "type": "eip",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Route messages to different branches based on content evaluation",
         "properties": {
           "route": {
+            "additionalProperties": false,
             "properties": {
               "cases": {
                 "additionalProperties": {
@@ -2912,6 +3001,11 @@
               "default": {
                 "description": "Default route/sink if expression doesn't match any case",
                 "title": "Default Target",
+                "type": "string"
+              },
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
                 "type": "string"
               },
               "expr": {
@@ -2962,10 +3056,17 @@
       "name": "wiretap",
       "type": "eip",
       "config_schema": {
+        "additionalProperties": false,
         "description": "Duplicate the message to a secondary sink without altering main flow",
         "properties": {
           "wiretap": {
+            "additionalProperties": false,
             "properties": {
+              "desc": {
+                "description": "Documentation for this step. Has no effect on routing.",
+                "title": "Description",
+                "type": "string"
+              },
               "sink": {
                 "description": "Sink name to duplicate the message to",
                 "title": "Tap Sink",
