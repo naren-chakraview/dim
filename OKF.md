@@ -131,7 +131,7 @@ A living document for tracking business intent, architectural decisions, concurr
 - Schema is DDD artifact: belongs with the domain team's config, not in a centralized registry first
 - Registry upgrade path: once schema reuse and discovery matter, registry becomes valuable; doesn't require redesign
 
-**Enforcement:** `enforce: true` on source/sink validates at boundary; violation is `contract_violation` classification (non-retryable, routes to `on_violation`). Both `route_version` and `contract_version` stamped on lineage so you can tell "logic change" apart from "schema change."
+**Enforcement:** `enforce: true` on source/sink validates at boundary; violation is `contract_violation` classification (non-retryable; strict mode routes to `error_path`, non-strict marks the message). Both `route_version` and `contract_version` stamped on lineage so you can tell "logic change" apart from "schema change."
 
 **Related:** Static conformance checking (`midctl validate`-time checks on `translate` output shape) is a best-effort convenience, not a substitute for runtime enforcement.
 
@@ -141,7 +141,7 @@ A living document for tracking business intent, architectural decisions, concurr
 1. **Retryable** (timeout, 5xx): retry with backoff, then dead-letter
 2. **Non-retryable** (4xx, malformed input): no retry, straight to dead-letter
 3. **Authorization denied** (`authorize` step): no retry, goes to the route's `error_path`
-4. **Contract violation** (schema mismatch): no retry, routes to `on_violation` (distinct classification, tells compliance stories)
+4. **Contract violation** (schema mismatch): no retry; strict mode routes to `error_path`, non-strict passes the message on marked. `on_violation` routing is not implemented yet
 
 **Rationale:**
 - Each type needs different handling (retry vs. no-retry)
