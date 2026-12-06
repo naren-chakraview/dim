@@ -43,7 +43,8 @@ type PurgeLogReaper struct {
 	wg            sync.WaitGroup
 	exportCh      chan *ExportRecord // Queue for S3 export (M2.6.2)
 	exportConfig  *S3ExportConfig    // S3 export configuration (M2.6.2)
-	exported      map[string]bool    // purge event IDs already queued for export this process
+	exported      map[string]bool    // purge event IDs queued for export, or already exported (see claimExport)
+	exportMu      sync.Mutex         // guards exported: the tick and the export worker both touch it
 }
 
 // NewPurgeLogReaper creates a new purge log reaper
@@ -113,8 +114,7 @@ func (plr *PurgeLogReaper) Start(ctx context.Context) error {
 
 						// Queue for export (M2.6.2). Each event is exported once per process: the warning window spans
 						// many ticks, and an event must not be exported again on every one of them.
-						if plr.exportConfig != nil && !plr.exported[event.ID] {
-							plr.exported[event.ID] = true
+						if plr.exportConfig != nil && plr.claimExport(ctx, event.ID) {
 							exportRecord := &ExportRecord{
 								ID:                       event.ID,
 								Route:                    "purge-event",
@@ -165,8 +165,17 @@ func (plr *PurgeLogReaper) exportWorker(ctx context.Context) {
 		if len(batch) == 0 {
 			return
 		}
+		ids := make([]string, 0, len(batch))
+		for _, r := range batch {
+			ids = append(ids, r.ID)
+		}
 		if err := plr.exportBatch(ctx, batch); err != nil {
-			log.Printf("[WARN] Export batch failed: %v", err)
+			// Not exported: release the claim so the next tick queues these events again.
+			log.Printf("[WARN] Export batch failed, will retry: %v", err)
+			plr.releaseExport(ids)
+		} else if err := plr.store.MarkPurgeExported(ctx, ids); err != nil {
+			// Exported, but not recorded: a restart may export these again.
+			log.Printf("[WARN] Recording %d exported purge events failed: %v", len(ids), err)
 		}
 		batch = make([]*ExportRecord, 0, plr.exportConfig.BatchSize)
 	}
@@ -187,6 +196,37 @@ func (plr *PurgeLogReaper) exportWorker(ctx context.Context) {
 		case <-flushTicker.C:
 			flush()
 		}
+	}
+}
+
+// claimExport reports whether an event should be queued for export now. It is false when the event is
+// already queued in this process or already recorded as exported in the store, so a restart does not
+// export it again. A true result marks the event as queued until releaseExport or a successful export.
+func (plr *PurgeLogReaper) claimExport(ctx context.Context, eventID string) bool {
+	plr.exportMu.Lock()
+	defer plr.exportMu.Unlock()
+	if plr.exported[eventID] {
+		return false
+	}
+	plr.exported[eventID] = true
+	done, err := plr.store.IsPurgeExported(ctx, eventID)
+	if err != nil {
+		log.Printf("[WARN] Checking export record for purge event %s failed, not exporting it now: %v", eventID, err)
+		delete(plr.exported, eventID)
+		return false
+	}
+	if done {
+		return false
+	}
+	return true
+}
+
+// releaseExport lets failed events be queued again.
+func (plr *PurgeLogReaper) releaseExport(ids []string) {
+	plr.exportMu.Lock()
+	defer plr.exportMu.Unlock()
+	for _, id := range ids {
+		delete(plr.exported, id)
 	}
 }
 
