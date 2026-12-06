@@ -167,7 +167,7 @@ func NewExecutorWithTenantLimiting(name string, inputCh, outputCh, errorCh *Chan
 	// Normalize retry policy: nil or invalid defaults to no retry
 	normalizedPolicy := normalizeRetryPolicy(retryPolicy)
 
-	return &Executor{
+	e := &Executor{
 		name:            name,
 		inputCh:         inputCh,
 		outputCh:        outputCh,
@@ -181,6 +181,8 @@ func NewExecutorWithTenantLimiting(name string, inputCh, outputCh, errorCh *Chan
 		slotManager:     slotManager,
 		domain:          domain,
 	}
+	e.wireStepHooks()
+	return e
 }
 
 // normalizeRetryPolicy ensures retry policy has valid defaults
@@ -253,6 +255,9 @@ func (e *Executor) Run(ctx context.Context) error {
 
 	// Wait for all workers to finish
 	wg.Wait()
+
+	// Flush what the steps hold (aggregate groups) before the in-flight wait
+	e.drainSteps()
 
 	// After all workers exit, wait for in-flight messages to complete
 	deadline := time.Now().Add(30 * time.Second)
@@ -393,22 +398,7 @@ func (e *Executor) processMessageIteration(ctx context.Context, workerID int, ms
 		e.tracingProvider.RecordMessageComplete(msgSpan, succeeded && delivered, firstErr)
 	}
 
-	for _, o := range outcomes {
-		if o.err != nil {
-			e.sendDeadLetter(ctx, workerID, o)
-			continue
-		}
-		// A dropped message (e.g., a filter rejection) is not sent to output
-		if o.result == nil {
-			continue
-		}
-		// Send successful result to output. ExecutedBy names this route, so a sink that
-		// cannot deliver it can send it to this route's error path (M7.1).
-		o.result.Metadata.ExecutedBy = e.name
-		if err := e.outputCh.Send(ctx, o.result); err != nil {
-			log.Printf("[DEBUG] Executor %q worker %d output send failed: %v", e.name, workerID, err)
-		}
-	}
+	e.deliver(ctx, workerID, outcomes)
 }
 
 // sendDeadLetter sends a failed outcome to the error channel as a dead-letter envelope, when one is configured.
