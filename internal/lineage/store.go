@@ -3,13 +3,11 @@ package lineage
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"log"
 	"sync"
 	"time"
 
-	"github.com/naren-chakraview/dim/internal/engine"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,7 +41,7 @@ type PurgeEvent struct {
 
 // writeRequest is an internal type for queueing write operations
 type writeRequest struct {
-	op     string                 // "insert_lineage", "delete_lineage", "insert_purge_event"
+	op     string                 // "insert_lineage_metadata", "delete_expired_lineage", "insert_purge_event"
 	data   map[string]interface{} // operation parameters
 	respCh chan error             // return error to caller
 }
@@ -165,23 +163,6 @@ func (s *Store) writerLoop() {
 // executeWrite performs the actual write operation
 func (s *Store) executeWrite(req writeRequest) error {
 	switch req.op {
-	case "insert_lineage":
-		return s.insertLineage(
-			req.data["id"].(string),
-			req.data["route_name"].(string),
-			req.data["subject_id"].(string),
-			req.data["message_body"].(string),
-			req.data["message_headers"].(string),
-			req.data["metadata"].(string),
-			req.data["route_version"].(string),
-			req.data["contract_version"].(string),
-			req.data["principal"].(string),
-			req.data["retention_policy"].(string),
-			req.data["created_at"].(time.Time),
-			req.data["processed_at"].(time.Time),
-			req.data["expires_at"].(time.Time),
-		)
-
 	case "delete_by_subject":
 		return s.deleteBySubjectDB(req.data["subject_id"].(string))
 
@@ -298,24 +279,6 @@ func (s *Store) deleteExpired(table string, now time.Time) error {
 	return err
 }
 
-// insertLineage performs the actual insert
-func (s *Store) insertLineage(id, routeName, subjectID, msgBody, msgHeaders, metadata, routeVersion, contractVersion, principal, retentionPolicy string, createdAt, processedAt, expiresAt time.Time) error {
-	query := `
-	INSERT INTO lineage_records (
-		id, route_name, subject_id, message_body, message_headers, metadata,
-		route_version, contract_version, principal, retention_policy,
-		created_at, processed_at, expires_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`
-
-	_, err := s.db.Exec(query,
-		id, routeName, subjectID, msgBody, msgHeaders, metadata,
-		routeVersion, contractVersion, principal, retentionPolicy,
-		createdAt, processedAt, expiresAt,
-	)
-	return err
-}
-
 // deleteBySubjectDB performs the actual delete by subject
 func (s *Store) deleteBySubjectDB(subjectID string) error {
 	_, err := s.db.Exec("DELETE FROM lineage_records WHERE subject_id = ?", subjectID)
@@ -332,56 +295,6 @@ func (s *Store) insertPurgeEventDB(id, eventType, subjectID string, purgedCount 
 
 	_, err := s.db.Exec(query, id, eventType, subjectID, purgedCount, reason, purgedAt, expiresAt)
 	return err
-}
-
-// RecordLineage queues a lineage record write via the single-writer pattern
-func (s *Store) RecordLineage(
-	ctx context.Context,
-	msg *engine.Message,
-	routeName, routeVersion, retentionPolicy, principal string,
-) error {
-	// Serialize message data
-	msgBody, _ := json.Marshal(msg.Body)
-	msgHeaders, _ := json.Marshal(msg.Headers)
-	metadata, _ := json.Marshal(msg.Metadata)
-
-	// Extract contract version and principal if available
-	contractVersion := msg.Metadata.ContractVersion
-	principalStr := ""
-	if msg.Metadata.Principal != nil {
-		principalStr = msg.Metadata.Principal.Subject
-	}
-
-	// Calculate expires_at based on retention policy TTL
-	// (This would be calculated by caller with RetentionResolver)
-	expiresAt := time.Now().Add(30 * 24 * time.Hour) // Default: 30 days
-
-	req := writeRequest{
-		op: "insert_lineage",
-		data: map[string]interface{}{
-			"id":               msg.Metadata.CorrelationID,
-			"route_name":       routeName,
-			"subject_id":       "", // Will be set by caller
-			"message_body":     string(msgBody),
-			"message_headers":  string(msgHeaders),
-			"metadata":         string(metadata),
-			"route_version":    routeVersion,
-			"contract_version": contractVersion,
-			"principal":        principalStr,
-			"retention_policy": retentionPolicy,
-			"created_at":       msg.Metadata.IngestedAt,
-			"processed_at":     time.Now().UTC(),
-			"expires_at":       expiresAt,
-		},
-		respCh: make(chan error, 1),
-	}
-
-	select {
-	case s.writeQ <- req:
-		return <-req.respCh
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 // QueryBySubject queries lineage records by subject ID (read-only, no lock)

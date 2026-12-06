@@ -181,12 +181,11 @@ func TestPhase0FullPipelineWithAllFeatures(t *testing.T) {
 	}
 
 	// Store lineage record
-	lineageStore.RecordLineage(ctx, result,
-		result.Metadata.Route,
-		result.Metadata.RouteVersion,
-		"24h", // retention policy
-		result.Metadata.Principal.Subject,
-	)
+	lineageStore.RecordLineageMetadata(ctx, lineage.MetadataRecord{
+		ID: result.Metadata.CorrelationID, Route: result.Metadata.Route, RouteVersion: result.Metadata.RouteVersion,
+		RetentionPolicy: "24h", SubjectHash: result.Metadata.Principal.Subject,
+		IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour),
+	})
 
 	// Create trace span (M0.5)
 	_, span := tracingProvider.StartMessageSpan(ctx,
@@ -453,8 +452,8 @@ func TestPhase0LineageIntegration(t *testing.T) {
 			Roles:   []string{"admin"},
 		}
 
-		if err := store.RecordLineage(ctx, msg, "payment", "v1", "24h", "user-123"); err != nil {
-			t.Fatalf("RecordLineage failed: %v", err)
+		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: "user-123", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
+			t.Fatalf("RecordLineageMetadata failed: %v", err)
 		}
 
 		// Query back by subject
@@ -473,8 +472,8 @@ func TestPhase0LineageIntegration(t *testing.T) {
 	// Test scenario B: Retention policy
 	t.Run("RetentionPolicy", func(t *testing.T) {
 		msg := engine.NewMessage(map[string]interface{}{"amount": 200}, "payment", "v1")
-		if err := store.RecordLineage(ctx, msg, "payment", "v1", "24h", "user-124"); err != nil {
-			t.Fatalf("RecordLineage failed: %v", err)
+		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: "user-124", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
+			t.Fatalf("RecordLineageMetadata failed: %v", err)
 		}
 
 		// Should exist after creation
@@ -498,8 +497,8 @@ func TestPhase0LineageIntegration(t *testing.T) {
 	t.Run("PurgeWithEvidence", func(t *testing.T) {
 		// Create a record to purge
 		msg := engine.NewMessage(map[string]interface{}{"amount": 300}, "payment", "v1")
-		if err := store.RecordLineage(ctx, msg, "payment", "v1", "24h", "user-125"); err != nil {
-			t.Fatalf("RecordLineage failed: %v", err)
+		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: "user-125", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
+			t.Fatalf("RecordLineageMetadata failed: %v", err)
 		}
 
 		// Purge it using the lineage purge function
@@ -822,7 +821,7 @@ routes:
 
 		// Insert test records as a message
 		msg := engine.NewMessage(map[string]interface{}{"amount": 100}, "payment", "v1")
-		if err := store.RecordLineage(ctx, msg, "payment", "v1", "24h", "user-export-1"); err != nil {
+		if err := store.RecordLineageMetadata(ctx, lineage.MetadataRecord{ID: msg.Metadata.CorrelationID, Route: "payment", RouteVersion: "v1", RetentionPolicy: "24h", SubjectHash: "user-export-1", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
 			t.Errorf("lineage: record creation failed: %v", err)
 			return
 		}

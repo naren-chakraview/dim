@@ -50,7 +50,7 @@ func TestStoreSchema(t *testing.T) {
 	}
 }
 
-func TestRecordLineage(t *testing.T) {
+func TestRecordLineageMetadata(t *testing.T) {
 	dbPath := t.TempDir() + "/test.db"
 	defer os.Remove(dbPath)
 
@@ -61,12 +61,12 @@ func TestRecordLineage(t *testing.T) {
 	defer store.Close()
 
 	ctx := context.Background()
-	msg := engine.NewMessage(map[string]interface{}{"test": "data"}, "test-route", "v1")
-	msg.Metadata.Principal = &engine.Principal{Subject: "user-123"}
-
-	err = store.RecordLineage(ctx, msg, "test-route", "v1", "default", "user-123")
+	err = store.RecordLineageMetadata(ctx, MetadataRecord{
+		ID: "msg-1", Route: "test-route", RouteVersion: "v1", RetentionPolicy: "default",
+		SubjectHash: "hash-of-user-123", IngestedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour),
+	})
 	if err != nil {
-		t.Fatalf("RecordLineage failed: %v", err)
+		t.Fatalf("RecordLineageMetadata failed: %v", err)
 	}
 
 	// Verify record was written
@@ -207,9 +207,12 @@ func TestConcurrentWrites(t *testing.T) {
 				// Manually set unique correlation ID to avoid UNIQUE constraint violations
 				msg.Metadata.CorrelationID = fmt.Sprintf("msg-%d-%d-%d", time.Now().UnixNano(), goroutineID, m)
 
-				err := store.RecordLineage(ctx, msg, "route", "v1", "default", "")
+				err := store.RecordLineageMetadata(ctx, MetadataRecord{
+					ID: msg.Metadata.CorrelationID, Route: "route", RouteVersion: "v1", RetentionPolicy: "default",
+					IngestedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour),
+				})
 				if err != nil {
-					t.Errorf("RecordLineage failed: %v", err)
+					t.Errorf("RecordLineageMetadata failed: %v", err)
 				}
 
 				// Small sleep to avoid timestamp collisions
