@@ -4,7 +4,6 @@ package integration
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -671,84 +670,62 @@ routes:
 	t.Logf("✓ Hot reload integration test completed: routes updated from 1 to 2")
 }
 
-// TestPhase0ErrorHandlingIntegration tests retry logic and error paths (M0.2)
+// TestPhase0ErrorHandlingIntegration tests retry logic and error paths (M0.2).
+// A transient failure is retried up to the policy's attempts, then dead-lettered. A permanent failure is
+// dead-lettered after one attempt. A success reaches the output.
 func TestPhase0ErrorHandlingIntegration(t *testing.T) {
 	tests := []struct {
-		name        string
-		failStep    bool
-		maxAttempts int
-		shouldRetry bool
-		description string
+		name           string
+		fail           bool
+		transient      bool
+		maxAttempts    int
+		wantAttempts   int32
+		wantDeadLetter bool
 	}{
-		{
-			name:        "RetryableError",
-			failStep:    true,
-			maxAttempts: 3,
-			shouldRetry: true,
-			description: "Retryable error should be retried with backoff",
-		},
-		{
-			name:        "NonRetryableError",
-			failStep:    true,
-			maxAttempts: 1,
-			shouldRetry: false,
-			description: "Non-retryable error (e.g., 400) should skip to DLQ",
-		},
-		{
-			name:        "NoError",
-			failStep:    false,
-			maxAttempts: 0,
-			shouldRetry: false,
-			description: "Successful processing with no error",
-		},
+		{name: "RetryableError", fail: true, transient: true, maxAttempts: 3, wantAttempts: 3, wantDeadLetter: true},
+		{name: "NonRetryableError", fail: true, transient: false, maxAttempts: 3, wantAttempts: 1, wantDeadLetter: true},
+		{name: "NoError", fail: false, maxAttempts: 3, wantAttempts: 1},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 
 			inputCh := engine.NewChannel("input", 10)
 			defer inputCh.Close()
-
 			outputCh := engine.NewChannel("output", 10)
 			defer outputCh.Close()
+			errorCh := engine.NewChannel("errors", 10)
+			defer errorCh.Close()
 
-			// Create a failing step
-			failingStep := &mockFailingStep{
-				shouldFail: tt.failStep,
-				attempts:   0,
-			}
+			step := &mockFailingStep{fail: tt.fail, transient: tt.transient}
+			policy := &engine.RetryPolicy{MaxAttempts: tt.maxAttempts, BackoffMs: 1, JitterMs: 0}
+			executor := engine.NewExecutorWithRetry("error-test", inputCh, outputCh, errorCh, []engine.Step{step}, []string{"failing"}, 1, policy)
 
-			executor := engine.NewExecutor("error-test", inputCh, outputCh, []engine.Step{failingStep})
+			runErr := make(chan error, 1)
+			go func() { runErr <- executor.Run(ctx) }()
 
-			errCh := make(chan error, 1)
-			go func() {
-				errCh <- executor.Run(ctx)
-			}()
-
-			msg := engine.NewMessage(map[string]interface{}{"test": "data"}, "error-route", "v1")
-			if err := inputCh.Send(ctx, msg); err != nil {
+			if err := inputCh.Send(ctx, engine.NewMessage(map[string]interface{}{"test": "data"}, "error-route", "v1")); err != nil {
 				t.Fatalf("Send failed: %v", err)
 			}
 
-			result, _ := outputCh.Recv(ctx)
-
-			if tt.failStep && tt.shouldRetry {
-				// Should eventually fail after retries
-				if failingStep.attempts < tt.maxAttempts {
-					t.Logf("Note: Step should have been retried")
+			if tt.wantDeadLetter {
+				if _, err := errorCh.Recv(ctx); err != nil {
+					t.Fatalf("expected the message on the error path: %v", err)
 				}
-			} else if !tt.failStep {
-				if result == nil {
-					t.Error("Expected message to pass through without error")
+			} else {
+				if _, err := outputCh.Recv(ctx); err != nil {
+					t.Fatalf("expected the message on the output: %v", err)
 				}
 			}
 
-			t.Logf("✓ %s: %s (attempts=%d)", tt.name, tt.description, failingStep.attempts)
+			if got := step.Attempts(); got != tt.wantAttempts {
+				t.Errorf("attempts = %d, want %d", got, tt.wantAttempts)
+			}
 
 			cancel()
-			<-errCh
+			<-runErr
 		})
 	}
 }
@@ -838,130 +815,98 @@ routes:
 	t.Logf("✓ CLI end-to-end tests completed")
 }
 
-// TestPhase0MultiRouteConcurrency tests worker pools and ordering (M0.2)
+// TestPhase0MultiRouteConcurrency tests worker pools and ordering (M0.2).
+// Two routes run side by side; each must deliver every message it was sent, and an executor's in-flight
+// count must return to zero once its work is delivered.
 func TestPhase0MultiRouteConcurrency(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	// Test scenario A: Multiple routes with different concurrency
 	t.Run("MultiRouteWithDifferentConcurrency", func(t *testing.T) {
-		// Create input channels for each route
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
 		route1Ch := engine.NewChannel("route1-input", 100)
-		defer route1Ch.Close()
-
 		route2Ch := engine.NewChannel("route2-input", 100)
-		defer route2Ch.Close()
-
-		// Create output channels
 		output1Ch := engine.NewChannel("route1-output", 100)
-		defer output1Ch.Close()
-
 		output2Ch := engine.NewChannel("route2-output", 100)
-		defer output2Ch.Close()
 
-		// Route 1: with delay step
-		delayStep1 := &mockDelayStep{delay: 10 * time.Millisecond}
-		executor1 := engine.NewExecutor("route1", route1Ch, output1Ch,
-			[]engine.Step{delayStep1})
+		executor1 := engine.NewExecutor("route1", route1Ch, output1Ch, []engine.Step{&mockDelayStep{delay: 10 * time.Millisecond}})
+		executor2 := engine.NewExecutor("route2", route2Ch, output2Ch, []engine.Step{&mockDelayStep{delay: 10 * time.Millisecond}})
 
-		// Route 2: with delay step
-		delayStep2 := &mockDelayStep{delay: 10 * time.Millisecond}
-		executor2 := engine.NewExecutor("route2", route2Ch, output2Ch,
-			[]engine.Step{delayStep2})
+		run1 := make(chan error, 1)
+		run2 := make(chan error, 1)
+		go func() { run1 <- executor1.Run(ctx) }()
+		go func() { run2 <- executor2.Run(ctx) }()
 
-		// Start both executors
-		errCh1 := make(chan error, 1)
-		errCh2 := make(chan error, 1)
-
-		go func() {
-			errCh1 <- executor1.Run(ctx)
-		}()
-
-		go func() {
-			errCh2 <- executor2.Run(ctx)
-		}()
-
-		// Send 20 messages to each route
-		msgCount := 20
-		var processedCount1, processedCount2 int64
-
-		// Send messages
+		const msgCount = 20
 		for i := 0; i < msgCount; i++ {
-			msg := engine.NewMessage(map[string]interface{}{"id": i}, "route1", "v1")
-			route1Ch.Send(ctx, msg)
-
-			msg = engine.NewMessage(map[string]interface{}{"id": i}, "route2", "v1")
-			route2Ch.Send(ctx, msg)
+			if err := route1Ch.Send(ctx, engine.NewMessage(map[string]interface{}{"id": i}, "route1", "v1")); err != nil {
+				t.Fatalf("route1 send: %v", err)
+			}
+			if err := route2Ch.Send(ctx, engine.NewMessage(map[string]interface{}{"id": i}, "route2", "v1")); err != nil {
+				t.Fatalf("route2 send: %v", err)
+			}
 		}
 
-		// Collect results in separate goroutines
-		collectorCtx, collectorCancel := context.WithTimeout(ctx, 2*time.Second)
-		defer collectorCancel()
-
-		go func() {
-			for {
-				result, err := output1Ch.Recv(collectorCtx)
-				if err != nil || result == nil {
-					break
+		// Every message must arrive on its own route, and the ids must come back in the order they were sent
+		// for each route (one worker per route).
+		for _, out := range []*engine.Channel{output1Ch, output2Ch} {
+			for i := 0; i < msgCount; i++ {
+				msg, err := out.Recv(ctx)
+				if err != nil {
+					t.Fatalf("message %d did not arrive: %v", i, err)
 				}
-				atomic.AddInt64(&processedCount1, 1)
-			}
-		}()
-
-		go func() {
-			for {
-				result, err := output2Ch.Recv(collectorCtx)
-				if err != nil || result == nil {
-					break
+				body, _ := msg.Body.(map[string]interface{})
+				if got, _ := body["id"].(int); got != i {
+					t.Errorf("out of order: got id %v at position %d", body["id"], i)
 				}
-				atomic.AddInt64(&processedCount2, 1)
 			}
-		}()
-
-		// Wait for collectors to finish
-		time.Sleep(2 * time.Second)
-
-		t.Logf("✓ Multi-route concurrency: route1 processed %d messages, route2 processed %d messages",
-			processedCount1, processedCount2)
+		}
 
 		cancel()
-		<-errCh1
-		<-errCh2
+		<-run1
+		<-run2
 	})
 
-	// Test scenario B: In-flight message tracking
+	// In-flight tracking: while messages are being processed the count is positive, and once they are
+	// delivered it returns to zero. Shutdown happens before the channels are closed.
 	t.Run("InFlightTracking", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
 		inputCh := engine.NewChannel("input", 10)
-		defer inputCh.Close()
-
 		outputCh := engine.NewChannel("output", 10)
-		defer outputCh.Close()
+		executor := engine.NewExecutor("slow-route", inputCh, outputCh, []engine.Step{&mockDelayStep{delay: 50 * time.Millisecond}})
 
-		// Create a step with delay to simulate slow processing
-		slowStep := &mockDelayStep{delay: 50 * time.Millisecond}
+		runErr := make(chan error, 1)
+		go func() { runErr <- executor.Run(ctx) }()
 
-		executor := engine.NewExecutor("slow-route", inputCh, outputCh, []engine.Step{slowStep})
-
-		ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel2()
-
-		go executor.Run(ctx2)
-
-		// Send multiple messages
-		msgCount := 10
+		const msgCount = 10
 		for i := 0; i < msgCount; i++ {
-			msg := engine.NewMessage(map[string]interface{}{"id": i}, "slow-route", "v1")
-			inputCh.Send(ctx2, msg)
+			if err := inputCh.Send(ctx, engine.NewMessage(map[string]interface{}{"id": i}, "slow-route", "v1")); err != nil {
+				t.Fatalf("send: %v", err)
+			}
 		}
 
-		// Let some process
-		time.Sleep(100 * time.Millisecond)
+		// Some work is still in progress while the first message is in the 50ms step.
+		time.Sleep(20 * time.Millisecond)
+		if n := executor.InFlightCount(); n <= 0 {
+			t.Errorf("in-flight count = %d while messages are being processed, want > 0", n)
+		}
 
-		// Verify in-flight count should be positive (messages being processed)
-		// Note: This depends on implementation of in-flight tracking
-		t.Logf("✓ In-flight message tracking test completed")
+		for i := 0; i < msgCount; i++ {
+			if _, err := outputCh.Recv(ctx); err != nil {
+				t.Fatalf("message %d did not arrive: %v", i, err)
+			}
+		}
+		deadline := time.Now().Add(2 * time.Second)
+		for executor.InFlightCount() != 0 && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if n := executor.InFlightCount(); n != 0 {
+			t.Errorf("in-flight count = %d after every message was delivered, want 0", n)
+		}
 
-		cancel2()
+		cancel()
+		<-runErr
 	})
 }
 
@@ -1257,15 +1202,26 @@ func TestPhase0IdempotentDeduplication(t *testing.T) {
 
 // Mock implementations for testing
 
+// mockFailingStep fails when fail is set. A transient failure can be retried; a permanent one cannot.
+// The attempt counter is atomic: the executor runs the step on its own goroutine.
 type mockFailingStep struct {
-	shouldFail bool
-	attempts   int
+	fail      bool
+	transient bool
+	attempts  atomic.Int32
 }
 
+// Attempts is how many times the step has run.
+func (ms *mockFailingStep) Attempts() int32 { return ms.attempts.Load() }
+
+type mockStepError struct{ transient bool }
+
+func (e mockStepError) Error() string   { return "mock step failure" }
+func (e mockStepError) Transient() bool { return e.transient }
+
 func (ms *mockFailingStep) Execute(ctx context.Context, msg *engine.Message) (*engine.Message, error) {
-	ms.attempts++
-	if ms.shouldFail {
-		return nil, fmt.Errorf("mock step failure")
+	ms.attempts.Add(1)
+	if ms.fail {
+		return nil, mockStepError{transient: ms.transient}
 	}
 	return msg, nil
 }
