@@ -278,7 +278,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create output sink: %w", err)
 		}
-		if err := attachDelivery(ctx, outputSink, cfg); err != nil {
+		if err := attachDelivery(ctx, outputSink, cfg, outputSinkName); err != nil {
 			return nil, nil, nil, nil, nil, nil, err
 		}
 		sinks = append(sinks, outputSink)
@@ -292,7 +292,7 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create sink %q: %w", name, err)
 		}
-		if err := attachDelivery(ctx, adapter, cfg); err != nil {
+		if err := attachDelivery(ctx, adapter, cfg, name); err != nil {
 			return nil, nil, nil, nil, nil, nil, err
 		}
 		sinks = append(sinks, adapter)
@@ -405,6 +405,13 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	for _, s := range namedSinks(cfg.Routes) {
 		errorChs[s] = sinkChs[s]
 	}
+	// OpenLineage: one router for the build, reachable from the sinks' delivery hooks. Routes that export
+	// nothing never reach it.
+	var olRouter *openLineageRouter
+	if anyOpenLineage(cfg) {
+		olRouter = newOpenLineageRouter(ctx, sinkChs)
+		ctx = WithOpenLineage(ctx, olRouter)
+	}
 
 	// The output sink is needed only if a route delivers to it. Named sinks are always needed.
 	createdSinks := make(map[string]bool)
@@ -434,7 +441,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 		}
 		// Records are kept for every sink a route delivers to. A message delivered to several sinks is
 		// one record: the record store keeps the first write per route, schema and record ID.
-		if err := attachDelivery(ctx, adapter, cfg); err != nil {
+		if err := attachDelivery(ctx, adapter, cfg, name); err != nil {
 			return nil, err
 		}
 		sinks = append(sinks, adapter)
@@ -472,6 +479,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 				if err != nil {
 					return nil, fmt.Errorf("failed to create error sink for route %q: %w", routeName, err)
 				}
+				attachOpenLineageHook(ctx, errorSink, errorSinkName)
 				sinks = append(sinks, errorSink)
 				createdSinks[errorSinkName] = true
 			}
@@ -488,7 +496,13 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	// Create the message router with generation managers
 	router := NewSourceRouter(routerInputs, generationMgrs, defaultRoute)
 
+	// Each route's OpenLineage export starts with the route.
+	for routeName, routeSpec := range cfg.Routes {
+		olRouter.configure(routeName, routeSpec)
+	}
+
 	return &Pipeline{
+		openLineage:    olRouter,
 		lifetime:       ctx,
 		functions:      functionsFrom(ctx),
 		Gens:           generationMgrs,
