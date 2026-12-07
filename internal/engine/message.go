@@ -3,6 +3,8 @@ package engine
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Message is the core data structure flowing through the pipeline
@@ -159,9 +161,10 @@ func (m *Message) Clone() *Message {
 	}
 }
 
+// generateCorrelationID returns a random UUIDv4. A timestamp is not unique: messages created in the same
+// clock tick got the same ID, and the lineage store keeps one row per ID, so the others were silently lost.
 func generateCorrelationID() string {
-	// Phase 0: simple timestamp-based ID. Phase 1+ can use UUIDv4
-	return time.Now().UTC().Format("20060102150405000000")
+	return uuid.NewString()
 }
 
 // ReplayEntry records a replay operation for audit trail (M1.8.3)
