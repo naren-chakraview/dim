@@ -644,7 +644,7 @@ Retry sequence: attempt 1 (fails) → wait 1s → attempt 2 (fails) → wait 2s 
 Optional lineage configuration (audit trail and retention policies).
 
 ```yaml
-# Top-level keys of the route, not nested under a lineage: key (that nesting is ignored).
+# Top-level keys of the route. A lineage: key is refused: its settings are not nested under one (see decision 0007).
 retention_policy: pci                  # A named window, below. Or use retention_policy_expr, not both.
 # retention_policy_expr: 'body.card_number ? "pci" : "default"'   # The name is chosen per message
 subject_id_expr: 'principal.subject'   # Who the message was for. Context: body, headers, principal.subject
