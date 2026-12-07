@@ -10,6 +10,9 @@ import (
 // OpenLineageProducer identifies this software in every event.
 const OpenLineageProducer = "https://github.com/naren-chakraview/dim"
 
+// OpenLineageRunEventSchema is the OpenLineage run event schema every event follows. Marquez requires it.
+const OpenLineageRunEventSchema = "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent"
+
 // RunEvent describes one delivered (COMPLETE) or failed (FAIL) message. It carries names and schema
 // field definitions only: no message body, header or field value.
 type RunEvent struct {
@@ -48,6 +51,7 @@ func BuildRunEvent(ev RunEvent) (*OpenLineageEvent, error) {
 	out := &OpenLineageEvent{
 		EventType: ev.Type,
 		EventTime: ev.Time.UTC().Format(time.RFC3339Nano),
+		SchemaURL: OpenLineageRunEventSchema,
 		Producer:  OpenLineageProducer,
 		Run:       &Run{RunID: RunIDFor(ev.CorrelationID)},
 		Job:       &Job{Namespace: ev.Namespace, Name: ev.Route},

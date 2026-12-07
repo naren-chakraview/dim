@@ -39,8 +39,10 @@ type OpenLineageEmitter struct {
 
 // OpenLineageEvent represents a lineage event in OpenLineage format
 type OpenLineageEvent struct {
-	EventType string    `json:"eventType"` // START, COMPLETE, FAIL, ABORT
-	EventTime string    `json:"eventTime"` // RFC3339 format
+	EventType string `json:"eventType"` // START, COMPLETE, FAIL, ABORT
+	EventTime string `json:"eventTime"` // RFC3339 format
+	// SchemaURL names the OpenLineage spec version the event follows. Marquez refuses an event without it (422).
+	SchemaURL string    `json:"schemaURL"`
 	Run       *Run      `json:"run"`
 	Job       *Job      `json:"job"`
 	Inputs    []Dataset `json:"inputs,omitempty"`
