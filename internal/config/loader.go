@@ -107,9 +107,11 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 		return nil, nil, fmt.Errorf("failed to parse resolved YAML: %w", err)
 	}
 
-	// A route key the struct does not read is dropped with no error. Report each one from the raw
-	// document, so the author sees it. The route still loads.
-	warnings := unknownRouteKeyWarnings(resolvedConfig)
+	// A route key the struct does not read is dropped by the typed parse. Refuse it here, on the raw
+	// document, so a typo such as retires: cannot silently change behaviour.
+	if err := refuseUnknownRouteKeys(resolvedConfig); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
 
 	// Observability is refused on unknown keys before the typed validation below.
 	if err := validateObservabilityBlock(resolvedConfig); err != nil {
@@ -146,7 +148,7 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 		return nil, nil, fmt.Errorf("failed to compute route versions: %w", err)
 	}
 
-	return &config, warnings, nil
+	return &config, nil, nil
 }
 
 // refuseInlineSinks refuses a route whose sinks are not a list of names: inline sink definitions, or any
@@ -206,10 +208,10 @@ func routeKeys() map[string]bool {
 	return keys
 }
 
-// unknownRouteKeyWarnings names each key in each route of a raw document that the loader does not
-// read, in route then key order. Routes given as a list are not checked here: they are refused by
-// the typed parse.
-func unknownRouteKeyWarnings(doc map[string]interface{}) []string {
+// refuseUnknownRouteKeys refuses each key in each route of a raw document that the loader does not read,
+// naming the route and the key, in route then key order. Routes given as a list are not checked here: they
+// are refused by the typed parse.
+func refuseUnknownRouteKeys(doc map[string]interface{}) error {
 	routes, ok := doc["routes"].(map[string]interface{})
 	if !ok {
 		return nil
@@ -220,7 +222,7 @@ func unknownRouteKeyWarnings(doc map[string]interface{}) []string {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	var out []string
+	var errs []error
 	for _, name := range names {
 		body, ok := routes[name].(map[string]interface{})
 		if !ok {
@@ -234,10 +236,10 @@ func unknownRouteKeyWarnings(doc map[string]interface{}) []string {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			out = append(out, fmt.Sprintf("route %q: unknown key %q is ignored and has no effect; check the spelling or remove it", name, k))
+			errs = append(errs, fmt.Errorf("route %q: unknown key %q; check the spelling or remove it", name, k))
 		}
 	}
-	return out
+	return errors.Join(errs...)
 }
 
 // ValidateRouteSinks checks that every sink a route names is defined under sinks:. A route that

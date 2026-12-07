@@ -3,30 +3,18 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-// knownPendingWarnings are the warnings the example corpus is expected to produce today, each named
-// by file, route and key. They are open questions in docs/decisions/0003-unknown-route-keys.md, not
-// accepted behaviour: an entry here is removed when its question is decided, and a new one fails the
-// test.
-var knownPendingWarnings = map[string]bool{}
-
-var warningKey = regexp.MustCompile(`route "([^"]+)": unknown key "([^"]+)"`)
-
-// The example corpus introduces no route key the loader does not read, beyond the pending questions
-// above. The check reads each mapping-style document as raw YAML, so it runs whether or not the
-// document otherwise validates. List-style routes blocks are not checked: the loader refuses them at
-// its typed parse, before the key check runs. Those files are tracked in ADR 0003.
-func TestExamplesIntroduceNoUnknownRouteKeys(t *testing.T) {
-	seen := make(map[string]bool)
+// Every mapping-style example document must load its route keys: a route key the loader does not read is
+// refused, so an example that has one would not load. The check reads each document as raw YAML, so it runs
+// whether or not the document otherwise validates. examples/pending holds documents for features the spec
+// does not accept yet, and is not checked.
+func TestExamplesUseOnlyKnownRouteKeys(t *testing.T) {
 	err := filepath.Walk("../../examples", func(path string, info os.FileInfo, err error) error {
-		// examples/pending holds files that use features the spec does not accept yet; they are not checked.
 		if err == nil && info.IsDir() && filepath.Base(path) == "pending" {
 			return filepath.SkipDir
 		}
@@ -34,56 +22,27 @@ func TestExamplesIntroduceNoUnknownRouteKeys(t *testing.T) {
 			return err
 		}
 		rel, _ := filepath.Rel("../..", path)
-		rel = filepath.ToSlash(rel)
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		var docs []map[string]interface{}
 		dec := yaml.NewDecoder(strings.NewReader(string(data)))
 		for {
-			var d map[string]interface{}
-			if err := dec.Decode(&d); err != nil {
+			var doc map[string]interface{}
+			if err := dec.Decode(&doc); err != nil {
 				break
 			}
-			docs = append(docs, d)
-		}
-		for _, doc := range docs {
+			// A list-style routes block is refused by the typed parse, so it is not checked here.
 			if _, isList := doc["routes"].([]interface{}); isList {
 				continue
 			}
-			if err := refuseInlineSinks(doc); err != nil {
-				t.Errorf("%s: %v", rel, err)
-			}
-			for _, w := range unknownRouteKeyWarnings(doc) {
-				if m := warningKey.FindStringSubmatch(w); m != nil {
-					seen[rel+"|"+m[1]+"|"+m[2]] = true
-				}
+			if err := refuseUnknownRouteKeys(doc); err != nil {
+				t.Errorf("%s: %v", filepath.ToSlash(rel), err)
 			}
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	var unexpected, gone []string
-	for k := range seen {
-		if !knownPendingWarnings[k] {
-			unexpected = append(unexpected, k)
-		}
-	}
-	for k := range knownPendingWarnings {
-		if !seen[k] {
-			gone = append(gone, k)
-		}
-	}
-	sort.Strings(unexpected)
-	sort.Strings(gone)
-	if len(unexpected) > 0 {
-		t.Errorf("examples carry route keys the loader does not read (remove them, or decide them in ADR 0003):\n  %s", strings.Join(unexpected, "\n  "))
-	}
-	if len(gone) > 0 {
-		t.Errorf("pending warnings no longer fire; remove these entries from knownPendingWarnings:\n  %s", strings.Join(gone, "\n  "))
 	}
 }

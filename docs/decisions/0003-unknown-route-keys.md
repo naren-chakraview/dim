@@ -70,6 +70,7 @@ Both questions are decided.
    later change, made once the example sweep is clean.
 
    Owner's answer: "Option D is good".
+   *(The refusal switch is made in decision 0007: unknown route keys are refused at load.)*
 
 2. **`sinks` is a real route key, optional and nullable.** A route that omits it delivers to the sink
    named `output`, as before. A route that sets it delivers its output to exactly the sinks it names,

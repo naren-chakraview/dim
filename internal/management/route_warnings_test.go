@@ -23,14 +23,14 @@ func withUnknownRouteKey(doc, name string) string {
 	return strings.Replace(replace(validRoute, "stock-update", name), "    from: events\n", "    from: events\n    desc: a human note\n", 1)
 }
 
-// The validation reports the warning for a route key the loader does not read. The route is still valid.
-func TestValidateRouteReturnsTheUnknownKeyWarning(t *testing.T) {
-	_, warnings, err := ValidateRoute("stock-update", []byte(withUnknownRouteKey(validRoute, "stock-update")))
-	if err != nil {
-		t.Fatalf("route with an unknown key was refused: %v", err)
+// The validation refuses a route key the loader does not read, and names the route and the key.
+func TestValidateRouteRefusesTheUnknownKey(t *testing.T) {
+	_, _, err := ValidateRoute("stock-update", []byte(withUnknownRouteKey(validRoute, "stock-update")))
+	if err == nil {
+		t.Fatal("route with an unknown key was accepted")
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], `route "stock-update"`) || !strings.Contains(warnings[0], `"desc"`) {
-		t.Fatalf("warnings = %q, want one naming route stock-update and key desc", warnings)
+	if !strings.Contains(err.Error(), `route "stock-update"`) || !strings.Contains(err.Error(), `"desc"`) {
+		t.Fatalf("error = %v, want it to name route stock-update and key desc", err)
 	}
 }
 
@@ -49,9 +49,8 @@ func TestRouteWithoutWarningsCarriesAnEmptyList(t *testing.T) {
 	}
 }
 
-// The REST write answers with the warning in its body. It is the caller's only view of the warning:
-// the server log is not read by a programmatic caller.
-func TestRESTRouteWriteReturnsTheWarningInItsBody(t *testing.T) {
+// A route write with an unknown key is refused, and the response says which key.
+func TestRESTRouteWriteRefusesTheUnknownKey(t *testing.T) {
 	svc, st := liveService(t)
 	const name = "mg-warn-rest"
 	t.Cleanup(func() { cleanupRoute(t, st, name) })
@@ -59,22 +58,16 @@ func TestRESTRouteWriteReturnsTheWarningInItsBody(t *testing.T) {
 	defer srv.Close()
 
 	code, body := do(t, srv, "PUT", "/v1/routes/"+name, "Bearer "+testToken, withUnknownRouteKey(validRoute, name))
-	if code != 200 {
-		t.Fatalf("PUT status %d: %s", code, body)
+	if code != 422 {
+		t.Fatalf("PUT status %d, want 422: %s", code, body)
 	}
-	var out struct {
-		Warnings []string `json:"warnings"`
-	}
-	if err := json.Unmarshal([]byte(body), &out); err != nil {
-		t.Fatal(err)
-	}
-	if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], `"desc"`) {
-		t.Fatalf("response warnings = %q, want the desc warning; body %s", out.Warnings, body)
+	if !strings.Contains(body, `desc`) || !strings.Contains(body, "unknown key") {
+		t.Fatalf("response = %s, want it to name the desc key", body)
 	}
 }
 
-// The MCP write answers with the same warning, so an MCP or A2A caller sees it too.
-func TestMCPRouteWriteReturnsTheWarning(t *testing.T) {
+// The MCP write is refused with the same error, so an MCP or A2A caller sees it too.
+func TestMCPRouteWriteRefusesTheUnknownKey(t *testing.T) {
 	svc, st := liveService(t)
 	const name = "mg-warn-mcp"
 	t.Cleanup(func() { cleanupRoute(t, st, name) })
@@ -90,13 +83,10 @@ func TestMCPRouteWriteReturnsTheWarning(t *testing.T) {
 			Content []struct{ Text string } `json:"content"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(body), &resp); err != nil || resp.Result.IsError || len(resp.Result.Content) != 1 {
-		t.Fatalf("MCP put_route failed: %s", body)
+	if err := json.Unmarshal([]byte(body), &resp); err != nil || !resp.Result.IsError || len(resp.Result.Content) != 1 {
+		t.Fatalf("MCP put_route was not refused: %s", body)
 	}
-	var inner struct {
-		Warnings []string `json:"warnings"`
-	}
-	if err := json.Unmarshal([]byte(resp.Result.Content[0].Text), &inner); err != nil || len(inner.Warnings) != 1 {
-		t.Fatalf("MCP warnings = %+v, err %v; want the desc warning", inner.Warnings, err)
+	if !strings.Contains(resp.Result.Content[0].Text, `desc`) || !strings.Contains(resp.Result.Content[0].Text, "unknown key") {
+		t.Fatalf("MCP error = %q, want it to name the desc key", resp.Result.Content[0].Text)
 	}
 }
