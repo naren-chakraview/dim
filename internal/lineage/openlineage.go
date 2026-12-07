@@ -72,7 +72,9 @@ type Dataset struct {
 
 // SchemaDatasetFacet describes the schema of a dataset (M1.7.3)
 type SchemaDatasetFacet struct {
-	Fields []SchemaField `json:"fields"`
+	Producer  string        `json:"_producer"`  // Marquez refuses a facet without _producer (422)
+	SchemaURL string        `json:"_schemaURL"` // ...or without _schemaURL
+	Fields    []SchemaField `json:"fields"`
 }
 
 // SchemaField describes a field in a schema
