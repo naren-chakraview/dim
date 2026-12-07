@@ -26,14 +26,14 @@ type marquezMock struct {
 func newMarquezMock(t *testing.T) *marquezMock {
 	m := &marquezMock{}
 	m.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Marquez takes one event per POST, so the body is one event.
 		body, _ := io.ReadAll(r.Body)
-		var p struct {
-			Events []lineage.OpenLineageEvent `json:"events"`
+		var ev lineage.OpenLineageEvent
+		if err := json.Unmarshal(body, &ev); err == nil {
+			m.mu.Lock()
+			m.events = append(m.events, ev)
+			m.mu.Unlock()
 		}
-		_ = json.Unmarshal(body, &p)
-		m.mu.Lock()
-		m.events = append(m.events, p.Events...)
-		m.mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(m.srv.Close)
