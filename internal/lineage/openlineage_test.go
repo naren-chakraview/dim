@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -63,11 +65,16 @@ func TestOpenLineageEmitter_EventMarshaling(t *testing.T) {
 // TestOpenLineageEmitter_EventPosting verifies events are posted to Marquez (M1.7.2)
 func TestOpenLineageEmitter_EventPosting(t *testing.T) {
 	// Mock Marquez server
-	receivedPayload := []byte{}
+	var mu sync.Mutex
+	var receivedPayload []byte
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/lineage", func(w http.ResponseWriter, r *http.Request) {
-		var err error
-		receivedPayload, err = io.ReadAll(r.Body)
+		body, err := io.ReadAll(r.Body)
+		if err == nil {
+			mu.Lock()
+			receivedPayload = body
+			mu.Unlock()
+		}
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -108,12 +115,15 @@ func TestOpenLineageEmitter_EventPosting(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 
 	// Verify payload was received
-	if len(receivedPayload) == 0 {
+	mu.Lock()
+	payloadBytes := receivedPayload
+	mu.Unlock()
+	if len(payloadBytes) == 0 {
 		t.Fatal("No payload received by mock server")
 	}
 
 	var payload map[string]interface{}
-	err = json.Unmarshal(receivedPayload, &payload)
+	err = json.Unmarshal(payloadBytes, &payload)
 	if err != nil {
 		t.Errorf("Invalid payload JSON: %v", err)
 	}
@@ -127,10 +137,10 @@ func TestOpenLineageEmitter_EventPosting(t *testing.T) {
 
 // TestOpenLineageEmitter_Batching verifies events are batched correctly (M1.7.4)
 func TestOpenLineageEmitter_Batching(t *testing.T) {
-	postCount := 0
+	var postCount atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/lineage", func(w http.ResponseWriter, r *http.Request) {
-		postCount++
+		postCount.Add(1)
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
 	})
@@ -163,8 +173,8 @@ func TestOpenLineageEmitter_Batching(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 
 	// Should have at least 2 POSTs (5 events per batch)
-	if postCount < 2 {
-		t.Errorf("Expected at least 2 POSTs, got %d", postCount)
+	if n := postCount.Load(); n < 2 {
+		t.Errorf("Expected at least 2 POSTs, got %d", n)
 	}
 
 	emitter.Stop(context.Background())
@@ -172,11 +182,10 @@ func TestOpenLineageEmitter_Batching(t *testing.T) {
 
 // TestOpenLineageEmitter_RetryPolicy verifies retries on server errors (M1.7.4)
 func TestOpenLineageEmitter_RetryPolicy(t *testing.T) {
-	attemptCount := 0
+	var attemptCount atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/lineage", func(w http.ResponseWriter, r *http.Request) {
-		attemptCount++
-		if attemptCount < 3 {
+		if attemptCount.Add(1) < 3 {
 			// Fail first 2 attempts
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -211,8 +220,8 @@ func TestOpenLineageEmitter_RetryPolicy(t *testing.T) {
 	time.Sleep(2 * time.Second)
 
 	// Should have retried
-	if attemptCount < 3 {
-		t.Errorf("Expected at least 3 attempts, got %d", attemptCount)
+	if n := attemptCount.Load(); n < 3 {
+		t.Errorf("Expected at least 3 attempts, got %d", n)
 	}
 
 	emitter.Stop(context.Background())
