@@ -22,7 +22,6 @@ import (
 // TestPhase0FullPipelineWithAllFeatures verifies the entire Phase 0 feature chain
 // Tests M0.1-M0.6: Basic pipeline, Worker pool, Auth/RBAC/Contract, Lineage, Observability, Hot reload
 func TestPhase0FullPipelineWithAllFeatures(t *testing.T) {
-	t.Skip("TODO: Fix Phase 0 integration test - pre-existing issue")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -97,7 +96,7 @@ func TestPhase0FullPipelineWithAllFeatures(t *testing.T) {
 	translateStep, err := steps.NewTranslateStep(`{
 		"original_amount": body.amount,
 		"converted_amount": body.amount * 1.1,
-		"processed_at": timestamp()
+		"processed_at": $now()
 	}`)
 	if err != nil {
 		t.Fatalf("Failed to create translate step: %v", err)
@@ -172,8 +171,9 @@ func TestPhase0FullPipelineWithAllFeatures(t *testing.T) {
 	}
 
 	// Verify metadata
-	if result.Metadata.Route != "payment" {
-		t.Errorf("Route mismatch: got %s, want payment", result.Metadata.Route)
+	// The route step sets the route metadata to the target it chose (here "success").
+	if result.Metadata.Route != "success" {
+		t.Errorf("Route mismatch: got %s, want success", result.Metadata.Route)
 	}
 	if result.Metadata.Principal.Subject != "user-123" {
 		t.Errorf("Principal subject mismatch: got %s, want user-123", result.Metadata.Principal.Subject)
@@ -329,43 +329,47 @@ func TestPhase0AuthorizationFlow(t *testing.T) {
 	}
 }
 
-// TestPhase0ContractValidation tests data contract validation (M0.3.5-7)
+// TestPhase0ContractValidation tests data contract validation (M0.3.5-7). The contract step runs on each
+// message: a conforming message passes unmarked; a violating message passes in non-strict mode (the default),
+// marked as a violation.
 func TestPhase0ContractValidation(t *testing.T) {
-	t.Skip("TODO: Fix contract validation in non-strict mode - pre-existing issue")
+	store := config.NewContractStore()
+	schema := map[string]interface{}{
+		"type":     "object",
+		"required": []string{"id", "amount", "type"},
+		"properties": map[string]interface{}{
+			"id":     map[string]interface{}{"type": "string"},
+			"amount": map[string]interface{}{"type": "number"},
+			"type":   map[string]interface{}{"type": "string"},
+		},
+	}
+	if err := store.LoadContracts("contract-route", []config.ContractSpec{{ID: "payment-schema", Version: "1.0.0", Schema: schema}}); err != nil {
+		t.Fatalf("load contract: %v", err)
+	}
+	cs, err := steps.NewContractStep(store, "contract-route", "payment-schema")
+	if err != nil {
+		t.Fatalf("contract step: %v", err)
+	}
+
 	tests := []struct {
 		name        string
 		message     map[string]interface{}
 		expectValid bool
-		description string
 	}{
 		{
-			name: "ConformingMessage",
-			message: map[string]interface{}{
-				"id":     "msg-1",
-				"amount": 100.0,
-				"type":   "payment",
-			},
+			name:        "ConformingMessage",
+			message:     map[string]interface{}{"id": "msg-1", "amount": 100.0, "type": "payment"},
 			expectValid: true,
-			description: "Message conforming to contract schema should pass",
 		},
 		{
-			name: "MissingRequiredField",
-			message: map[string]interface{}{
-				"amount": 100.0,
-				// Missing "id" required field
-			},
+			name:        "MissingRequiredField",
+			message:     map[string]interface{}{"amount": 100.0, "type": "payment"},
 			expectValid: false,
-			description: "Message missing required field should fail validation",
 		},
 		{
-			name: "WrongType",
-			message: map[string]interface{}{
-				"id":     "msg-2",
-				"amount": "not-a-number", // Should be number
-				"type":   "payment",
-			},
+			name:        "WrongType",
+			message:     map[string]interface{}{"id": "msg-2", "amount": "not-a-number", "type": "payment"},
 			expectValid: false,
-			description: "Message with wrong type should fail validation",
 		},
 	}
 
@@ -374,62 +378,26 @@ func TestPhase0ContractValidation(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 
-			inputCh := engine.NewChannel("input", 10)
-			defer inputCh.Close()
-
-			outputCh := engine.NewChannel("output", 10)
-			defer outputCh.Close()
-
-			// Skip contract step for now - requires ContractStore initialization
-			// Just use a filter step as a placeholder to test the overall flow
-			placeholderStep, err := steps.NewFilterStep(`body.id != ""`)
+			out, err := cs.Execute(ctx, engine.NewMessage(tt.message, "contract-route", "v1"))
 			if err != nil {
-				t.Fatalf("Failed to create placeholder step: %v", err)
+				t.Fatalf("non-strict contract step refused the message: %v", err)
 			}
-
-			executor := engine.NewExecutor("contract-test", inputCh, outputCh, []engine.Step{placeholderStep})
-
-			errCh := make(chan error, 1)
-			go func() {
-				errCh <- executor.Run(ctx)
-			}()
-
-			msg := engine.NewMessage(tt.message, "contract-route", "v1")
-			if err := inputCh.Send(ctx, msg); err != nil {
-				t.Fatalf("Send failed: %v", err)
+			if out == nil {
+				t.Fatal("contract step returned no message")
 			}
-
-			result, err := outputCh.Recv(ctx)
-
-			if tt.expectValid {
-				if err != nil {
-					t.Errorf("Expected valid but got error: %v", err)
-				}
-				if result == nil {
-					t.Error("Expected message from valid path, got nil")
-				}
-			} else {
-				// In non-strict mode, message still passes but violation is marked
-				if result == nil {
-					t.Error("Expected message even with contract violation in non-strict mode")
-				}
-				// Violation should be marked in metadata
-				if result != nil && result.Metadata.ContractViolation == nil {
-					t.Logf("Note: Contract violation not marked (expected in non-strict mode)")
-				}
+			violated := out.Metadata.ContractViolation != nil
+			if tt.expectValid && violated {
+				t.Error("conforming message was marked as a violation")
 			}
-
-			t.Logf("✓ %s: %s", tt.name, tt.description)
-
-			cancel()
-			<-errCh
+			if !tt.expectValid && !violated {
+				t.Error("violating message was not marked as a violation")
+			}
 		})
 	}
 }
 
 // TestPhase0LineageIntegration tests lineage tracking and retention (M0.4)
 func TestPhase0LineageIntegration(t *testing.T) {
-	t.Skip("TODO: Fix lineage integration - UNIQUE constraint violations in DB - pre-existing issue")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 

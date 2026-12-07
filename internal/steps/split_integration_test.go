@@ -2,6 +2,7 @@ package steps
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/naren-chakraview/dim/internal/engine"
@@ -259,7 +260,6 @@ func TestSplitWithNestedArrays(t *testing.T) {
 
 // TestSplitLargeArray verifies handling many outputs (M2.2.3)
 func TestSplitLargeArray(t *testing.T) {
-	t.Skip("TODO: Fix large array handling - type assertions still failing")
 	spec := &SplitSpec{
 		Expr: "body.items",
 	}
@@ -292,10 +292,11 @@ func TestSplitLargeArray(t *testing.T) {
 	}
 
 	// Spot check some outputs
-	if body := outputs[0].Body.(map[string]interface{}); body["id"] != float64(0) {
+	// Elements pass through with their Go types (an int here), so compare the printed value, not the type.
+	if body := outputs[0].Body.(map[string]interface{}); fmt.Sprint(body["id"]) != "0" {
 		t.Errorf("Output 0: expected id=0, got %v", body["id"])
 	}
-	if body := outputs[99].Body.(map[string]interface{}); body["id"] != float64(99) {
+	if body := outputs[99].Body.(map[string]interface{}); fmt.Sprint(body["id"]) != "99" {
 		t.Errorf("Output 99: expected id=99, got %v", body["id"])
 	}
 
