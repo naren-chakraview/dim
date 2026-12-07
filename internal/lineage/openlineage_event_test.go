@@ -22,6 +22,9 @@ func TestBuildRunEventShape(t *testing.T) {
 	if ev.EventType != "COMPLETE" || ev.Producer != OpenLineageProducer {
 		t.Fatalf("type/producer = %q %q", ev.EventType, ev.Producer)
 	}
+	if ev.SchemaURL != OpenLineageRunEventSchema {
+		t.Fatalf("schemaURL = %q, want the run event schema", ev.SchemaURL)
+	}
 	if ev.EventTime != "2026-12-07T09:30:00Z" {
 		t.Fatalf("event time = %q", ev.EventTime)
 	}
