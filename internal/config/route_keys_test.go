@@ -1,8 +1,6 @@
 package config
 
 import (
-	"bytes"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,36 +22,26 @@ func writeFile(t *testing.T, doc string) string {
 	return path
 }
 
-// An unknown route key still loads, and is named in a warning. The raw document is the only place
-// the key is visible: the typed struct drops it.
-func TestUnknownRouteKeyWarnsAndStillLoads(t *testing.T) {
-	cfg, warnings, err := LoadRouteConfigBytes([]byte(withRouteLine(obsBase, "    desc: a human note")), t.TempDir())
-	if err != nil {
-		t.Fatalf("route with an unknown key did not load: %v", err)
+// A route key the loader does not read is refused, and the error names the route and the key. The raw
+// document is the only place the key is visible: the typed struct drops it.
+func TestUnknownRouteKeyIsRefused(t *testing.T) {
+	_, _, err := LoadRouteConfigBytes([]byte(withRouteLine(obsBase, "    desc: a human note")), t.TempDir())
+	if err == nil {
+		t.Fatal("route with an unknown key loaded")
 	}
-	if cfg == nil || cfg.Routes["r"].From != "in" {
-		t.Fatalf("route did not load: %+v", cfg)
-	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], `route "r"`) || !strings.Contains(warnings[0], `"desc"`) {
-		t.Fatalf("warnings = %q, want one naming route r and key desc", warnings)
+	if !strings.Contains(err.Error(), `route "r"`) || !strings.Contains(err.Error(), `"desc"`) {
+		t.Fatalf("error = %v, want it to name route r and key desc", err)
 	}
 }
 
-// From a file, the warning reaches the log, and the route still loads.
-func TestUnknownRouteKeyIsLoggedFromAFile(t *testing.T) {
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	defer log.SetOutput(os.Stderr)
-
-	cfg, err := LoadRouteConfig(writeFile(t, withRouteLine(obsBase, "    description: a human note")))
-	if err != nil {
-		t.Fatalf("file did not load: %v", err)
+// From a file, the refusal names the route and the key, and the route does not load.
+func TestUnknownRouteKeyIsRefusedFromAFile(t *testing.T) {
+	_, err := LoadRouteConfig(writeFile(t, withRouteLine(obsBase, "    description: a human note")))
+	if err == nil {
+		t.Fatal("file with an unknown key loaded")
 	}
-	if cfg.Routes["r"].From != "in" {
-		t.Fatal("route did not load")
-	}
-	if out := buf.String(); !strings.Contains(out, "[WARN]") || !strings.Contains(out, `"description"`) || !strings.Contains(out, `route "r"`) {
-		t.Fatalf("log = %q, want a [WARN] naming route r and key description", out)
+	if !strings.Contains(err.Error(), `route "r"`) || !strings.Contains(err.Error(), `"description"`) {
+		t.Fatalf("error = %v, want it to name route r and key description", err)
 	}
 }
 

@@ -33,9 +33,10 @@ wrong token gets 401. All three share one check; no internal caller gets a weake
 | `POST /v1/routes/{name}/disable` | none | Disables; versions are kept. |
 
 A route write (`PUT /v1/routes/{name}`, or `put_route` over MCP and A2A) answers with the stored
-route and a `warnings` list. The list names each route key the loader does not read, for example
-`route "stock-update": unknown key "desc" is ignored and has no effect`. It is empty when there is
-nothing to report. The route is still stored: a warning is not a refusal.
+route and a `warnings` list. A route key the loader does not read is refused, so the list is empty
+for any route that is stored; it is kept in the response for future warnings. An unknown key is
+refused with an error that names the route and the key, for example
+`route "stock-update": unknown key "desc"; check the spelling or remove it`.
 
 Refusals are 422 with `{"error": ..., "code": "validation_failed"}`. The error text is the same
 text the daemon gives for the same document in a file.
