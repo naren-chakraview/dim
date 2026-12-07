@@ -45,11 +45,22 @@ func (ch *Channel) Send(ctx context.Context, msg *Message) error {
 // Recv dequeues the next message, blocking if empty
 // Returns nil if the channel is closed and empty
 func (ch *Channel) Recv(ctx context.Context) (*Message, error) {
+	return ch.RecvWith(ctx, nil)
+}
+
+// RecvWith is Recv, and calls onReceive with the message before the channel stops counting it as in flight.
+// A caller that tracks the message elsewhere (the executor's in-flight count) takes over the count inside
+// onReceive, so a drain that reads both counts never sees the message in neither. onReceive is not called
+// when there is no message.
+func (ch *Channel) RecvWith(ctx context.Context, onReceive func(*Message)) (*Message, error) {
 	select {
 	case msg, ok := <-ch.queue:
 		if !ok {
 			// Channel closed
 			return nil, nil
+		}
+		if onReceive != nil {
+			onReceive(msg)
 		}
 		atomic.AddInt32(&ch.inFlight, -1)
 		return msg, nil
