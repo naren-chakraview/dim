@@ -73,3 +73,6 @@ Thumbs.db
 .DS_Store
 .worktrees/
 web/node_modules/
+
+# Superpowers workflow scratch (plan ledgers, briefs, review packages): local only
+.superpowers/
