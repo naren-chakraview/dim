@@ -659,6 +659,9 @@ routes:
 
 - A delivered message produces a `COMPLETE` event, and a message sent to `error_path` produces a `FAIL` event.
 - Events carry route names, dataset names, and schema field names and types. They carry no message body, header, or field value.
+- The job namespace is `DIMD_INSTANCE_ID` (`dim` when unset), so two instances of a route can be told apart.
+- Deliveries of one message to several sinks are one event, with a run's sinks as outputs. A run that does not reach all its sinks within `flush_interval_ms` is sent with the sinks it reached.
+- A message on a route's error path is a `FAIL` event with the error sink as its output.
 - `on_export_failure` receives events the export could not send, as messages. Without it, a failed export is logged and dropped. The route keeps delivering either way.
 - Unknown keys inside the block are refused. A `lineage:` key is refused too; the block is a top-level route key.
 

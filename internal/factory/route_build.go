@@ -22,6 +22,9 @@ type Pipeline struct {
 	Sources []SourceAdapter
 	Sinks   []SinkAdapter
 
+	// openLineage exports route runs; nil when no route exports.
+	openLineage *openLineageRouter
+
 	// outputCh is the channel every route that names no sinks writes its results to; sinkChs holds
 	// the channel of each named sink, and errorChs one channel per error sink (a named sink's error
 	// channel is its own channel). The sinks read these, so a route added later writes to the same
@@ -84,6 +87,7 @@ func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteS
 	if err := p.Router.AddRoute(name, gm, source); err != nil {
 		return nil, err
 	}
+	p.openLineage.configure(name, spec)
 	return gm.GetActiveGeneration().Executor, nil
 }
 
@@ -95,13 +99,20 @@ func (p *Pipeline) RemoveRoute(name string) (*engine.GenerationManager, error) {
 		return nil, fmt.Errorf("route %q is not running", name)
 	}
 	p.Router.RemoveRoute(name)
+	p.openLineage.remove(name)
 	return gm, nil
 }
 
 // BuildExecutor builds a replacement executor for a running route, writing to the channels the
 // route already uses. A hot reload takes over with it.
 func (p *Pipeline) BuildExecutor(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel) (*engine.Executor, error) {
-	return newRouteExecutor(ctx, name, spec, outputCh, errorCh, p.tracing, p.tenants, p.functions)
+	ex, err := newRouteExecutor(ctx, name, spec, outputCh, errorCh, p.tracing, p.tenants, p.functions)
+	if err != nil {
+		return nil, err
+	}
+	// A changed openlineage block restarts that route's export; an unchanged one keeps it.
+	p.openLineage.configure(name, spec)
+	return ex, nil
 }
 
 // newRouteGeneration builds a route's executor and wraps it in a generation manager. Startup and
@@ -189,6 +200,8 @@ func (p *Pipeline) Shutdown(ctx context.Context) error {
 			return fmt.Errorf("sinks did not drain: %w", err)
 		}
 	}
+	// Last: the routes and sinks have finished, so every run they produced can be sent.
+	p.openLineage.shutdown()
 	return nil
 }
 
