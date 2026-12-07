@@ -47,6 +47,9 @@ type RouteSpec struct {
 	// named output. Absent (nil), output goes to output exactly as before. An empty list is refused
 	// by the loader.
 	Sinks []string `yaml:"sinks,omitempty" json:"sinks,omitempty"`
+	// OpenLineage, when set and enabled, publishes the route's delivered messages as OpenLineage run
+	// events to a Marquez server. See openlineage.go.
+	OpenLineage *OpenLineageSpec `yaml:"openlineage,omitempty" json:"openlineage,omitempty"`
 
 	// Lineage tracking fields (M0.4)
 	RetentionPolicy     string `yaml:"retention_policy,omitempty" json:"retention_policy,omitempty"`
