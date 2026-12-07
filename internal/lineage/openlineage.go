@@ -203,35 +203,24 @@ func (ole *OpenLineageEmitter) flushRemaining(batch []*OpenLineageEvent) {
 // flushBatch publishes accumulated events to Marquez
 // Routes permanently-failed events to dead-letter if configured (M1.7.4, R20)
 func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLineageEvent) error {
-	if len(events) == 0 {
-		return nil
-	}
-
-	// Marshal events to JSON
-	payload, err := json.Marshal(map[string]interface{}{
-		"events": events,
-	})
-	if err != nil {
-		// Malformed events are unrecoverable; route to dead-letter if configured
-		if ole.deadLetterCh != nil {
-			for _, evt := range events {
-				select {
-				case ole.deadLetterCh <- evt:
-				default:
-					// Dead-letter channel is full; log and continue
-					fmt.Printf("[WARN] dead-letter queue full, dropping failed event\n")
-				}
-			}
-		}
-		return fmt.Errorf("failed to marshal events: %w", err)
-	}
-
-	// POST to Marquez with retries
+	// Marquez takes one OpenLineage event per POST to /api/v1/lineage (a batch envelope is refused with 422),
+	// so each event is sent on its own. An event that cannot be sent is dead-lettered alone; the others in
+	// the batch are still sent.
 	url := fmt.Sprintf("%s/api/v1/lineage", ole.marquezURL)
-	err = ole.postWithRetry(ctx, url, payload)
-	if err != nil && ole.deadLetterCh != nil {
-		// Permanent export failure; route events to dead-letter for analysis (M1.7.4, R20)
-		for _, evt := range events {
+	var firstErr error
+	for _, evt := range events {
+		payload, err := json.Marshal(evt)
+		if err == nil {
+			err = ole.postWithRetry(ctx, url, payload)
+		}
+		if err == nil {
+			continue
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+		// Permanent failure for this event: route it to dead-letter for analysis (M1.7.4, R20)
+		if ole.deadLetterCh != nil {
 			select {
 			case ole.deadLetterCh <- evt:
 			default:
@@ -239,7 +228,7 @@ func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLin
 			}
 		}
 	}
-	return err
+	return firstErr
 }
 
 // postWithRetry posts to Marquez with retry logic

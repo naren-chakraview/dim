@@ -128,8 +128,12 @@ func TestOpenLineageEmitter_EventPosting(t *testing.T) {
 		t.Errorf("Invalid payload JSON: %v", err)
 	}
 
-	if events, ok := payload["events"]; !ok || events == nil {
-		t.Error("Missing 'events' in received payload")
+	// Marquez takes one event per POST: the body is the event itself, not a batch envelope.
+	if _, ok := payload["events"]; ok {
+		t.Error("payload is a batch envelope; Marquez takes one event per POST")
+	}
+	if _, ok := payload["run"]; !ok {
+		t.Error("payload has no run: not an OpenLineage event")
 	}
 
 	emitter.Stop(context.Background())
