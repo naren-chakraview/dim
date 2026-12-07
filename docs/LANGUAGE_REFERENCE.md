@@ -639,6 +639,31 @@ Retry sequence: attempt 1 (fails) → wait 1s → attempt 2 (fails) → wait 2s 
 
 ---
 
+## OpenLineage
+
+A route can publish its delivered messages as OpenLineage run events to a Marquez server. Export is off unless the route enables it.
+
+```yaml
+routes:
+  ingest-orders:
+    from: orders-api
+    error_path:
+      target: orders-dlq
+    openlineage:
+      enabled: true
+      marquez_url: http://localhost:5000     # required when enabled: an absolute http or https URL
+      on_export_failure: lineage-export-dlq  # optional; a sink defined under sinks:
+      batch_size: 100                        # optional; at least 1; default 100
+      flush_interval_ms: 5000                # optional; at least 1; default 5000
+```
+
+- A delivered message produces a `COMPLETE` event, and a message sent to `error_path` produces a `FAIL` event.
+- Events carry route names, dataset names, and schema field names and types. They carry no message body, header, or field value.
+- `on_export_failure` receives events the export could not send, as messages. Without it, a failed export is logged and dropped. The route keeps delivering either way.
+- Unknown keys inside the block are refused. A `lineage:` key is refused too; the block is a top-level route key.
+
+See `design/route-openlineage-design.md` and `design/route-openlineage-requirements.md`.
+
 ## Lineage & Retention
 
 Optional lineage configuration (audit trail and retention policies).
