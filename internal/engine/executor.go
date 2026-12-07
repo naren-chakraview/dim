@@ -290,7 +290,11 @@ func (e *Executor) worker(ctx context.Context, workerID int, wg *sync.WaitGroup)
 
 	for {
 		// Read a message from the input channel
-		msg, err := e.inputCh.Recv(ctx)
+		// The executor's count takes the message before the channel stops counting it, so a drain
+		// never sees it in neither (see drainInBackground).
+		msg, err := e.inputCh.RecvWith(ctx, func(*Message) {
+			atomic.AddInt32(&e.inFlightCount, 1)
+		})
 		if err != nil {
 			// Context cancelled or channel error; exit gracefully
 			log.Printf("[DEBUG] Executor %q worker %d recv error: %v", e.name, workerID, err)
@@ -309,22 +313,20 @@ func (e *Executor) worker(ctx context.Context, workerID int, wg *sync.WaitGroup)
 
 // processMessageIteration processes a single message with proper defer handling.
 // Defers in this function execute after each message, not when worker() returns.
+// processMessageIteration processes one received message. The caller has already counted it in
+// inFlightCount; this function releases that count when the message is done, or hands it back to the input
+// channel, in which case the channel counts it again.
 func (e *Executor) processMessageIteration(ctx context.Context, workerID int, msg *Message) {
-	// Increment in-flight counter
-	atomic.AddInt32(&e.inFlightCount, 1)
-
 	// Apply tenant rate limiting (M3.4+)
 	if e.rateLimiter != nil {
 		allowed, rate := e.rateLimiter.AllowMessage(e.domain)
 		if !allowed {
 			log.Printf("[DEBUG] Executor %q domain %q rate limited (current: %.2f msgs/sec)", e.name, e.domain, rate)
-			// Decrement in-flight for re-queued message
-			atomic.AddInt32(&e.inFlightCount, -1)
-			// Re-queue message for later processing
+			// Re-queue first, then release our count: the message is never in neither counter.
 			if err := e.inputCh.Send(ctx, msg); err != nil {
 				log.Printf("[ERROR] Executor %q failed to re-queue rate-limited message: %v", e.name, err)
-				return
 			}
+			atomic.AddInt32(&e.inFlightCount, -1)
 			return
 		}
 	}
@@ -335,13 +337,11 @@ func (e *Executor) processMessageIteration(ctx context.Context, workerID int, ms
 		slotAcquired = e.slotManager.AcquireSlot(e.domain)
 		if !slotAcquired {
 			log.Printf("[DEBUG] Executor %q domain %q no available worker slots, queueing", e.name, e.domain)
-			// Decrement in-flight for re-queued message
-			atomic.AddInt32(&e.inFlightCount, -1)
-			// Re-queue message for later processing
+			// Re-queue first, then release our count: the message is never in neither counter.
 			if err := e.inputCh.Send(ctx, msg); err != nil {
 				log.Printf("[ERROR] Executor %q failed to re-queue message waiting for slot: %v", e.name, err)
-				return
 			}
+			atomic.AddInt32(&e.inFlightCount, -1)
 			return
 		}
 	}
