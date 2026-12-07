@@ -75,8 +75,13 @@ func TestSchemaFacetOnlyWhenThereIsAContract(t *testing.T) {
 	ev := baseRunEvent()
 	ev.Schema = []SchemaField{{Name: "amount", Type: "number"}}
 	out, _ := BuildRunEvent(ev)
-	if _, ok := out.Outputs[0].Facets["schema"]; !ok {
+	facet, ok := out.Outputs[0].Facets["schema"].(SchemaDatasetFacet)
+	if !ok {
 		t.Fatal("contract route: schema facet missing")
+	}
+	// Marquez refuses a facet without _producer and _schemaURL.
+	if facet.Producer != OpenLineageProducer || facet.SchemaURL != schemaFacetURL {
+		t.Fatalf("schema facet lacks producer or schema URL: %+v", facet)
 	}
 	plain, _ := BuildRunEvent(baseRunEvent())
 	if plain.Outputs[0].Facets != nil {
