@@ -18,13 +18,12 @@ type recordingMarquez struct {
 }
 
 func (r *recordingMarquez) handler(w http.ResponseWriter, req *http.Request) {
+	// Marquez takes one event per POST: the body is the event.
 	body, _ := io.ReadAll(req.Body)
-	var payload struct {
-		Events []map[string]interface{} `json:"events"`
-	}
-	_ = json.Unmarshal(body, &payload)
+	var ev map[string]interface{}
+	_ = json.Unmarshal(body, &ev)
 	r.mu.Lock()
-	r.events = append(r.events, payload.Events...)
+	r.events = append(r.events, ev)
 	r.mu.Unlock()
 	w.WriteHeader(http.StatusOK)
 }
