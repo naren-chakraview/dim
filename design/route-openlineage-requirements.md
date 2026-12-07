@@ -1,6 +1,6 @@
 # Route-level OpenLineage: requirements
 
-**Status:** draft for the owner's review. Open decisions are in the last section, each with a proposed default.
+**Status:** agreed by the owner, 2026-12-07. The six decisions in the last section take their proposed defaults.
 **Design:** [route-openlineage-design.md](route-openlineage-design.md)
 **Decision records:** [0003](../docs/decisions/0003-unknown-route-keys.md) (open question 2: a route should configure OpenLineage); [0007](../docs/decisions/0007-refuse-unknown-route-keys.md) (unknown route keys are refused).
 **Milestone:** M1.7 (OpenLineage emitter), whose emitter exists in `internal/lineage/openlineage.go` but is constructed by nothing.
@@ -85,9 +85,9 @@ Each requirement has an acceptance check. A check is met by a test or by a state
 - Hosting or operating Marquez.
 - Replacing the lineage store. OpenLineage is an export; the store stays the record.
 
-## Open decisions (owner)
+## Decisions (agreed: proposed defaults)
 
-Each has a proposed default. The design follows the default until the owner decides otherwise.
+The owner agreed each proposed default. The design follows them.
 
 1. **Event types.** One COMPLETE per delivered message (default), or START and COMPLETE around each message?
 2. **Queue full.** Drop and count, so delivery is never held back (default), or send the event to the
