@@ -12,10 +12,9 @@ services:
       POSTGRES_USER: marquez
       POSTGRES_PASSWORD: marquez
     ports:
-      - "5432:5432"
+      - "5434:5432"   # host 5434: 5432 is often taken on a dev machine
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./marquez-init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U marquez"]
       interval: 10s
