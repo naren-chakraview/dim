@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -221,6 +222,8 @@ func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLin
 		if firstErr == nil {
 			firstErr = err
 		}
+		// One line per failed event, so an export that is failing is visible even with no dead-letter sink (R11).
+		log.Printf("[ERROR] openlineage: export failed (event %s, run %s, job %s): %v", evt.EventType, runIDOf(evt), jobNameOf(evt), err)
 		// Permanent failure for this event: route it to dead-letter for analysis (M1.7.4, R20)
 		if ole.deadLetterCh != nil {
 			select {
@@ -231,6 +234,21 @@ func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLin
 		}
 	}
 	return firstErr
+}
+
+// runIDOf and jobNameOf name an event in its log line. Either may be missing on a malformed event.
+func runIDOf(evt *OpenLineageEvent) string {
+	if evt.Run == nil {
+		return ""
+	}
+	return evt.Run.RunID
+}
+
+func jobNameOf(evt *OpenLineageEvent) string {
+	if evt.Job == nil {
+		return ""
+	}
+	return evt.Job.Name
 }
 
 // postWithRetry posts to Marquez with retry logic
