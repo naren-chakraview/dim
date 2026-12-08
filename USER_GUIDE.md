@@ -1,9 +1,9 @@
 # dim — User Guide
 
-**Status:** Phase 0 (v0.5.0) Complete ✅ | Phase 1 (v0.6.0-beta) In Progress 🔄  
-Phase 0: Core pipeline, reliability, governance, lineage, observability all complete.  
-Phase 1 Track A: Governance framework, CLI, daemon, OTel integration — complete.  
-Phase 1 Track B: Kafka, AMQP, S3 adapters with proper interfaces — complete.
+**Status:** Phases 0 through 4 complete. Latest release: v0.10.0 ([CHANGELOG.md](CHANGELOG.md)).  
+Phase 0: core pipeline, reliability, governance, lineage, observability.  
+Phase 1: governance, CLI, daemon, OpenTelemetry, Kafka/AMQP/S3 adapters, and OpenLineage export per route.  
+Phases 2–4: see [CHANGELOG.md](CHANGELOG.md) and `docs/PHASE4_COMPLETION.md`. Phase 3 is documented as architecturally complete, with some backends still pending (`docs/PHASE3_FEATURES.md`).
 
 For architecture overview, see [README.md](README.md). For design decisions, see [OKF.md](OKF.md).
 
@@ -98,19 +98,22 @@ tail -f output/errors.jsonl
 | `internal/adapters/amqp` | AMQP queue-based source/sink (R15) |
 | `internal/adapters/s3` | S3 bucket polling and write (R16) |
 
-### Phase 1+ — Deferred
+### Beyond Phase 1 — where the features live
 
-| Item | Purpose | Phase |
-|---|---|---|
-| `internal/adapters/database` | CDC, JDBC adapters | Phase 1 |
-| `internal/replay` | Replay tooling from lineage | Phase 1 |
-| `internal/pbac` | OPA/PBAC policy engine | Phase 1 |
-| `internal/obo` | OBO token exchange | Phase 1 |
-| `pkg/sdk` | Public SPI for extensions | Phase 2+ |
+| Directory | Purpose |
+|---|---|
+| `internal/adapters/database` | Database source and sink; CDC (Kafka and trigger-based). JDBC is not implemented yet. |
+| `internal/replay` | Replay tooling from lineage |
+| `internal/pdp` | Policy decision point client and OPA adapter (used by the `authorize` step) |
+| `internal/obo` | OBO token exchange |
+| `internal/schema` | Schema registry clients (including Apicurio) |
+| `internal/steps` | Aggregate, split and claim-check steps |
+| `internal/tenant` | Per-tenant limits |
+| `pkg/sdk` | Public SPI for extensions |
 
 ## Testing
 
-### Unit tests (Phase 0 — 440+ passing, Phase 1 expanding)
+### Unit tests
 ```bash
 go test ./...
 ```
@@ -142,12 +145,8 @@ go test ./examples/bench -bench=. -benchmem -benchtime=10s
 ./dimctl test examples/
 ```
 
-### Test coverage by package
-- internal/expr: 9/9 ✅
-- internal/engine: 35/35 ✅
-- internal/adapters/http: 8/8 ✅
-- internal/adapters/file: 12/12 ✅
-- internal/config: 15/15 ✅
+### Test coverage
+The per-package counts that were here are out of date and have been removed. For current figures, run `go test -cover ./...`.
 - internal/steps: 26/26 ✅
 - internal/factory: 7/7 ✅
 - cmd/dimctl: 8/8 ✅
@@ -286,18 +285,19 @@ See `design/eip-middleware-design.md` (§6) for the full config model. A route Y
 
 All secrets are `${SECRET:name}` references, never inline.
 
-## What's not in Phase 0
+## Beyond Phase 0
 
-These ship in Phase 1 or later:
-- Kafka and AMQP adapters (Phase 1)
-- PBAC (policy-based access control) via the PDP contract (Phase 1)
-- Schema-registry-backed data contracts; inline JSON Schema only for now (Phase 1)
-- OpenLineage export (Phase 1)
-- Aggregator/splitter/claim-check steps (Phase 2)
-- Domain/namespace labeling (proposal, not Phase 0)
-- Control-plane API and multi-tenant isolation (Phase 3)
+| Feature | Status | Where |
+|---|---|---|
+| Kafka and AMQP adapters | Shipped (Phase 1) | `internal/adapters/kafka`, `internal/adapters/amqp` |
+| PBAC via the PDP contract | Shipped, PDP mode of the `authorize` step | `internal/pdp`, `internal/steps/authorize.go` |
+| Schema-registry-backed data contracts | Shipped; inline JSON Schema also supported | `internal/schema` |
+| OpenLineage export | Shipped, per route | [LANGUAGE_REFERENCE.md](docs/LANGUAGE_REFERENCE.md) (OpenLineage) |
+| Aggregator, splitter and claim-check steps | Shipped | `internal/steps/aggregate.go`, `split.go`, `claim_check.go` |
+| Domain/namespace labeling | Not verified in this guide; see the design docs | `design/` |
+| Control-plane API and multi-tenant isolation | Management API and tenant limits are in the code; full isolation not verified | [management-api.md](docs/management-api.md), `internal/tenant` |
 
-See `design/phase-0-implementation-plan.md` (§2) for the full list.
+See `design/phase-0-implementation-plan.md` (§2) for the original scope.
 
 ## Next steps
 

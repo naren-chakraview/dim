@@ -1,20 +1,20 @@
 # Development Guide
 
-This document is for developers and coding agents working on dim. It covers the project structure, testing strategies, common tasks, and how to work efficiently with Phase 0 (complete) and Phase 1 (complete) codebase. Phase 2 is next.
+This document is for developers and coding agents working on dim. It covers the project structure, testing strategies, common tasks, and how to work efficiently with the codebase. Phases 0 through 4 are complete; the latest release is v0.10.0.
 
 ## Quick reference
 
 | Task | Command |
 |---|---|
-| **Build** | `go build ./cmd/dimctl -o midctl` |
-| **Test** | `go test ./...` (120/121 passing) |
+| **Build** | `go build -o dimctl ./cmd/dimctl` |
+| **Test** | `go test ./...` |
 | **Test with race detector** | `go test -race ./...` |
 | **Lint** | `go vet ./...` |
 | **Understand architecture** | Read `graphify-out/GRAPH_REPORT.md` or open `graphify-out/graph.html` |
 | **Update knowledge graph** | `graphify update .` |
 | **Find where X is defined** | `grep -r "type X " internal/` or `graphify query "X"` |
-| **Run a route** | `./dimctl run examples/test-route.yaml` |
-| **Validate a route** | `./dimctl validate examples/test-route.yaml` |
+| **Run a route** | `./dimctl run <route.yaml>` |
+| **Validate a route** | `./dimctl validate examples/aggregator-example.yaml` |
 
 ## For coding agents: understand before coding
 
@@ -36,7 +36,7 @@ Before implementing a subtask, read these in order:
    - Search for similar patterns (grep, or `graphify explain <concept>`)
    - Understand the interfaces you're implementing
 
-5. **Tests** in `test/` (fixtures and integration tests)
+5. **Tests** in `test/fixtures/` and beside the code (`*_test.go`)
    - Read the expected behavior from test cases
    - Run tests to verify understanding
 
@@ -181,10 +181,7 @@ Test individual step logic, expression evaluation, retry classification. Fast, d
 Test whole routes against golden input/output pairs. Fixtures are YAML files defining: input message, expected output per sink, expected error handling. This is the primary regression net for JSONata and step interactions.
 
 ### Integration tests
-```bash
-go test -race ./test/integration/
-```
-End-to-end routes against in-process adapters (httptest, temp files). Always use `-race` to catch concurrency bugs. Hot reload is integration-tested here.
+Integration tests sit beside the code they cover. Some are build-tagged (`-tags integration`), and some live tests are skipped unless an environment variable is set. The Testing section of `DEVELOPER_GUIDE.md` lists them. Always use `-race` to catch concurrency bugs.
 
 ### CI gate
 - `go build ./...` (does it compile?)
@@ -270,7 +267,7 @@ Before shipping code:
 
 ## Deployment
 
-Phase 0 produces two binaries:
+The build produces two binaries:
 - `dimd` — the engine daemon
 - `dimctl` — the CLI tool
 
@@ -285,24 +282,12 @@ See `design/phase-0-implementation-plan.md` (§6) for CI strategy.
 
 ## Phase progression
 
-Current: Phase 0 (walking skeleton → hardening & release)
-- M0.1: Core executor, filter, translate, HTTP/file, dead-letter
-- M0.2: Reliability (retry, hot reload, route step, fragments)
-- M0.3: Governance (authorization, contracts)
-- M0.4: Lineage (store, retention, purge)
-- M0.5: Observability (tracing, metrics, viewer)
-- M0.6: Hardening & release
-
-Phase 1 (planned):
-- Kafka/AMQP adapters
-- PBAC (policy-based access control) via OPA
-- Schema registry integration (Apicurio)
-- OpenLineage export
-- OBO (on-behalf-of) token exchange
-
-See `design/phase-0-implementation-plan.md` (§19) for full roadmap.
+Phases 0 through 4 are complete. The latest release is v0.10.0.
+- Release history, by version: [CHANGELOG.md](CHANGELOG.md)
+- Phase 4 status: `docs/PHASE4_COMPLETION.md`
+- Phase plans and design: `design/`
 
 ---
 
-**Last updated:** 2026-09-01  
+**Last updated:** 2026-12-08  
 **For questions:** Read the design docs first; check the knowledge graph second; grep third.
