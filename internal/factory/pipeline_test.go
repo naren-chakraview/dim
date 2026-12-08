@@ -2,7 +2,6 @@ package factory
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -365,13 +364,8 @@ func TestMultiRouteDualRouteConfigLoads(t *testing.T) {
 
 // TestMultiRouteExecutorsCreated verifies that BuildMultiRoutePipeline creates executors for each route
 func TestMultiRouteExecutorsCreated(t *testing.T) {
-	// Skip this test if port 8080 is already in use (concurrent test runs)
-	// In CI/CD, we'd need to use dynamic ports or mock the HTTP source
-	listener, err := net.Listen("tcp", ":8080")
-	if err != nil {
-		t.Skip("skipping test: port 8080 already in use")
-	}
-	listener.Close() // Close immediately after checking availability
+	// The HTTP source binds its ingest port; give it a free one rather than assuming 8080 is available.
+	t.Setenv("DIM_HTTP_PORT", freeTCPPort(t))
 
 	cfg := &config.RouteConfig{
 		Version: 1,
@@ -622,12 +616,8 @@ func TestRoutesProcessIndependently(t *testing.T) {
 
 // TestMultiRouteShutdown verifies coordinated shutdown
 func TestMultiRouteShutdown(t *testing.T) {
-	// Skip this test if port 8080 is already in use
-	listener, err := net.Listen("tcp", ":8080")
-	if err != nil {
-		t.Skip("skipping test: port 8080 already in use")
-	}
-	listener.Close() // Close immediately after checking availability
+	// The HTTP source binds its ingest port; give it a free one rather than assuming 8080 is available.
+	t.Setenv("DIM_HTTP_PORT", freeTCPPort(t))
 
 	cfg := &config.RouteConfig{
 		Version: 1,
