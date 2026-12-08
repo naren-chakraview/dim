@@ -81,8 +81,8 @@ func TestClaimCheckOrderWithAttachmentWorkflow(t *testing.T) {
 
 	// Step 4: Compliance step needs to retrieve PDF for validation
 	resolveSpec := &config.ClaimResolveSpec{
-		TicketPath:      "_claim_check",
-		OutputFieldPath: "body",
+		TicketFieldPath:  "_claim_check",
+		PayloadFieldPath: "body",
 	}
 
 	resolveStep, err := NewClaimResolveStep(resolveSpec, store)
