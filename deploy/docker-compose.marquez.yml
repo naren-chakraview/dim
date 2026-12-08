@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Marquez local development environment (M1.7.1)
 # Usage: docker-compose -f deploy/docker-compose.marquez.yml up -d
 

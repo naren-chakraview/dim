@@ -186,9 +186,11 @@ Integration tests sit beside the code they cover. Some are build-tagged (`-tags 
 ### CI gate
 - `go build ./...` (does it compile?)
 - `go vet ./...` (obvious mistakes?)
-- `golangci-lint run` (style/best practices?)
 - `go test ./...` (unit tests)
 - `go test -race ./...` (race detector on integration tests)
+- `govulncheck ./...` (known vulnerabilities)
+
+golangci-lint is disabled in CI until it supports the Go version in use (see the note in `.github/workflows/ci.yml`).
 
 All required to pass before merge. No CI-green-only merges; human review is also required.
 
