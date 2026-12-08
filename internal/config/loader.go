@@ -101,6 +101,12 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 		return nil, nil, fmt.Errorf("failed to marshal resolved config: %w", err)
 	}
 
+	// The OpenLineage block is checked on the raw document before the typed parse, so a block that is
+	// not a mapping is refused with the route's name rather than a parser error.
+	if err := refuseUnknownOpenLineageKeys(resolvedConfig); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
 	// Parse the resolved YAML into RouteConfig
 	var config RouteConfig
 	if err := yaml.Unmarshal(resolvedYAML, &config); err != nil {
@@ -110,9 +116,6 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 	// A route key the struct does not read is dropped by the typed parse. Refuse it here, on the raw
 	// document, so a typo such as retires: cannot silently change behaviour.
 	if err := refuseUnknownRouteKeys(resolvedConfig); err != nil {
-		return nil, nil, fmt.Errorf("config validation failed: %w", err)
-	}
-	if err := refuseUnknownOpenLineageKeys(resolvedConfig); err != nil {
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
 
