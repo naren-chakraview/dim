@@ -112,6 +112,9 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 	if err := refuseUnknownRouteKeys(resolvedConfig); err != nil {
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
+	if err := refuseUnknownOpenLineageKeys(resolvedConfig); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
 
 	// Observability is refused on unknown keys before the typed validation below.
 	if err := validateObservabilityBlock(resolvedConfig); err != nil {
@@ -130,6 +133,9 @@ func LoadRouteConfigBytes(data []byte, dir string) (*RouteConfig, []string, erro
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
 	if err := validateRouteSinkNames(&config); err != nil {
+		return nil, nil, fmt.Errorf("config validation failed: %w", err)
+	}
+	if err := validateOpenLineage(&config); err != nil {
 		return nil, nil, fmt.Errorf("config validation failed: %w", err)
 	}
 
