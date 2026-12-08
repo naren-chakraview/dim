@@ -81,7 +81,7 @@ go build ./cmd/dimd -o dimd  # optional daemon
 
 ## Testing
 
-### Unit tests (Phase 0 — 440+ passing, Phase 1 expanding)
+### Unit tests
 ```bash
 go test ./...
 ```
@@ -108,7 +108,9 @@ go test ./internal/adapters/database -race -v
 
 ### Full gate and live tests
 
-The full gate, as CI runs it, is:
+CI runs `go build ./...`, `go vet ./...`, `go test ./...`, `go test -race ./...`, the route checks in `scripts/`, and `govulncheck`. golangci-lint is disabled in CI until it supports the Go version in use.
+
+Before merging, also run the full gate below. It adds `gofmt` and the tests that need a running service. CI does not set these variables, so those tests skip there.
 
 ```bash
 gofmt -l ./internal ./cmd   # must print nothing
@@ -117,7 +119,7 @@ DIM_TEST_DATABASE_URL=postgres://postgres:<password>@localhost:55434/dimtest?ssl
   DIM_LIVE_SINKS=1 go test -race ./... -count=1
 ```
 
-Some tests are skipped unless their environment is set. Each skip names its variable.
+A test that needs a service is skipped when its variable is unset.
 
 | Variable | Enables | Needs |
 | --- | --- | --- |
