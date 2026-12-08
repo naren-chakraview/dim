@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sort"
 	"sync"
 	"testing"
@@ -236,5 +237,40 @@ func TestSchemaFieldsFromContract(t *testing.T) {
 	}
 	if schemaFieldsOf(nil) != nil {
 		t.Fatal("no contract should give no fields")
+	}
+}
+
+// R13: the job namespace follows DIMD_INSTANCE_ID, so two instances of the same route can be told apart.
+// Unset, the namespace is the documented default.
+func TestJobNamespaceFollowsInstanceID(t *testing.T) {
+	export := func(t *testing.T, instanceID string, set bool) string {
+		if set {
+			t.Setenv(InstanceIDEnv, instanceID)
+		} else {
+			t.Setenv(InstanceIDEnv, "")
+			os.Unsetenv(InstanceIDEnv)
+		}
+		m := newMarquezMock(t)
+		r := newTestRouter(t) // reads DIMD_INSTANCE_ID when it is created
+		r.configure("ingest", olRouteSpec(m.srv.URL, "orders-db"))
+		_ = r.hook("orders-db")(context.Background(), deliveredMsg("ingest", "corr-ns", ""))
+		r.shutdown()
+		events := m.snapshot()
+		if len(events) != 1 || events[0].Job == nil {
+			t.Fatalf("events = %d, want 1 with a job", len(events))
+		}
+		return events[0].Job.Namespace
+	}
+
+	a := export(t, "orders-eu-1", true)
+	b := export(t, "orders-us-1", true)
+	if a != "orders-eu-1" || b != "orders-us-1" {
+		t.Fatalf("namespaces = %q, %q; want the instance IDs", a, b)
+	}
+	if a == b {
+		t.Fatal("two instances produced the same namespace; they cannot be told apart")
+	}
+	if d := export(t, "", false); d != defaultOpenLineageNamespace {
+		t.Fatalf("unset namespace = %q, want %q", d, defaultOpenLineageNamespace)
 	}
 }
