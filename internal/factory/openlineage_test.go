@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -236,5 +237,49 @@ func TestSchemaFieldsFromContract(t *testing.T) {
 	}
 	if schemaFieldsOf(nil) != nil {
 		t.Fatal("no contract should give no fields")
+	}
+}
+
+// R9: an export endpoint that never answers does not hold back delivery. Every message is written, and the
+// writes finish within a fixed bound, with OpenLineage on and off.
+func TestNonRespondingExportDoesNotDelayDelivery(t *testing.T) {
+	const n = 200
+	const bound = 2 * time.Second
+
+	run := func(t *testing.T, withExport bool) time.Duration {
+		release := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			<-release // never answers until the test ends
+		}))
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { close(release) }) // runs before srv.Close, so the handler can return
+
+		r := newTestRouter(t)
+		if withExport {
+			r.configure("ingest", olRouteSpec(srv.URL, "orders-db"))
+		}
+		var written int
+		var onDelivered func(context.Context, *engine.Message) error
+		if withExport {
+			onDelivered = r.hook("orders-db")
+		}
+		sink := &channelSink{name: "orders-db", in: engine.NewChannel("slow", 1), onDelivered: onDelivered,
+			write: func(context.Context, *engine.Message) error { written++; return nil }}
+
+		start := time.Now()
+		for i := 0; i < n; i++ {
+			sink.deliver(context.Background(), deliveredMsg("ingest", fmt.Sprintf("corr-%d", i), ""))
+		}
+		elapsed := time.Since(start)
+		if written != n {
+			t.Fatalf("written = %d, want %d", written, n)
+		}
+		return elapsed
+	}
+
+	base := run(t, false)
+	with := run(t, true)
+	if with > bound {
+		t.Fatalf("delivery with a non-responding export took %v, want under %v (without export: %v)", with, bound, base)
 	}
 }
