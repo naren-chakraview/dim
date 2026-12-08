@@ -235,13 +235,15 @@ func subjectOf(ev *expr.Evaluator, msg *engine.Message) (string, error) {
 // attachDelivery makes a sink report each delivered message to the route's records and lineage. A sink
 // has one delivery callback, so both hooks share it. A message delivered to several sinks gives one record
 // and one lineage row: the stores keep the first write per ID.
-func attachDelivery(ctx context.Context, sink SinkAdapter, cfg *config.RouteConfig) error {
+// sinkName is the sink the adapter writes to: an OpenLineage run is merged across a route's sinks by name.
+func attachDelivery(ctx context.Context, sink SinkAdapter, cfg *config.RouteConfig, sinkName string) error {
 	records := recordHook(ctx, cfg)
 	lineage, err := lineageHook(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	if records == nil && lineage == nil {
+	olHook := openLineageHookFrom(ctx, sinkName)
+	if records == nil && lineage == nil && olHook == nil {
 		return nil
 	}
 	keep := func(ctx context.Context, msg *engine.Message) error {
@@ -254,14 +256,40 @@ func attachDelivery(ctx context.Context, sink SinkAdapter, cfg *config.RouteConf
 				first = err
 			}
 		}
+		if olHook != nil {
+			if err := olHook(ctx, msg); err != nil && first == nil {
+				first = err
+			}
+		}
 		return first
 	}
-	// Each sink kind has its own delivery path; both report a delivered message to keep.
+	setDeliveryCallback(sink, keep)
+	return nil
+}
+
+// attachOpenLineageHook connects only the OpenLineage hook to a sink. An error sink that no route names
+// as a sink uses it: its messages are FAILs, and nothing else is recorded for it.
+func attachOpenLineageHook(ctx context.Context, sink SinkAdapter, sinkName string) {
+	if hook := openLineageHookFrom(ctx, sinkName); hook != nil {
+		setDeliveryCallback(sink, hook)
+	}
+}
+
+// openLineageHookFrom is the OpenLineage hook for a sink, or nil when the build exports nothing.
+func openLineageHookFrom(ctx context.Context, sinkName string) func(context.Context, *engine.Message) error {
+	if r := openLineageFrom(ctx); r != nil {
+		return r.hook(sinkName)
+	}
+	return nil
+}
+
+// setDeliveryCallback sets the callback a sink calls for each message it delivered. Each sink kind has its
+// own delivery path.
+func setDeliveryCallback(sink SinkAdapter, keep func(context.Context, *engine.Message) error) {
 	switch s := sink.(type) {
 	case *channelSink:
 		s.onDelivered = keep
 	case *FileSinkAdapter:
 		s.sink.OnWritten(keep)
 	}
-	return nil
 }

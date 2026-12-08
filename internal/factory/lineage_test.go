@@ -24,7 +24,7 @@ func TestLineageEventTakesTheSubjectFromTheBody(t *testing.T) {
 		return nil
 	})
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	if err := attachDelivery(ctx, cs, lineageConfig("body.customer")); err != nil {
+	if err := attachDelivery(ctx, cs, lineageConfig("body.customer"), "out"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +83,7 @@ func TestRetentionExpressionChoosesThePolicyPerMessage(t *testing.T) {
 		return nil
 	})
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	if err := attachDelivery(ctx, cs, retentionConfig("", `body.kind = "card" ? "pci" : "default"`)); err != nil {
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.kind = "card" ? "pci" : "default"`), "out"); err != nil {
 		t.Fatal(err)
 	}
 	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{"kind": "card"}, "orders", "rv-1"))
@@ -102,7 +102,7 @@ func TestRetentionExpressionThatIsNotAStringKeepsNothing(t *testing.T) {
 		return nil
 	})
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	if err := attachDelivery(ctx, cs, retentionConfig("", `body.amount`)); err != nil {
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.amount`), "out"); err != nil {
 		t.Fatal(err)
 	}
 	cs.deliver(ctx, engine.NewMessage(map[string]interface{}{"amount": 12}, "orders", "rv-1"))
@@ -116,10 +116,10 @@ func TestRetentionExpressionThatIsNotAStringKeepsNothing(t *testing.T) {
 func TestRetentionKeysAreRefusedWhenAmbiguousOrBroken(t *testing.T) {
 	ctx := WithLineage(context.Background(), func(context.Context, LineageEvent) error { return nil })
 	cs := &channelSink{name: "output", in: engine.NewChannel("out", 1), write: func(context.Context, *engine.Message) error { return nil }}
-	if err := attachDelivery(ctx, cs, retentionConfig("pci", `"pci"`)); err == nil {
+	if err := attachDelivery(ctx, cs, retentionConfig("pci", `"pci"`), "out"); err == nil {
 		t.Error("a route with both retention keys was accepted")
 	}
-	if err := attachDelivery(ctx, cs, retentionConfig("", `body.(`)); err == nil {
+	if err := attachDelivery(ctx, cs, retentionConfig("", `body.(`), "out"); err == nil {
 		t.Error("an uncompilable retention_policy_expr was accepted")
 	}
 }
