@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -236,5 +237,47 @@ func TestSchemaFieldsFromContract(t *testing.T) {
 	}
 	if schemaFieldsOf(nil) != nil {
 		t.Fatal("no contract should give no fields")
+	}
+}
+
+// R8 through the router: a delivered message's body and header values never appear in any event, even on a
+// route with a contract, where the schema facet is built. Field names may appear; values may not.
+func TestMessageValuesNeverReachAnEvent(t *testing.T) {
+	const bodyValue = "PAN-4111-DISTINCT-BODY-7d3f"
+	const headerValue = "TOKEN-DISTINCT-HEADER-9a1c"
+
+	m := newMarquezMock(t)
+	r := newTestRouter(t)
+	spec := olRouteSpec(m.srv.URL, "orders-db")
+	spec.Contracts = []config.ContractSpec{{Schema: map[string]interface{}{
+		"properties": map[string]interface{}{"card": map[string]interface{}{"type": "string"}},
+	}}}
+	r.configure("ingest", spec)
+
+	msg := &engine.Message{
+		Headers:  map[string]interface{}{"X-Token": headerValue},
+		Body:     map[string]interface{}{"card": bodyValue},
+		Metadata: engine.Metadata{Route: "ingest", CorrelationID: "corr-content"},
+	}
+	if err := r.hook("orders-db")(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	r.shutdown()
+
+	events := m.snapshot()
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events))
+	}
+	raw, err := json.Marshal(events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{bodyValue, headerValue} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("event contains message value %q: %s", secret, raw)
+		}
+	}
+	if !strings.Contains(string(raw), `"card"`) {
+		t.Fatal("event does not carry the schema field name; the schema facet was not built, so this check proves little")
 	}
 }
