@@ -106,6 +106,40 @@ go test ./internal/adapters/s3 -race -v
 go test ./internal/adapters/database -race -v
 ```
 
+### Full gate and live tests
+
+The full gate, as CI runs it, is:
+
+```bash
+gofmt -l ./internal ./cmd   # must print nothing
+go vet ./...
+DIM_TEST_DATABASE_URL=postgres://postgres:<password>@localhost:55434/dimtest?sslmode=disable \
+  DIM_LIVE_SINKS=1 go test -race ./... -count=1
+```
+
+Some tests are skipped unless their environment is set. Each skip names its variable.
+
+| Variable | Enables | Needs |
+| --- | --- | --- |
+| `DIM_TEST_DATABASE_URL` | Postgres-backed tests in `pgstore`, `daemon`, `registry`, `management`, `ops` and `rest` | A Postgres database |
+| `DIM_LIVE_SINKS=1` | Live sink tests in `internal/factory` | Running sinks |
+| `DIM_TEST_AMQP_URL` | Live AMQP broker wait test | A RabbitMQ broker |
+| `DIM_LIVE_LOCALSTACK` | LocalStack S3 and Secrets Manager tests | `deploy/docker-compose.e2e.yml` |
+| `DIM_LIVE_MARQUEZ` | OpenLineage run test against Marquez | `deploy/docker-compose.marquez.yml` |
+
+The OpenLineage emitter tests in `internal/lineage` that talk to a mock server need the `integration` build tag:
+
+```bash
+go test -tags integration ./internal/lineage -count=1
+```
+
+The Marquez stack starts Postgres and the Marquez API. Postgres is published on host port 5434, and Marquez on 5000:
+
+```bash
+docker compose -f deploy/docker-compose.marquez.yml up -d postgres marquez
+DIM_LIVE_MARQUEZ=http://localhost:5000 go test ./internal/factory -run TestLiveMarquez -v
+```
+
 ### Local integration tests with Docker
 ```bash
 # Run full e2e environment (Kafka, PostgreSQL, Zookeeper)

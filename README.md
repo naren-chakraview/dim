@@ -452,7 +452,6 @@ See [User Guide — Project structure](USER_GUIDE.md#project-structure-overview)
 - **Replay tooling** (resend from lineage)
 - **PBAC/OPA** (policy decision point)
 - **OBO token exchange** (service auth)
-- **OpenLineage export** (Marquez integration)
 - **Schema Registry backing** (contract storage)
 
 See [RELEASE_NOTES_v0.5.0.md](RELEASE_NOTES_v0.5.0.md) for Phase 0 complete feature list. See [ADAPTER_SPEC.md](ADAPTER_SPEC.md) for Phase 1 adapter patterns.

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Route-level OpenLineage export (Marquez)
+
+- ✅ `openlineage:` block on a route: enabled, `marquez_url`, `on_export_failure` (a sink), `batch_size`, `flush_interval_ms`. Validated at load; unknown keys are refused (#176)
+- ✅ Delivered messages are `COMPLETE` run events; error-path messages are `FAIL` events with the error sink as output. Deliveries to several sinks merge into one event (#177, #179)
+- ✅ Each event is posted on its own, as Marquez requires; events carry the schema facet with its producer and schema URL (#177)
+- ✅ Events that cannot be sent go to `on_export_failure` when set, and are logged otherwise; the route keeps delivering (#179)
+- ✅ Live test against Marquez 0.45 (`DIM_LIVE_MARQUEZ`), with the Marquez stack in `deploy/docker-compose.marquez.yml` (#179, #180)
+
+### Other fixes
+
+- Message correlation IDs are unique per message, so no lineage row is lost to a duplicate key (#170)
+- Integration tests re-enabled in CI (#171)
+- Unknown route keys are refused at load, not ignored (#172)
+- Drain accounting race in the engine fixed (#175)
+
 ### Phase 4 Remediation Complete (2026-09-17)
 
 **Fabricated Success Eliminated & Validation Chains Verified (PRs #80-#84)**
