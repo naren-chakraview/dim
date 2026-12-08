@@ -4,11 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
+	"sync/atomic"
 	"time"
 )
+
+// errEmitterStopped is returned by Emit after Stop has begun.
+var errEmitterStopped = errors.New("openlineage emitter is stopped")
 
 // OpenLineageEmitter publishes lineage events to Marquez via OpenLineage API (M1.7.2)
 // Supports dead-letter routing for failed exports (M1.7.4, R20)
@@ -19,12 +25,24 @@ type OpenLineageEmitter struct {
 	batchSize    int
 	flushTicker  *time.Ticker
 	deadLetterCh chan interface{} // Channel for failed export messages (M1.7.4, R20)
+
+	// mu guards closed and eventCh's close. Emit holds it for reading across its send, so Stop can
+	// close eventCh only when no send is in progress.
+	mu     sync.RWMutex
+	closed bool
+	// started is set by Start; stopped is closed when the batch loop has flushed and exited.
+	started atomic.Bool
+	stopped chan struct{}
+	// dropped counts events Emit refused because the queue was full.
+	dropped int64
 }
 
 // OpenLineageEvent represents a lineage event in OpenLineage format
 type OpenLineageEvent struct {
-	EventType string    `json:"eventType"` // START, COMPLETE, FAIL, ABORT
-	EventTime string    `json:"eventTime"` // RFC3339 format
+	EventType string `json:"eventType"` // START, COMPLETE, FAIL, ABORT
+	EventTime string `json:"eventTime"` // RFC3339 format
+	// SchemaURL names the OpenLineage spec version the event follows. Marquez refuses an event without it (422).
+	SchemaURL string    `json:"schemaURL"`
 	Run       *Run      `json:"run"`
 	Job       *Job      `json:"job"`
 	Inputs    []Dataset `json:"inputs,omitempty"`
@@ -54,7 +72,9 @@ type Dataset struct {
 
 // SchemaDatasetFacet describes the schema of a dataset (M1.7.3)
 type SchemaDatasetFacet struct {
-	Fields []SchemaField `json:"fields"`
+	Producer  string        `json:"_producer"`  // Marquez refuses a facet without _producer (422)
+	SchemaURL string        `json:"_schemaURL"` // ...or without _schemaURL
+	Fields    []SchemaField `json:"fields"`
 }
 
 // SchemaField describes a field in a schema
@@ -72,11 +92,13 @@ func NewOpenLineageEmitter(marquezURL string, batchSize int, flushIntervalMs int
 
 // NewOpenLineageEmitterWithDeadLetter creates a new emitter with optional dead-letter routing (M1.7.4, R20)
 func NewOpenLineageEmitterWithDeadLetter(marquezURL string, batchSize int, flushIntervalMs int, deadLetterCh chan interface{}) *OpenLineageEmitter {
+	// A batch size or interval of zero or less takes the documented default. Any other value is used as
+	// given: the loader refuses an explicit zero, so a value reaching here is a choice.
 	if batchSize < 1 {
-		batchSize = 100
+		batchSize = DefaultBatchSize
 	}
-	if flushIntervalMs < 100 {
-		flushIntervalMs = 5000
+	if flushIntervalMs < 1 {
+		flushIntervalMs = DefaultFlushIntervalMs
 	}
 
 	return &OpenLineageEmitter{
@@ -86,31 +108,58 @@ func NewOpenLineageEmitterWithDeadLetter(marquezURL string, batchSize int, flush
 		batchSize:    batchSize,
 		flushTicker:  time.NewTicker(time.Duration(flushIntervalMs) * time.Millisecond),
 		deadLetterCh: deadLetterCh,
+		stopped:      make(chan struct{}),
 	}
 }
 
-// Emit queues an event for publishing
+// Documented export defaults, used when a setting is zero or less.
+const (
+	DefaultBatchSize       = 100
+	DefaultFlushIntervalMs = 5000
+)
+
+// Emit queues an event for publishing. It never blocks: a full queue drops the event and counts it
+// (Dropped). After Stop, Emit returns an error.
 func (ole *OpenLineageEmitter) Emit(event *OpenLineageEvent) error {
+	ole.mu.RLock()
+	defer ole.mu.RUnlock()
+	if ole.closed {
+		return errEmitterStopped
+	}
 	select {
 	case ole.eventCh <- event:
 		return nil
 	default:
+		atomic.AddInt64(&ole.dropped, 1)
 		return fmt.Errorf("event queue full")
 	}
 }
 
-// Start begins the batch export loop
+// Dropped is the number of events Emit refused because the queue was full.
+func (ole *OpenLineageEmitter) Dropped() int64 {
+	return atomic.LoadInt64(&ole.dropped)
+}
+
+// Start begins the batch export loop.
 func (ole *OpenLineageEmitter) Start(ctx context.Context) {
+	ole.started.Store(true)
 	go ole.batchExportLoop(ctx)
 }
 
-// batchExportLoop accumulates events and flushes them periodically
+// batchExportLoop accumulates events and flushes them periodically. It exits when the event channel is
+// closed (Stop) or the context is done; either way the events it holds, and those still queued, are
+// flushed first.
 func (ole *OpenLineageEmitter) batchExportLoop(ctx context.Context) {
+	defer close(ole.stopped)
 	batch := make([]*OpenLineageEvent, 0, ole.batchSize)
 
 	for {
 		select {
-		case event := <-ole.eventCh:
+		case event, ok := <-ole.eventCh:
+			if !ok {
+				ole.flushRemaining(batch)
+				return
+			}
 			batch = append(batch, event)
 			if len(batch) >= ole.batchSize {
 				_ = ole.flushBatch(ctx, batch)
@@ -124,46 +173,56 @@ func (ole *OpenLineageEmitter) batchExportLoop(ctx context.Context) {
 			}
 
 		case <-ctx.Done():
-			if len(batch) > 0 {
-				_ = ole.flushBatch(context.Background(), batch)
-			}
+			ole.flushRemaining(batch)
 			return
 		}
+	}
+}
+
+// flushRemaining exports the held batch and every event still queued, in batches. It runs when the loop
+// exits, so an event that was accepted by Emit is exported or dead-lettered, not discarded.
+func (ole *OpenLineageEmitter) flushRemaining(batch []*OpenLineageEvent) {
+	for {
+		select {
+		case event, ok := <-ole.eventCh:
+			if ok {
+				batch = append(batch, event)
+				if len(batch) >= ole.batchSize {
+					_ = ole.flushBatch(context.Background(), batch)
+					batch = make([]*OpenLineageEvent, 0, ole.batchSize)
+				}
+				continue
+			}
+		default:
+		}
+		break
+	}
+	if len(batch) > 0 {
+		_ = ole.flushBatch(context.Background(), batch)
 	}
 }
 
 // flushBatch publishes accumulated events to Marquez
 // Routes permanently-failed events to dead-letter if configured (M1.7.4, R20)
 func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLineageEvent) error {
-	if len(events) == 0 {
-		return nil
-	}
-
-	// Marshal events to JSON
-	payload, err := json.Marshal(map[string]interface{}{
-		"events": events,
-	})
-	if err != nil {
-		// Malformed events are unrecoverable; route to dead-letter if configured
-		if ole.deadLetterCh != nil {
-			for _, evt := range events {
-				select {
-				case ole.deadLetterCh <- evt:
-				default:
-					// Dead-letter channel is full; log and continue
-					fmt.Printf("[WARN] dead-letter queue full, dropping failed event\n")
-				}
-			}
-		}
-		return fmt.Errorf("failed to marshal events: %w", err)
-	}
-
-	// POST to Marquez with retries
+	// Marquez takes one OpenLineage event per POST to /api/v1/lineage (a batch envelope is refused with 422),
+	// so each event is sent on its own. An event that cannot be sent is dead-lettered alone; the others in
+	// the batch are still sent.
 	url := fmt.Sprintf("%s/api/v1/lineage", ole.marquezURL)
-	err = ole.postWithRetry(ctx, url, payload)
-	if err != nil && ole.deadLetterCh != nil {
-		// Permanent export failure; route events to dead-letter for analysis (M1.7.4, R20)
-		for _, evt := range events {
+	var firstErr error
+	for _, evt := range events {
+		payload, err := json.Marshal(evt)
+		if err == nil {
+			err = ole.postWithRetry(ctx, url, payload)
+		}
+		if err == nil {
+			continue
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+		// Permanent failure for this event: route it to dead-letter for analysis (M1.7.4, R20)
+		if ole.deadLetterCh != nil {
 			select {
 			case ole.deadLetterCh <- evt:
 			default:
@@ -171,7 +230,7 @@ func (ole *OpenLineageEmitter) flushBatch(ctx context.Context, events []*OpenLin
 			}
 		}
 	}
-	return err
+	return firstErr
 }
 
 // postWithRetry posts to Marquez with retry logic
@@ -226,23 +285,26 @@ func (ole *OpenLineageEmitter) postWithRetry(ctx context.Context, url string, pa
 	return lastErr
 }
 
-// Stop gracefully shuts down the emitter
+// Stop shuts the emitter down: Emit refuses from now on, queued events are exported, and Stop returns when
+// the export has finished or ctx is done. Calling Stop more than once is safe.
 func (ole *OpenLineageEmitter) Stop(ctx context.Context) error {
-	ole.flushTicker.Stop()
-	close(ole.eventCh)
+	ole.mu.Lock()
+	if ole.closed {
+		ole.mu.Unlock()
+	} else {
+		ole.closed = true
+		ole.flushTicker.Stop()
+		close(ole.eventCh)
+		ole.mu.Unlock()
+	}
 
-	// Wait for remaining events to be flushed
-	// (batchExportLoop will exit when eventCh is closed and empty)
-	done := make(chan struct{})
-	go func() {
-		for range ole.eventCh {
-			// Drain remaining events
-		}
-		close(done)
-	}()
-
+	if !ole.started.Load() {
+		// No loop to flush: export what is queued here.
+		ole.flushRemaining(nil)
+		return nil
+	}
 	select {
-	case <-done:
+	case <-ole.stopped:
 		return nil
 	case <-ctx.Done():
 		return fmt.Errorf("shutdown timeout: %w", ctx.Err())
