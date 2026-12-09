@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -83,11 +84,38 @@ func fnInvoiceJSON(number string) string {
 //     names the module that ran;
 //   - a pin moved while a slow message is in flight: that message finishes on the old module, no
 //     message is lost or duplicated, and a message after the rebuild runs the new module.
+//
+// isolatedDSN gives this test its own schema on the test server. The daemon loads every route in the
+// database it is pointed at, so routes other packages write to the shared database would reach this
+// daemon, and this test's daemon would see them.
+func isolatedDSN(t *testing.T, base string) string {
+	t.Helper()
+	admin, err := sql.Open("postgres", base)
+	if err != nil {
+		t.Fatalf("open admin: %v", err)
+	}
+	t.Cleanup(func() { admin.Close() })
+	schema := fmt.Sprintf("fnroute_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(`CREATE SCHEMA ` + schema); err != nil {
+		t.Fatalf("create schema: %v", err)
+	}
+	t.Cleanup(func() { _, _ = admin.Exec(`DROP SCHEMA ` + schema + ` CASCADE`) })
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatalf("parse DIM_TEST_DATABASE_URL: %v", err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
 func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
-	dsn := os.Getenv("DIM_TEST_DATABASE_URL")
-	if dsn == "" {
+	base := os.Getenv("DIM_TEST_DATABASE_URL")
+	if base == "" {
 		t.Skip("DIM_TEST_DATABASE_URL not set: function route test skipped")
 	}
+	dsn := isolatedDSN(t, base)
 	ctx := context.Background()
 	st, err := pgstore.Open(ctx, dsn)
 	if err != nil {
