@@ -23,14 +23,31 @@ func TestAMQPSourceBasic(t *testing.T) {
 	queueName := "test-queue-" + time.Now().Format("20060102150405")
 	const exchange = "test-exchange"
 
-	// The sink declares the exchange, so it must exist before the source binds its queue
-	// to it. The source and sink must share the exchange, or the broker returns the
-	// published message as unroutable.
+	// The source binds its queue to the exchange, so the exchange must exist first. The sink
+	// connects and declares it on first write, not at construction, so declare it here with the
+	// sink's settings (topic, durable). The source and sink must share the exchange, or the broker
+	// returns the published message as unroutable.
 	sink, err := NewAMQPSink(url, exchange)
 	if err != nil {
 		t.Skipf("AMQP broker not available: %v", err)
 	}
 	defer sink.Close()
+
+	declConn, err := amqp.Dial(url)
+	if err != nil {
+		t.Skipf("AMQP broker not available: %v", err)
+	}
+	declCh, err := declConn.Channel()
+	if err != nil {
+		declConn.Close()
+		t.Fatalf("open channel to declare exchange: %v", err)
+	}
+	if err := declCh.ExchangeDeclare(exchange, "topic", true, false, false, false, nil); err != nil {
+		declConn.Close()
+		t.Fatalf("declare exchange: %v", err)
+	}
+	declCh.Close()
+	declConn.Close()
 
 	outChan := engine.NewChannel("amqp-test", 10)
 	source, err := NewAMQPSourceWithConfig(SourceConfig{
