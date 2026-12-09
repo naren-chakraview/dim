@@ -37,10 +37,8 @@ except Exception:
 
 send() {
   local host="$1" order="$2"
-  # X-Route names the route. Without it, a single-route message carries no route name, and OpenLineage
-  # has no route to attribute the run to.
   curl -s --max-time 5 -o /dev/null -w "%{http_code}" -X POST "http://${host}/ingest" \
-    -H "Content-Type: application/json" -H "X-Route: process-orders" \
+    -H "Content-Type: application/json" \
     -d "{\"order_id\": \"${order}\", \"customer\": \"OpenLineage check\", \"amount\": 10.00}"
 }
 
