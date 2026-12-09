@@ -151,14 +151,12 @@ func (r *MessageRouter) routeMessages(i int) {
 func (r *MessageRouter) forward(i int, msg *engine.Message) {
 	targets := r.targets(i, msg)
 	for _, routeName := range targets {
-		out := msg
-		if len(targets) > 1 {
-			// Each route gets its own copy, so one route's steps cannot change another's.
-			cp := *msg
-			cp.Metadata.Route = routeName
-			out = &cp
-		}
-		r.deliver(routeName, out)
+		// Each route gets its own copy, so one route's steps cannot change another's. The copy also
+		// names the route, even when it is the only target: a run is attributed to the route named on
+		// the message, so an unnamed message would produce no OpenLineage run (#210).
+		cp := *msg
+		cp.Metadata.Route = routeName
+		r.deliver(routeName, &cp)
 	}
 }
 

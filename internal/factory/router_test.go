@@ -82,3 +82,32 @@ func TestRouterAddRouteRefusesUnknownSourceAndDuplicates(t *testing.T) {
 		t.Fatal("route was registered twice")
 	}
 }
+
+// A message with no route name, sent to a route that is its only target, arrives with that route named.
+// OpenLineage attributes a run to the route named on the message, so an unnamed message gets no run (#210).
+func TestSingleTargetMessageCarriesItsRouteName(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in := engine.NewChannel("test-in", 10)
+	ex := engine.NewExecutorWithWorkers("orders", engine.NewChannel("orders-in", 10), engine.NewChannel("orders-out", 10), nil, nil, nil, 1)
+	gm := engine.NewGenerationManager("orders", ex, "v", 3)
+	r := NewSourceRouter([]RouterInput{{Ch: in, Source: "in", HonorMessageRoute: true}},
+		map[string]*engine.GenerationManager{"orders": gm}, "orders")
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer r.Stop()
+
+	if err := in.Send(ctx, engine.NewMessage(map[string]interface{}{"order_id": "x1"}, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	recvCtx, recvCancel := context.WithTimeout(ctx, 3*time.Second)
+	defer recvCancel()
+	got, err := gm.GetActiveInputChannel().Recv(recvCtx)
+	if err != nil {
+		t.Fatalf("no message reached the route: %v", err)
+	}
+	if got.Metadata.Route != "orders" {
+		t.Fatalf("message route = %q, want %q", got.Metadata.Route, "orders")
+	}
+}
