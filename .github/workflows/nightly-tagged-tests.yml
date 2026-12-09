@@ -1,0 +1,92 @@
+name: Nightly Tagged and Live Tests
+
+# The tests behind the integration and e2e build tags, and the live tests that need a running service, do not
+# run on pull requests. This job runs them every night on master, and on demand, against the services they need.
+# A failure here means a change on master broke something the PR gate does not reach.
+on:
+  schedule:
+    - cron: '17 3 * * *'   # 03:17 UTC daily
+  workflow_dispatch:
+
+jobs:
+  tagged-and-live-tests:
+    name: Tagged and live tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.26.11'
+
+      - name: Start the e2e services (Kafka, PostgreSQL, LocalStack, RabbitMQ)
+        run: |
+          cd deploy
+          docker compose -f docker-compose.e2e.yml -p dim-e2e up -d
+
+          wait_for() {
+            for i in $(seq 1 60); do
+              if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$1" 2>/dev/null; then
+                echo "✓ port $1 is open"; return 0
+              fi
+              sleep 2
+            done
+            echo "✗ port $1 did not open"; docker compose -f docker-compose.e2e.yml -p dim-e2e ps; exit 1
+          }
+          wait_for 9092   # Kafka
+          wait_for 5433   # PostgreSQL (published on 5433 by docker-compose.e2e.yml)
+          wait_for 4566   # LocalStack
+          wait_for 5672   # RabbitMQ
+
+      - name: Start Marquez (PostgreSQL and API only)
+        run: |
+          cd deploy
+          # Only these two services: the file's RabbitMQ would clash with the one started above.
+          docker compose -f docker-compose.marquez.yml -p dim-marquez up -d postgres marquez
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/api/v1/namespaces || true)
+            if [ "$code" = "200" ]; then echo "✓ Marquez API is up"; exit 0; fi
+            sleep 3
+          done
+          echo "✗ Marquez API did not answer"
+          docker logs dim-marquez-api | tail -50
+          exit 1
+
+      - name: Vet with the tags
+        run: go vet -tags "integration e2e" ./...
+
+      - name: Run the tagged and live tests with the race detector
+        env:
+          # The e2e compose file's PostgreSQL credentials, as the e2e workflow already uses them.
+          DIM_TEST_DATABASE_URL: postgres://dim_test:test_password@127.0.0.1:5433/dim_e2e?sslmode=disable
+          DIM_LIVE_SINKS: '1'
+          DIM_LIVE_MARQUEZ: http://localhost:5000
+          DIM_LIVE_LOCALSTACK: http://localhost:4566
+          DIM_TEST_AMQP_URL: amqp://guest:guest@localhost:5672/
+          AWS_ACCESS_KEY_ID: test          # LocalStack accepts any credentials
+          AWS_SECRET_ACCESS_KEY: test
+          AWS_DEFAULT_REGION: us-east-1
+        run: go test -tags "integration e2e" -race ./... -count=1 -timeout 45m -v > tagged-tests.log 2>&1
+
+      - name: Show skipped live tests
+        # A live test that skips looks like a pass. List what skipped so a silent gap is visible.
+        if: always()
+        run: grep -E "^\s*--- SKIP" tagged-tests.log || echo "no skips"
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tagged-tests-log
+          path: tagged-tests.log
+          retention-days: 14
+
+      - name: Stop services
+        if: always()
+        run: |
+          cd deploy
+          docker compose -f docker-compose.marquez.yml -p dim-marquez down -v || true
+          docker compose -f docker-compose.e2e.yml -p dim-e2e down -v || true
