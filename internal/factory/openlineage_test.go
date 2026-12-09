@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -240,6 +243,48 @@ func TestSchemaFieldsFromContract(t *testing.T) {
 	}
 }
 
+// R8 through the router: a delivered message's body and header values never appear in any event, even on a
+// route with a contract, where the schema facet is built. Field names may appear; values may not.
+func TestMessageValuesNeverReachAnEvent(t *testing.T) {
+	const bodyValue = "PAN-4111-DISTINCT-BODY-7d3f"
+	const headerValue = "TOKEN-DISTINCT-HEADER-9a1c"
+
+	m := newMarquezMock(t)
+	r := newTestRouter(t)
+	spec := olRouteSpec(m.srv.URL, "orders-db")
+	spec.Contracts = []config.ContractSpec{{Schema: map[string]interface{}{
+		"properties": map[string]interface{}{"card": map[string]interface{}{"type": "string"}},
+	}}}
+	r.configure("ingest", spec)
+
+	msg := &engine.Message{
+		Headers:  map[string]interface{}{"X-Token": headerValue},
+		Body:     map[string]interface{}{"card": bodyValue},
+		Metadata: engine.Metadata{Route: "ingest", CorrelationID: "corr-content"},
+	}
+	if err := r.hook("orders-db")(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	r.shutdown()
+
+	events := m.snapshot()
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events))
+	}
+	raw, err := json.Marshal(events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{bodyValue, headerValue} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("event contains message value %q: %s", secret, raw)
+		}
+	}
+	if !strings.Contains(string(raw), `"card"`) {
+		t.Fatal("event does not carry the schema field name; the schema facet was not built, so this check proves little")
+	}
+}
+
 // A message whose write fails is not delivered, so it produces no OpenLineage event (R4). The control
 // case runs the same path with a write that succeeds, so the zero above cannot come from a broken harness.
 func TestUndeliveredMessageProducesNoEvent(t *testing.T) {
@@ -265,5 +310,106 @@ func TestUndeliveredMessageProducesNoEvent(t *testing.T) {
 				t.Fatalf("events = %d, want %d", n, tc.wantEvent)
 			}
 		})
+	}
+}
+
+// R11 through the router: with no dead-letter sink, a failing export is dropped and the route keeps delivering.
+func TestFailedExportDoesNotStopDeliveryWithoutDeadLetter(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close() // a closed endpoint: every export fails
+
+	r := newTestRouter(t)
+	r.configure("ingest", olRouteSpec(url, "orders-db"))
+
+	var written int
+	sink := &channelSink{name: "orders-db", in: engine.NewChannel("closed", 1), onDelivered: r.hook("orders-db"),
+		write: func(context.Context, *engine.Message) error { written++; return nil }}
+	for i := 0; i < 3; i++ {
+		sink.deliver(context.Background(), deliveredMsg("ingest", fmt.Sprintf("corr-closed-%d", i), ""))
+	}
+	r.shutdown()
+
+	if written != 3 {
+		t.Fatalf("written = %d, want 3: a failing export stopped delivery", written)
+	}
+}
+
+// R9: an export endpoint that never answers does not hold back delivery. Every message is written, and the
+// writes finish within a fixed bound, with OpenLineage on and off.
+func TestNonRespondingExportDoesNotDelayDelivery(t *testing.T) {
+	const n = 200
+	const bound = 2 * time.Second
+
+	run := func(t *testing.T, withExport bool) time.Duration {
+		release := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			<-release // never answers until the test ends
+		}))
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { close(release) }) // runs before srv.Close, so the handler can return
+
+		r := newTestRouter(t)
+		if withExport {
+			r.configure("ingest", olRouteSpec(srv.URL, "orders-db"))
+		}
+		var written int
+		var onDelivered func(context.Context, *engine.Message) error
+		if withExport {
+			onDelivered = r.hook("orders-db")
+		}
+		sink := &channelSink{name: "orders-db", in: engine.NewChannel("slow", 1), onDelivered: onDelivered,
+			write: func(context.Context, *engine.Message) error { written++; return nil }}
+
+		start := time.Now()
+		for i := 0; i < n; i++ {
+			sink.deliver(context.Background(), deliveredMsg("ingest", fmt.Sprintf("corr-%d", i), ""))
+		}
+		elapsed := time.Since(start)
+		if written != n {
+			t.Fatalf("written = %d, want %d", written, n)
+		}
+		return elapsed
+	}
+
+	base := run(t, false)
+	with := run(t, true)
+	if with > bound {
+		t.Fatalf("delivery with a non-responding export took %v, want under %v (without export: %v)", with, bound, base)
+	}
+}
+
+// R13: the job namespace follows DIMD_INSTANCE_ID, so two instances of the same route can be told apart.
+// Unset, the namespace is the documented default.
+func TestJobNamespaceFollowsInstanceID(t *testing.T) {
+	export := func(t *testing.T, instanceID string, set bool) string {
+		if set {
+			t.Setenv(InstanceIDEnv, instanceID)
+		} else {
+			t.Setenv(InstanceIDEnv, "")
+			os.Unsetenv(InstanceIDEnv)
+		}
+		m := newMarquezMock(t)
+		r := newTestRouter(t) // reads DIMD_INSTANCE_ID when it is created
+		r.configure("ingest", olRouteSpec(m.srv.URL, "orders-db"))
+		_ = r.hook("orders-db")(context.Background(), deliveredMsg("ingest", "corr-ns", ""))
+		r.shutdown()
+		events := m.snapshot()
+		if len(events) != 1 || events[0].Job == nil {
+			t.Fatalf("events = %d, want 1 with a job", len(events))
+		}
+		return events[0].Job.Namespace
+	}
+
+	a := export(t, "orders-eu-1", true)
+	b := export(t, "orders-us-1", true)
+	if a != "orders-eu-1" || b != "orders-us-1" {
+		t.Fatalf("namespaces = %q, %q; want the instance IDs", a, b)
+	}
+	if a == b {
+		t.Fatal("two instances produced the same namespace; they cannot be told apart")
+	}
+	if d := export(t, "", false); d != defaultOpenLineageNamespace {
+		t.Fatalf("unset namespace = %q, want %q", d, defaultOpenLineageNamespace)
 	}
 }
