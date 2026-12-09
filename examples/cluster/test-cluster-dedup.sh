@@ -72,7 +72,7 @@ OUTPUT_1="$(dirname "$0")/output-1/orders.jsonl"
 OUTPUT_2="$(dirname "$0")/output-2/orders.jsonl"
 
 if [ -f "$OUTPUT_1" ]; then
-    COUNT_1=$(grep -c "$ORDER_ID" "$OUTPUT_1" 2>/dev/null || echo "0")
+    COUNT_1=$(grep -c "$ORDER_ID" "$OUTPUT_1" 2>/dev/null || true)  # grep -c prints 0 itself; || true keeps set -e from exiting
     echo -e "  Instance 1 output: ${GREEN}✓${NC} ($COUNT_1 matching orders)"
 else
     COUNT_1="0"
@@ -80,7 +80,7 @@ else
 fi
 
 if [ -f "$OUTPUT_2" ]; then
-    COUNT_2=$(grep -c "$ORDER_ID" "$OUTPUT_2" 2>/dev/null || echo "0")
+    COUNT_2=$(grep -c "$ORDER_ID" "$OUTPUT_2" 2>/dev/null || true)  # grep -c prints 0 itself; || true keeps set -e from exiting
     echo -e "  Instance 2 output: ${GREEN}✓${NC} ($COUNT_2 matching orders)"
 else
     COUNT_2="0"

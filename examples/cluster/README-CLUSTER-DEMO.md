@@ -30,10 +30,6 @@ bash test-cluster-dedup.sh
 
 Expected output: `✓ SUCCESS: Order was processed ONLY ONCE`
 
-> **Known failure:** the dedup test currently reports the order processed twice. The route steps are not
-> given the cluster dedup store, so instances do not deduplicate each other. Tracked in
-> [#209](https://github.com/naren-chakraview/dim/issues/209).
-
 ### 4. Check OpenLineage export
 ```bash
 bash test-cluster-openlineage.sh
@@ -59,7 +55,7 @@ Result: Message processed exactly once, coordinated across instances.
 - `docker-compose.cluster.yml` — Orchestrates 2 instances + PostgreSQL
 - `routes-cluster.yaml` — Route config with idempotent dedup step
 - `init-cluster-db.sql` — PostgreSQL schema for dedup + lineage
-- `test-cluster-dedup.sh` — Automated test showing dedup working (currently failing, see #209)
+- `test-cluster-dedup.sh` — Automated test showing dedup working
 - `marquez.yml` — Marquez config, pointed at the cluster's `marquez-db` service
 - `test-cluster-openlineage.sh` — Checks that each instance exports its own OpenLineage runs
 
