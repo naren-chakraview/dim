@@ -1,39 +1,40 @@
 -- Initialize PostgreSQL schema for dim cluster coordination
 -- Tables for deduplication and lineage tracking across instances
 
--- Deduplication table: tracks message IDs across cluster
+-- Deduplication table: one row per dedup key. This is the schema internal/cluster/dedup.go reads and writes.
 CREATE TABLE IF NOT EXISTS dedup_store (
     id SERIAL PRIMARY KEY,
-    message_id TEXT NOT NULL UNIQUE,
-    message_hash TEXT NOT NULL,
-    processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    processed_by TEXT NOT NULL,  -- Instance that processed it
-    route_name TEXT,
-    ttl_expires_at TIMESTAMP
+    dedup_key VARCHAR(255) UNIQUE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_dedup_message_id ON dedup_store(message_id);
-CREATE INDEX IF NOT EXISTS idx_dedup_ttl ON dedup_store(ttl_expires_at);
+CREATE INDEX IF NOT EXISTS idx_dedup_key ON dedup_store(dedup_key);
+CREATE INDEX IF NOT EXISTS idx_expires_at ON dedup_store(expires_at);
 
--- Lineage table: unified audit trail across all instances
+-- Lineage table: cluster-wide message lineage (replaces per-instance SQLite)
 CREATE TABLE IF NOT EXISTS lineage_records (
-    id SERIAL PRIMARY KEY,
-    correlation_id TEXT NOT NULL,
-    message_id TEXT,
-    route_name TEXT NOT NULL,
-    step_name TEXT,
-    action TEXT,  -- ingested, processed, routed, sink_write, error
-    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    instance_id TEXT NOT NULL,  -- Which instance processed this
-    status TEXT,  -- success, error, filtered
-    error_message TEXT,
-    metadata JSONB
+    id VARCHAR(36) PRIMARY KEY,
+    route_name VARCHAR(255) NOT NULL,
+    subject_id VARCHAR(255),
+    message_body TEXT,
+    message_headers TEXT,
+    metadata TEXT,
+    route_version VARCHAR(50),
+    contract_version VARCHAR(50),
+    principal VARCHAR(255),
+    retention_policy VARCHAR(100),
+    instance_id VARCHAR(50) NOT NULL,  -- Which instance processed this
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP,
+    expires_at TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_lineage_correlation ON lineage_records(correlation_id);
+CREATE INDEX IF NOT EXISTS idx_lineage_subject ON lineage_records(subject_id);
 CREATE INDEX IF NOT EXISTS idx_lineage_route ON lineage_records(route_name);
 CREATE INDEX IF NOT EXISTS idx_lineage_instance ON lineage_records(instance_id);
-CREATE INDEX IF NOT EXISTS idx_lineage_timestamp ON lineage_records(timestamp);
+CREATE INDEX IF NOT EXISTS idx_lineage_expires ON lineage_records(expires_at);
+
 
 -- Log entries for monitoring cluster health
 CREATE TABLE IF NOT EXISTS cluster_events (
