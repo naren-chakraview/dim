@@ -66,14 +66,21 @@ jobs:
           done
 
           echo "Waiting for PostgreSQL to be ready..."
+          pg_ready=0
           for i in {1..30}; do
-            if timeout 2 bash -c "echo > /dev/tcp/localhost/5432" 2>/dev/null; then
+            # docker-compose.e2e.yml publishes PostgreSQL on 127.0.0.1:5433
+            if timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/5433" 2>/dev/null; then
               echo "✓ PostgreSQL is ready"
+              pg_ready=1
               break
             fi
             echo "  Attempt $i/30..."
             sleep 2
           done
+          if [ "$pg_ready" != 1 ]; then
+            echo "✗ PostgreSQL did not open 127.0.0.1:5433"
+            exit 1
+          fi
 
           echo "Waiting for LocalStack to be ready..."
           for i in {1..30}; do
@@ -138,7 +145,6 @@ jobs:
         run: go test -v -tags=e2e -timeout 5m ./cmd/dimd/...
         env:
           KAFKA_BROKERS: localhost:9092
-          DATABASE_URL: postgres://dim_test:test_password@localhost:5432/dim_e2e?sslmode=disable
           S3_ENDPOINT: http://localhost:4566
           S3_ACCESS_KEY: test
           S3_SECRET_KEY: test
