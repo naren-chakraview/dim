@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -265,5 +266,27 @@ func TestUndeliveredMessageProducesNoEvent(t *testing.T) {
 				t.Fatalf("events = %d, want %d", n, tc.wantEvent)
 			}
 		})
+	}
+}
+
+// R11 through the router: with no dead-letter sink, a failing export is dropped and the route keeps delivering.
+func TestFailedExportDoesNotStopDeliveryWithoutDeadLetter(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close() // a closed endpoint: every export fails
+
+	r := newTestRouter(t)
+	r.configure("ingest", olRouteSpec(url, "orders-db"))
+
+	var written int
+	sink := &channelSink{name: "orders-db", in: engine.NewChannel("closed", 1), onDelivered: r.hook("orders-db"),
+		write: func(context.Context, *engine.Message) error { written++; return nil }}
+	for i := 0; i < 3; i++ {
+		sink.deliver(context.Background(), deliveredMsg("ingest", fmt.Sprintf("corr-closed-%d", i), ""))
+	}
+	r.shutdown()
+
+	if written != 3 {
+		t.Fatalf("written = %d, want 3: a failing export stopped delivery", written)
 	}
 }

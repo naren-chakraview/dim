@@ -3,7 +3,13 @@
 package lineage
 
 import (
+	"bytes"
 	"context"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,21 +58,38 @@ func TestOpenLineageDeadLetterOnExportFailure(t *testing.T) {
 
 // TestOpenLineageDeadLetterNilChannel verifies emitter works with nil dead-letter channel
 func TestOpenLineageDeadLetterNilChannel(t *testing.T) {
-	ole := NewOpenLineageEmitterWithDeadLetter("http://localhost:5000", 10, 5000, nil)
+	// A closed port, not localhost:5000: where a Marquez is running, that port would accept the events, and the
+	// test would then check nothing.
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close()
 
-	event := &OpenLineageEvent{
-		EventType: "COMPLETE",
-		EventTime: time.Now().UTC().Format(time.RFC3339),
-		Producer:  "test",
-		Run:       &Run{RunID: "run1"},
-		Job:       &Job{Namespace: "ns", Name: "job1"},
+	ole := NewOpenLineageEmitterWithDeadLetter(url, 10, 5000, nil)
+
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
+
+	events := []*OpenLineageEvent{
+		{EventType: "COMPLETE", EventTime: time.Now().UTC().Format(time.RFC3339), Producer: "test",
+			Run: &Run{RunID: "run-a"}, Job: &Job{Namespace: "ns", Name: "job1"}},
+		{EventType: "FAIL", EventTime: time.Now().UTC().Format(time.RFC3339), Producer: "test",
+			Run: &Run{RunID: "run-b"}, Job: &Job{Namespace: "ns", Name: "job1"}},
+	}
+	if err := ole.flushBatch(context.Background(), events); err == nil {
+		t.Fatal("flushBatch returned no error for a closed endpoint")
 	}
 
-	ctx := context.Background()
-	err := ole.flushBatch(ctx, []*OpenLineageEvent{event})
-
-	// Error expected due to failed connection, but should not crash with nil DLQ
-	_ = err
+	// R11: one line per failed event, so the failing export is visible without a dead-letter sink.
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("log lines = %d, want 2 (one per event):\n%s", len(lines), logs.String())
+	}
+	for i, id := range []string{"run-a", "run-b"} {
+		if !strings.Contains(lines[i], "[ERROR] openlineage") || !strings.Contains(lines[i], id) {
+			t.Fatalf("line %d does not name run %s: %s", i, id, lines[i])
+		}
+	}
 }
 
 // TestOpenLineageDeadLetterBufferFull verifies behavior when dead-letter queue is full (M1.7.4, R20)
