@@ -223,8 +223,8 @@ func buildRouteSteps(ctx context.Context, name string, spec config.RouteSpec, fn
 			return nil, nil, fmt.Errorf("failed to load contracts for route %q: %w", name, err)
 		}
 	}
-	// dedupStore is nil for single-instance mode
-	built, names, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, nil, fns, spec.Domain)
+	// The dedup store is nil for single-instance mode.
+	built, names, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, dedupStoreFrom(ctx), fns, spec.Domain)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to build steps for route %q: %w", name, err)
 	}

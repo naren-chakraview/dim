@@ -132,5 +132,10 @@ func runDaemon(configPath string) error {
 		log.Printf("[DEBUG] cluster mode not configured (single-instance mode)")
 	}
 
-	return daemon.Serve(configPath, cfg)
+	// The cluster's dedup store, if this instance is clustered, goes to the route steps.
+	var dedup cluster.DedupStore
+	if clusterInstance != nil {
+		dedup = clusterInstance.DedupStore
+	}
+	return daemon.ServeWithDedup(configPath, cfg, dedup)
 }

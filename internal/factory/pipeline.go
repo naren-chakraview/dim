@@ -212,8 +212,8 @@ func BuildSingleRoutePipelineWithTracing(ctx context.Context, cfg *config.RouteC
 		}
 	}
 
-	// Build steps from route config (dedupStore is nil for single-instance mode)
-	stepsInstances, stepNames, err := steps.BuildStepsFromSpec(routeSpec.Steps, contractStore, routeName, nil)
+	// Build steps from route config. The dedup store is nil for single-instance mode.
+	stepsInstances, stepNames, err := steps.BuildStepsFromSpec(routeSpec.Steps, contractStore, routeName, dedupStoreFrom(ctx))
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to build steps: %w", err)
 	}

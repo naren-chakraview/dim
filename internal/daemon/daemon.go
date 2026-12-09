@@ -17,6 +17,7 @@ import (
 	"time"
 
 	restsrc "github.com/naren-chakraview/dim/internal/adapters/rest"
+	"github.com/naren-chakraview/dim/internal/cluster"
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/factory"
@@ -77,6 +78,12 @@ const viewerRingSize = 100
 // Serve runs cfg until SIGINT or SIGTERM: observability, the Tier 1 viewer, the
 // routes, and hot reload from configPath on SIGHUP.
 func Serve(configPath string, cfg *config.RouteConfig) error {
+	return ServeWithDedup(configPath, cfg, nil)
+}
+
+// ServeWithDedup is Serve for an instance in a cluster: route steps deduplicate across instances
+// through dedup. A nil dedup means a single instance.
+func ServeWithDedup(configPath string, cfg *config.RouteConfig, dedup cluster.DedupStore) error {
 	var store *pgstore.Store
 	if dsn := os.Getenv(DatabaseURLEnv); dsn != "" {
 		st, err := pgstore.Open(context.Background(), dsn)
@@ -146,6 +153,7 @@ func Serve(configPath string, cfg *config.RouteConfig) error {
 		Viewer:     viewerSrv,
 		Store:      store,
 		Ops:        checker,
+		Dedup:      dedup,
 	})
 
 	if metricsServer != nil {
@@ -182,6 +190,8 @@ type Options struct {
 	Store *pgstore.Store
 	// Ops, if set, is told when shutdown begins, so readiness fails while accepted work drains.
 	Ops *ops.Checker
+	// Dedup, if set, is the cluster dedup store: route steps deduplicate across instances through it.
+	Dedup cluster.DedupStore
 }
 
 // shutdownDrainTimeout bounds how long shutdown waits for accepted messages to be written.
@@ -247,6 +257,7 @@ func Run(opts Options) error {
 		}
 	}
 
+	ctx = factory.WithDedupStore(ctx, opts.Dedup)
 	pipe, err := factory.BuildRuntimePipeline(ctx, opts.Config, opts.Tracing, opts.Tenants)
 	if err != nil {
 		return fmt.Errorf("failed to build pipeline: %w", err)
