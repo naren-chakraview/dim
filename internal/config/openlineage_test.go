@@ -40,7 +40,7 @@ func TestOpenLineageRefusals(t *testing.T) {
 		"zero batch_size":              {[]string{"enabled: true", "marquez_url: http://localhost:5000", "batch_size: 0"}, "batch_size must be at least 1"},
 		"zero flush_interval_ms":       {[]string{"enabled: true", "marquez_url: http://localhost:5000", "flush_interval_ms: 0"}, "flush_interval_ms must be at least 1"},
 		"unknown key inside the block": {[]string{"enabled: true", "marquez_url: http://localhost:5000", "namespace: x"}, `openlineage: unknown key "namespace"`},
-		"block that is not a mapping":  {[]string{"true"}, "failed to parse resolved YAML"},
+		"block that is not a mapping":  {[]string{"true"}, "openlineage must be a mapping of settings"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -50,6 +50,10 @@ func TestOpenLineageRefusals(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want it to contain %q", err, tc.want)
+			}
+			// Every refusal names the route, so the operator knows which one to fix.
+			if !strings.Contains(err.Error(), `route "r"`) {
+				t.Fatalf("error = %v, want it to name route \"r\"", err)
 			}
 		})
 	}

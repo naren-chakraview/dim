@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -138,7 +139,8 @@ func TestKafkaAdapterRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	testTopic := "e2e-test-messages"
+	// A topic of this run's own: the test reads from offset 0, so an earlier message on a shared topic would be read instead.
+	testTopic := fmt.Sprintf("e2e-test-messages-%d", time.Now().UnixNano())
 	testMessage := []byte(`{"order_id": "test-123", "amount": 99.99}`)
 
 	// Step 1: Verify broker connectivity by fetching metadata
@@ -157,28 +159,21 @@ func TestKafkaAdapterRoundTrip(t *testing.T) {
 	}
 	conn.Close()
 
-	// Step 2: Wait for topic to exist (kafka-init may still be running)
-	// Poll for up to 10 seconds for the topic to be created
-	topicFound := false
-	for attempt := 0; attempt < 20; attempt++ {
-		conn, err := kafka.Dial("tcp", "localhost:9092")
-		if err != nil {
-			time.Sleep(500 * time.Millisecond)
-			continue
-		}
-		partitions, err := conn.ReadPartitions(testTopic)
-		conn.Close()
-		if err == nil && len(partitions) > 0 {
-			topicFound = true
-			break
-		}
-		time.Sleep(500 * time.Millisecond)
+	// Step 2: Create the test topic. kafka-init also creates it, but the broker does not
+	// make a topic that kafka-init created usable from this client until something creates
+	// it through the client (see #195). Creating it here matches the live sink tests; an
+	// existing topic is fine.
+	client := &kafka.Client{Addr: kafka.TCP("localhost:9092")}
+	created, err := client.CreateTopics(ctx, &kafka.CreateTopicsRequest{Topics: []kafka.TopicConfig{
+		{Topic: testTopic, NumPartitions: 1, ReplicationFactor: 1},
+	}})
+	if err != nil {
+		t.Fatalf("create topic %q: %v", testTopic, err)
 	}
-	if !topicFound {
-		t.Fatalf("topic %q was not created by kafka-init service", testTopic)
+	if e := created.Errors[testTopic]; e != nil && !errors.Is(e, kafka.TopicAlreadyExists) {
+		t.Fatalf("create topic %q: %v", testTopic, e)
 	}
 
-	// Step 3: Produce a test message with retry
 	writer := &kafka.Writer{
 		Addr:     kafka.TCP("localhost:9092"),
 		Topic:    testTopic,

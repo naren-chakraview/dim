@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -279,5 +280,33 @@ func TestMessageValuesNeverReachAnEvent(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"card"`) {
 		t.Fatal("event does not carry the schema field name; the schema facet was not built, so this check proves little")
+	}
+}
+
+// A message whose write fails is not delivered, so it produces no OpenLineage event (R4). The control
+// case runs the same path with a write that succeeds, so the zero above cannot come from a broken harness.
+func TestUndeliveredMessageProducesNoEvent(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		write     func(context.Context, *engine.Message) error
+		wantEvent int
+	}{
+		{"write fails", func(context.Context, *engine.Message) error { return errors.New("sink down") }, 0},
+		{"write succeeds", func(context.Context, *engine.Message) error { return nil }, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newMarquezMock(t)
+			r := newTestRouter(t)
+			r.configure("ingest", olRouteSpec(m.srv.URL, "orders-db"))
+
+			in := engine.NewChannel("undelivered", 1)
+			sink := &channelSink{name: "orders-db", in: in, write: tc.write, onDelivered: r.hook("orders-db")}
+			sink.deliver(context.Background(), deliveredMsg("ingest", "corr-undelivered", ""))
+			r.shutdown()
+
+			if n := len(m.snapshot()); n != tc.wantEvent {
+				t.Fatalf("events = %d, want %d", n, tc.wantEvent)
+			}
+		})
 	}
 }
