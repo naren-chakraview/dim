@@ -30,6 +30,22 @@ bash test-cluster-dedup.sh
 
 Expected output: `✓ SUCCESS: Order was processed ONLY ONCE`
 
+> **Known failure:** the dedup test currently reports the order processed twice. The route steps are not
+> given the cluster dedup store, so instances do not deduplicate each other. Tracked in
+> [#209](https://github.com/naren-chakraview/dim/issues/209).
+
+### 4. Check OpenLineage export
+```bash
+bash test-cluster-openlineage.sh
+```
+
+Each instance exports its own run events to Marquez under its own namespace (`instance-1`, `instance-2`).
+The script sends one order to each instance and waits for a `process-orders` run in each namespace.
+Marquez's API is on host port 5001 (set `MARQUEZ_URL` to change it). The cluster compose file does not run the Marquez UI.
+
+The orders are sent with `X-Route: process-orders`. Without that header, OpenLineage does not export the run
+([#210](https://github.com/naren-chakraview/dim/issues/210)).
+
 ## How It Works
 
 **Message arrives at Instance 1** → Checks PostgreSQL dedup table → Not found → Process and store
@@ -43,7 +59,9 @@ Result: Message processed exactly once, coordinated across instances.
 - `docker-compose.cluster.yml` — Orchestrates 2 instances + PostgreSQL
 - `routes-cluster.yaml` — Route config with idempotent dedup step
 - `init-cluster-db.sql` — PostgreSQL schema for dedup + lineage
-- `test-cluster-dedup.sh` — Automated test showing dedup working
+- `test-cluster-dedup.sh` — Automated test showing dedup working (currently failing, see #209)
+- `marquez.yml` — Marquez config, pointed at the cluster's `marquez-db` service
+- `test-cluster-openlineage.sh` — Checks that each instance exports its own OpenLineage runs
 
 ## Cleanup
 

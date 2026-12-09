@@ -22,6 +22,39 @@ services:
     networks:
       - dim-cluster
 
+  # Marquez database (OpenLineage events land here through the Marquez API)
+  marquez-db:
+    image: postgres:14-alpine
+    container_name: dim-cluster-marquez-db
+    environment:
+      POSTGRES_DB: marquez
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marquez -d marquez"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    networks:
+      - dim-cluster
+
+  # Marquez: receives the instances' OpenLineage events. Its API is on host port 5001 (5000 is often taken).
+  marquez:
+    image: marquezproject/marquez:0.45.0
+    container_name: dim-cluster-marquez
+    environment:
+      MARQUEZ_PORT: 5000
+    volumes:
+      # The image's config points at a host named postgres; here that name is the cluster's own database.
+      - ./marquez.yml:/usr/src/app/marquez.dev.yml:ro
+    ports:
+      - "5001:5000"
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+    networks:
+      - dim-cluster
+
   # First dimd instance (cluster-aware)
   dimd-1:
     build:
@@ -31,7 +64,7 @@ services:
     environment:
       DIMD_CLUSTER_HOSTS: "dimd-1:8080,dimd-2:8080"
       DIMD_INSTANCE_ID: "instance-1"
-      DIMD_DEDUP_DSN: "postgres://dim:dim_password@postgres:5432/dim_cluster"
+      DIMD_DEDUP_DSN: "postgres://dim:dim_password@postgres:5432/dim_cluster?sslmode=disable"
     ports:
       - "8080:8080"
       - "8081:8081"
@@ -41,7 +74,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: dimd start /etc/dim/routes.yaml
+      marquez:
+        condition: service_started
+    command: start /etc/dim/routes.yaml
     networks:
       - dim-cluster
 
@@ -54,7 +89,7 @@ services:
     environment:
       DIMD_CLUSTER_HOSTS: "dimd-1:8080,dimd-2:8080"
       DIMD_INSTANCE_ID: "instance-2"
-      DIMD_DEDUP_DSN: "postgres://dim:dim_password@postgres:5432/dim_cluster"
+      DIMD_DEDUP_DSN: "postgres://dim:dim_password@postgres:5432/dim_cluster?sslmode=disable"
     ports:
       - "8082:8080"
       - "8083:8081"
@@ -64,7 +99,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: dimd start /etc/dim/routes.yaml
+      marquez:
+        condition: service_started
+    command: start /etc/dim/routes.yaml
     networks:
       - dim-cluster
 

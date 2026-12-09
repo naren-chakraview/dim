@@ -68,8 +68,8 @@ echo ""
 echo -e "${BLUE}Step 3: Checking output files...${NC}"
 echo ""
 
-OUTPUT_1="/tmp/dim/output/output-1/orders.jsonl"
-OUTPUT_2="/tmp/dim/output/output-2/orders.jsonl"
+OUTPUT_1="$(dirname "$0")/output-1/orders.jsonl"
+OUTPUT_2="$(dirname "$0")/output-2/orders.jsonl"
 
 if [ -f "$OUTPUT_1" ]; then
     COUNT_1=$(grep -c "$ORDER_ID" "$OUTPUT_1" 2>/dev/null || echo "0")

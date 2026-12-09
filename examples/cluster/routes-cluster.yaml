@@ -42,16 +42,23 @@ routes:
       - translate:
           expr: |
             {
-              order_id: body.order_id,
-              customer: body.customer,
-              amount: body.amount,
-              received_at: $now(),
-              processed_by: $env('DIMD_INSTANCE_ID', 'unknown'),
-              lineage_enabled: true
+              "order_id": body.order_id,
+              "customer": body.customer,
+              "amount": body.amount,
+              "received_at": $now(),
+              "lineage_enabled": true
             }
 
     # Lineage: All instances write to shared PostgreSQL backend
     retention_policy: "30d"
+
+    # OpenLineage: each instance exports its own run events to Marquez. The job namespace is the
+    # instance's DIMD_INSTANCE_ID, so the two instances' events are told apart (see test-cluster-openlineage.sh).
+    openlineage:
+      enabled: true
+      marquez_url: http://marquez:5000
+      batch_size: 1
+      flush_interval_ms: 100
 
     sinks:
       - output
