@@ -108,6 +108,12 @@ func TestFailedExportIsRetriedNotDropped(t *testing.T) {
 	if n := up.successes(); n != 1 {
 		t.Fatalf("successful exports = %d, want 1 after the retry", n)
 	}
+	// The reaper records the export after the upload returns, so the upload count can change before
+	// the store does. Wait for the record rather than reading it at that instant.
+	waitFor(t, 5*time.Second, func() bool {
+		done, _ := s.IsPurgeExported(ctx, "p2")
+		return done
+	})
 	if done, _ := s.IsPurgeExported(ctx, "p2"); !done {
 		t.Error("the export succeeded but the store does not record it")
 	}
