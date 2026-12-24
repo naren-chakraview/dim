@@ -20,7 +20,77 @@ own semantic layer.
 - US businesses first, so QuickBooks Online templates come before Xero in each milestone.
 - Money stays integer minor units.
 
-**Order:** M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs alongside all of them.
+**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
+alongside them.
+
+## How this plan works
+
+1. Work on the milestone the owner names, on a branch named `m11.N-short-name`, one pull request per
+   milestone. Work that is not in a milestone goes into "Plan changes" first, with the owner's
+   agreement.
+2. Do every task; tick each as it lands. Leave the acceptance boxes unticked: a fresh session verifies
+   them with the `verify-milestone` skill and ticks only those it proved. Its review goes in
+   `design/reviews/YYYY-MM-DD-M11.N.md`.
+3. Fill in the milestone's **Outcome**: the date, the pull request, the commits, what changed from the
+   plan and why, and anything left over. Left-over work goes into a later milestone, never silently
+   dropped.
+4. A milestone merges only when the ready gate passes for it (from M11.0 on) and its review says Ready.
+   Reviews follow `REVIEW.md`.
+5. Stop at the end of the milestone.
+
+---
+
+### M11.0 The ready gate, and verification in CI
+
+**Origin:** the owner adopted the harness's development process for dim on 2026-12-24, because the
+harness depends on it. The harness built the same gate in its phase 17; the lessons from verifying it
+are written into the criteria below.
+
+**Scope:** a Go program at `scripts/ready/` (run as `go run ./scripts/ready`, so no new language or
+tool is needed) that gives one verdict: READY only when every expected check ran and passed. "Nothing
+failed" is not enough, because a test that was skipped, or a package whose tests never ran, also does
+not fail.
+
+- **Checks:** `go build ./...`, `go vet ./...`, `go test -race -json ./...`, and the route checks CI
+  already runs (`scripts/validate-routes.sh`, `scripts/test-routes.sh`,
+  `scripts/check-mandatory-fragments.sh`, `scripts/verify-manifest.sh`). `govulncheck` and the
+  cross-compile stay CI-only.
+- **Reading the test results** from `go test -json`: any failed test or package is a problem; any
+  skipped test is a problem unless it is in the skip list; any package with test files that reports no
+  test run, or fails to build, is "never ran".
+- **The skip list**, `scripts/ready/may-skip.txt`: one line per allowed skip, giving the test, the
+  reason, and either the service it needs (AMQP, Kafka, Apicurio, LocalStack, a live vendor) or the
+  GitHub issue that tracks it. Adding a line is a high-tier change (`REVIEW.md`). The five skips marked
+  `TODO` today (expression `>` parsing, JSONata lambdas, split and aggregate correlation, `$root` in
+  output expressions, the Kafka integration test) are each either fixed or given an issue and a line,
+  and the Outcome says which.
+- **Services:** Postgres is required (a skip because Postgres is missing is never allowed). Other
+  brokers are optional locally, by the skip list, and run in the E2E workflow.
+- **`-milestone M11.N`:** also requires the newest `design/reviews/*-M11.N.md` to say
+  `**Verdict:** Ready` and name a commit with `**Verified at:**`, and that nothing that changes
+  behavior has changed since that commit: `cmd/`, `internal/`, `pkg/`, `schemas/`, `templates/`,
+  `domains/`, `examples/`, `deploy/`, `scripts/`, `go.mod`, `go.sum`, `REVIEW.md`, `CLAUDE.md`,
+  `.claude/`, `.github/`, `.githooks/`. A test file deleted or renamed since the verified commit also
+  counts as changed. An unknown commit counts as changed.
+- **CI:** the `Build & Test` job runs the gate, with Postgres as a service, after its existing gates.
+  On a pull request whose branch is named `m11.N-...`, it runs with `-milestone M11.N`. The owner then
+  makes that job a required check on `master` with a GitHub ruleset.
+- **Docs:** `CLAUDE.md`, `DEVELOPMENT.md` and `CONTRIBUTING.md` say how to run the gate.
+
+**Acceptance criteria:**
+- [ ] On a clean checkout with Postgres, the gate prints READY and exits 0.
+- [ ] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
+      `go vet` finding, a skip not in the list, a package whose tests don't compile, a failing route
+      check, and Postgres not running.
+- [ ] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
+      review with no commit, a behavior file changed after the verified commit, a test file deleted
+      after it, and an unknown commit.
+- [ ] The gate's own logic (reading test results, the skip list, the review rules) has unit tests, and
+      switching each rule off makes at least one of them fail.
+- [ ] Every line in the skip list names a service or an issue; none is a bare test name.
+- [ ] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
+
+**Outcome.** (to fill in)
 
 ---
 
@@ -124,3 +194,10 @@ statement entries (reconciliation). Each gets its own design note before it beco
 
 - **M10.3, a home for meanings.** Decided 2026-12-24 in the harness (ADR 0016, CX-8): meanings live in
   the harness's semantic layer. dim builds no `TermStore` and no `term` impact target.
+
+## Plan changes
+
+| Date | Change | Reason |
+| --- | --- | --- |
+| 2026-12-24 | Phase 11 written, M10.3 retired. | The harness's semantic layer needs AP records and filtered reads from dim; meanings stay in the harness (its ADR 0016). |
+| 2026-12-24 | M11.0 added: the ready gate and independent verification of each milestone, with `REVIEW.md`, `CLAUDE.md` and the `verify-milestone` skill. | The owner wants the harness's rigor in dim, which the harness depends on. |

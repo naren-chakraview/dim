@@ -1,5 +1,7 @@
 # Code Review Workflow (R12)
 
+> **Superseded 2026-12-24 by `REVIEW.md`**, which fits a single owner working with coding agents: an independent verification of each milestone by a fresh session, a four-part bar for what blocks a merge, and risk tiers by path. This file is kept as history.
+
 This document re-establishes the PR-based, risk-tiered human review workflow for Phase 1 and beyond. Based on phase-0-implementation-plan.md's §6, adapted for Phase 1 scope.
 
 ## Policy
