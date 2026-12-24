@@ -1,0 +1,157 @@
+# Canonical records for accounts payable, and EN 16931 alignment
+
+**Status:** Design, for review
+**Date:** 2026-12-24
+**Asked for by:** the chakraview automation harness (requirements SL-1 to SL-14, ADR 0016 in the harness repo)
+
+## Summary
+
+dim's canonical schemas cover the receivables side only: `invoice.v1`, `payment.v1` and `customer.v1`.
+The harness's accounts payable workflows and its business overview need the payables side too. This
+note adds `bill.v1`, `bill_payment.v1`, `vendor.v1` and `account.v1`, and moves `Invoice` to
+`invoice.v2`, so that both documents line up with EN 16931, the European semantic model of an
+invoice, and carry the account and class of each line.
+
+dim's job stays the shape of records. What an account or a status *means* (that an account of type
+"Accounts Payable" holds money owed to suppliers, say) is the harness's semantic layer, not dim's.
+dim passes the source app's own account types through unchanged, so the harness can map them.
+
+## Why EN 16931
+
+EN 16931-1:2017 defines the core elements of an electronic invoice, each with a business-term id
+(BT-n) and business groups (BG-n). Peppol BIS Billing 3.0 builds on it. It is the most widely used
+neutral definition of what an invoice and a credit note hold, and it describes a bill received just as
+well as an invoice sent: a bill is an invoice seen from the buyer's side.
+
+dim uses it in two ways:
+
+- **Field tags.** Each field that corresponds to a business term carries an `x-en16931` annotation
+  with the term's id, such as `"x-en16931": "BT-9"` on `due_date`. Fields with no counterpart (status,
+  source) carry none.
+- **Coverage.** Fields the model treats as core and that the harness needs are added: invoice type
+  (invoice or credit note), payment terms, order and contract references, and the buyer's accounting
+  reference on each line.
+
+The standard's text is CEN's copyright (a copy of EN 16931-1 can be obtained free from any CEN member).
+dim's schemas carry business-term ids and dim's own descriptions, not the standard's wording.
+
+dim does not adopt the full model. Seller and buyer tax ids, tax breakdown by category (BG-23),
+allowances and charges, and delivery details stay out until a workflow needs them.
+
+## Shared changes in v2 documents
+
+These apply to `invoice.v2` and to `bill.v1`, which is born with them.
+
+| Field | Type | EN 16931 | Notes |
+| --- | --- | --- | --- |
+| `type` | `"invoice"` or `"credit_note"` | BT-3 (380, 381) | Credit notes change every payables and receivables total, so they must be told apart. Amounts stay positive; `type` says which way they count |
+| `status` | adds `"partially_paid"` | none | Derived from amounts in templates: paid when amount due is 0, partially paid when something is paid and something is due |
+| `payment_terms` | string or null | BT-20 | As the app states them, such as "Net 30" |
+| `order_reference` | string or null | BT-13 | The purchase order the document is billed against |
+| `contract_reference` | string or null | BT-12 | The contract it is billed against |
+| `preceding_reference` | string or null | BT-25 | On a credit note, the invoice or bill it corrects |
+| `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to |
+| `lines[].class` | `{system, id, name}` or null | none | QuickBooks class or department; Xero tracking category |
+| `lines[].location` | `{system, id, name}` or null | none | QuickBooks location; Xero second tracking category |
+| `lines[].item` | `{system, id, name}` or null | BT-153 | The product or service, when the app has one |
+
+Existing fields gain tags: `number` BT-1, `issue_date` BT-2, `currency` BT-5, `due_date` BT-9,
+`subtotal_minor` BT-106, `tax_minor` BT-110, `total_minor` BT-112, `amount_paid_minor` BT-113,
+`amount_due_minor` BT-115, `lines[].description` BT-154, `lines[].quantity` BT-129,
+`lines[].unit_amount_minor` BT-146, `lines[].amount_minor` BT-131.
+
+Money stays integer minor units, as in v1.
+
+`invoice.v2` is a new file, not an edit of `invoice.v1`: the schemas reject unknown properties, so
+adding fields breaks v1 validation. `invoice.v1` and its templates stay until no route names them.
+
+## New records
+
+### `bill.v1`
+
+The same shape as `invoice.v2`, with `vendor` in place of `customer`. The harness's accounts payable
+rule for spending limits across bills (its ADR 0017) reads `order_reference` and `contract_reference`.
+
+Required: `source`, `type`, `number`, `status`, `issue_date`, `currency`, `vendor`, `lines`,
+`subtotal_minor`, `tax_minor`, `total_minor`, `amount_paid_minor`, `amount_due_minor`.
+
+`number` is the vendor's invoice number (BT-1 on their invoice). Apps often allow it to be empty on a
+bill; the template then uses the app's own id, and the description says so.
+
+### `bill_payment.v1`
+
+Money paid to a vendor, the counterpart of `payment.v1`. Fields: `source`, `status` (same values as
+`payment.v1`), `date`, `currency`, `amount_minor`, `vendor`, `method` (string or null, as the app
+states it), `from_account` (`{system, id, name}` or null: the bank or card account paid from), and
+`applied_to` (bills, each with `bill` `{system, id}` and `amount_minor`).
+
+A separate schema rather than a direction on `payment.v1`, because the parties differ (customer and
+vendor) and a payment's `applied_to` names invoices while this one names bills.
+
+### `vendor.v1`
+
+The counterpart of `customer.v1`: `source`, `name`, `email`, `phone`, plus `active` (boolean) and
+`default_payment_terms` (string or null). `email` and `phone` may be null, unlike `customer.v1`,
+because many vendors in small businesses' books have neither.
+
+### `account.v1`
+
+One entry in the chart of accounts. Fields: `source`, `name`, `number` (string or null), `active`,
+`currency` (string or null), `parent` (`{system, id}` or null, for sub-accounts), and `source_type` and
+`source_subtype`: the app's own classification, copied verbatim (QuickBooks `AccountType` and
+`AccountSubType`; Xero `Type` and `Class`).
+
+dim does not translate `source_type` into a common list. The harness keeps a per-connector mapping
+from these values to its standard concepts, and the owner corrects single accounts there. A common
+list inside dim would be a second, competing set of meanings.
+
+Balances are left out: they are figures the semantic layer computes or reads from reports, not part of
+the account's identity.
+
+### Classes and locations
+
+`lines[].class` and `lines[].location` reference the app's own ids and names. A canonical record for
+the lists themselves (`classification.v1`, with a `kind` of class, department, location or tracking
+category) comes with onboarding discovery in the harness, and is not needed for the first slice.
+
+## Templates
+
+Each new schema gets QuickBooks Online and Xero templates, with `testdata` input, golden and
+published files like the existing ones.
+
+| Canonical | QuickBooks Online | Xero |
+| --- | --- | --- |
+| `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class). `DepartmentRef` as location. `SalesTermRef` as payment terms. `LinkedTxn` of type `PurchaseOrder` as `order_reference` | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
+| `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to`; `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
+| `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
+| `account.v1` | `Account` | `Accounts` |
+| `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+
+The QuickBooks home-currency stub in the existing templates (a missing `CurrencyRef` maps to USD)
+applies to the new ones too, until the per-company currency lookup exists.
+
+## Order of work
+
+1. `bill.v1`, `vendor.v1`, `bill_payment.v1`, with QuickBooks templates. These unblock the harness's
+   accounts payable workflows and the overview's payables tiles on real customer data.
+2. `account.v1` and the line references (`account`, `class`, `location`) in `bill.v1`. These unblock
+   breakdowns by department and account, and the harness's account mapping.
+3. `invoice.v2` with credit notes, and the Xero templates for everything above.
+4. Later, as harness workflows need them: `classification.v1`, `product.v1` and stock levels,
+   `purchase_order.v1` (three-way reconciliation), and bank transactions shaped on ISO 20022
+   (`camt.053` statement entries) for reconciliation.
+
+## Testing
+
+- Each schema validates its golden files, and `dimctl validate` resolves each template's `canonical`.
+- Each template's golden test covers a credit note, a partly paid document, a line with no account,
+  and a document with an order reference.
+- A conformance test checks that every `x-en16931` value is a well-formed business-term id and that no
+  id appears twice in one schema.
+
+## Open questions
+
+1. Whether `bill.v1.number` should be required at all, given how often small businesses leave the
+   vendor's invoice number empty.
+2. Whether credit notes should be their own records (`credit_note.v1`) rather than a `type` on invoices
+   and bills. A `type` keeps one record for totals; separate records match how the apps store them.
