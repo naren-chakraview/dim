@@ -248,6 +248,8 @@ Additional acceptance criteria:
 
 ### M10.3 — A home for meanings
 
+**Retired 2026-12-24.** The harness decided meanings live in its own semantic layer (harness ADR 0016). See `design/phase-11-implementation-plan.md`, which picks up the records and reads the harness needs instead. The text below is kept as history.
+
 **Only needed if the harness's meaning/term registry ends up living inside dim** — hold this until the harness's own design settles where it lives. If it does land here, it's domain-scoped within one tenant's instance (no tenant dimension needed, since each dim already serves exactly one tenant):
 
 **Acceptance criteria:**
