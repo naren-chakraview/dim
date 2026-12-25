@@ -28,11 +28,6 @@ import (
 )
 
 const fnRoute = "fnroute"
-
-// routeWait bounds each wait for the function route. The slow module spins for a fixed time per
-// message, so a route on a small runner under -race needs far longer than a dev machine: CI took
-// about 30s to deliver the first warm-up message, which failed the old 30s budget.
-const routeWait = 150 * time.Second
 const fnName = "fnroute-total"
 
 // fnRouteYAML is a route that runs the pinned function and then a translate step, so the sink shows
@@ -226,14 +221,14 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	// The daemon may still be starting. Warm-up messages, each with its own number and not counted
 	// below, find out when the route accepts work; A1 is then posted exactly once.
 	warm := 0
-	waitFor(t, routeWait, "function route to accept work", func() bool {
+	waitFor(t, 30*time.Second, "function route to accept work", func() bool {
 		warm++
 		post(port, fnRoute, fnInvoiceJSON(fmt.Sprintf("W%d", warm)))
 		time.Sleep(100 * time.Millisecond)
 		return countContaining(outPath, `"number":"W`) > 0
 	})
 	post(port, fnRoute, fnInvoiceJSON("A1"))
-	waitFor(t, routeWait, "A1 to be delivered", func() bool { return delivered("A1") > 0 })
+	waitFor(t, 30*time.Second, "A1 to be delivered", func() bool { return delivered("A1") > 0 })
 	waitFor(t, 10*time.Second, "A1's record", func() bool { return recorded("A1") })
 	if got := recordHash("A1"); got != v1 {
 		t.Fatalf("A1 ran under %q, want v1 %q", got, v1)
@@ -256,7 +251,7 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 
 	// Phase C: post until a message runs on v2. That proves the rebuilt route took over.
 	var probeN int
-	waitFor(t, routeWait, "the rebuilt route to run v2", func() bool {
+	waitFor(t, 30*time.Second, "the rebuilt route to run v2", func() bool {
 		probeN++
 		n := fmt.Sprintf("C%d", probeN)
 		post(port, fnRoute, fnInvoiceJSON(n))
@@ -266,7 +261,7 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 
 	// Phase D: a message after the rebuild runs the new module.
 	post(port, fnRoute, fnInvoiceJSON("D1"))
-	waitFor(t, routeWait, "D1 to be delivered", func() bool { return delivered("D1") > 0 })
+	waitFor(t, 30*time.Second, "D1 to be delivered", func() bool { return delivered("D1") > 0 })
 	waitFor(t, 10*time.Second, "D1's record", func() bool { return recorded("D1") })
 	if got := recordHash("D1"); got != v2 {
 		t.Fatalf("D1 ran under %q, want v2 %q", got, v2)
@@ -278,7 +273,7 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 		all = append(all, fmt.Sprintf("C%d", i))
 	}
 	all = append(all, "D1")
-	waitFor(t, 3*routeWait, "every message to reach the sink", func() bool {
+	waitFor(t, 60*time.Second, "every message to reach the sink", func() bool {
 		for _, n := range all {
 			if delivered(n) != 1 {
 				return false
