@@ -17,3 +17,5 @@ any change: `design/phase-11-implementation-plan.md`.
 - A choice that is hard to reverse or changes the design gets an ADR in `docs/decisions/`.
 - dim holds the shape of records, never their business meaning: that is the harness's semantic layer.
 - `go build ./...`, `go vet ./...` and `go test -race ./...` pass before a pull request.
+- The ready gate passes before a pull request: `DIM_TEST_DATABASE_URL=<postgres url> go run ./scripts/ready`
+  (Postgres must be running; a skip must be listed in `scripts/ready/may-skip.txt`). See `DEVELOPMENT.md`.

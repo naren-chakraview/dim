@@ -34,6 +34,23 @@ jobs:
     runs-on: ubuntu-latest
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    # The ready gate (scripts/ready) needs Postgres: the live Postgres tests must run, not skip.
+    env:
+      DIM_TEST_DATABASE_URL: postgres://dim_test:test_password@127.0.0.1:5432/dim_test?sslmode=disable
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: dim_test
+          POSTGRES_USER: dim_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dim_test -d dim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,6 +138,21 @@ jobs:
           GOOS=darwin GOARCH=amd64 go build -o /tmp/dimctl-darwin-amd64 ./cmd/dimctl
           GOOS=darwin GOARCH=arm64 go build -o /tmp/dimctl-darwin-arm64 ./cmd/dimctl
           GOOS=windows GOARCH=amd64 go build -o /tmp/dimctl-windows-amd64.exe ./cmd/dimctl
+
+      # MERGE GATE 12: The ready gate. READY needs every expected check to run and pass, and skips only
+      # from scripts/ready/may-skip.txt. On a pull request whose branch is named m11.N-... it also checks
+      # that milestone's review (see REVIEW.md and CLAUDE.md).
+      - name: Ready gate
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [[ "$HEAD_REF" =~ ^m([0-9]+\.[0-9]+)- ]]; then
+            args="-milestone M${BASH_REMATCH[1]}"
+          fi
+          echo "ready gate args: ${args:-none}"
+          go run ./scripts/ready $args
 
       - name: Upload build artifacts
         if: |

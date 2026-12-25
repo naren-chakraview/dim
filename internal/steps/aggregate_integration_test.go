@@ -10,7 +10,7 @@ import (
 
 // TestAggregatorIntegration verifies end-to-end aggregation with lineage (M2.1.3)
 func TestAggregatorIntegration(t *testing.T) {
-	t.Skip("TODO: JSONata library issue - lambda expressions ($ -> ...) not supported by blues/jsonata-go")
+	t.Skip("known failure: '$ ->' lambdas are not supported by blues/jsonata-go, see issue 224")
 	spec := &AggregateSpec{
 		CorrelationKey:     "order_id",
 		CompletionStrategy: "count",
