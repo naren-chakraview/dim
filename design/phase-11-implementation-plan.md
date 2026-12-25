@@ -1,0 +1,203 @@
+# Phase 11 Implementation Plan: Accounts Payable Records and Reads for the Semantic Layer
+
+**Date:** 2026-12-24
+**Origin:** the chakraview automation harness's semantic layer (harness ADR 0016, requirements SL-1 to
+SL-14, `docs/architecture/semantic-layer.md`). Designs: `design/canonical-ap-records.md` and
+`design/records-read-api.md`.
+
+**Relationship to Phases 6-10:** continues from them. M7.4 delivered the receivables schemas and
+templates (`invoice.v1`, `payment.v1`, `customer.v1` for QuickBooks Online, Xero and Stripe); this
+phase delivers the payables side M7.4 named but did not build. M8.6's read tools (`list_records`,
+`get_record`, `get_lineage`) stay as they are; M11.4 adds filtered and grouped reads beside them.
+M10.3 ("a home for meanings") is retired: the harness decided on 2026-12-24 that meanings live in its
+own semantic layer.
+
+**Decisions carried in, not re-litigated here:**
+- dim owns the shape of records; the harness owns what they mean. dim copies an app's account types
+  verbatim and never maps them to a common list.
+- Documents line up with EN 16931 through business-term tags (`x-en16931`), not by adopting the whole
+  model. The repo carries business-term ids and dim's own descriptions, never the standard's text.
+- US businesses first, so QuickBooks Online templates come before Xero in each milestone.
+- Money stays integer minor units.
+
+**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
+alongside them.
+
+## How this plan works
+
+1. Work on the milestone the owner names, on a branch named `m11.N-short-name`, one pull request per
+   milestone. Work that is not in a milestone goes into "Plan changes" first, with the owner's
+   agreement.
+2. Do every task; tick each as it lands. Leave the acceptance boxes unticked: a fresh session verifies
+   them with the `verify-milestone` skill and ticks only those it proved. Its review goes in
+   `design/reviews/YYYY-MM-DD-M11.N.md`.
+3. Fill in the milestone's **Outcome**: the date, the pull request, the commits, what changed from the
+   plan and why, and anything left over. Left-over work goes into a later milestone, never silently
+   dropped.
+4. A milestone merges only when the ready gate passes for it (from M11.0 on) and its review says Ready.
+   Reviews follow `REVIEW.md`.
+5. Stop at the end of the milestone.
+
+---
+
+### M11.0 The ready gate, and verification in CI
+
+**Origin:** the owner adopted the harness's development process for dim on 2026-12-24, because the
+harness depends on it. The harness built the same gate in its phase 17; the lessons from verifying it
+are written into the criteria below.
+
+**Scope:** a Go program at `scripts/ready/` (run as `go run ./scripts/ready`, so no new language or
+tool is needed) that gives one verdict: READY only when every expected check ran and passed. "Nothing
+failed" is not enough, because a test that was skipped, or a package whose tests never ran, also does
+not fail.
+
+- **Checks:** `go build ./...`, `go vet ./...`, `go test -race -json ./...`, and the route checks CI
+  already runs (`scripts/validate-routes.sh`, `scripts/test-routes.sh`,
+  `scripts/check-mandatory-fragments.sh`, `scripts/verify-manifest.sh`). `govulncheck` and the
+  cross-compile stay CI-only.
+- **Reading the test results** from `go test -json`: any failed test or package is a problem; any
+  skipped test is a problem unless it is in the skip list; any package with test files that reports no
+  test run, or fails to build, is "never ran".
+- **The skip list**, `scripts/ready/may-skip.txt`: one line per allowed skip, giving the test, the
+  reason, and either the service it needs (AMQP, Kafka, Apicurio, LocalStack, a live vendor) or the
+  GitHub issue that tracks it. Adding a line is a high-tier change (`REVIEW.md`). The five skips marked
+  `TODO` today (expression `>` parsing, JSONata lambdas, split and aggregate correlation, `$root` in
+  output expressions, the Kafka integration test) are each either fixed or given an issue and a line,
+  and the Outcome says which.
+- **Services:** Postgres is required (a skip because Postgres is missing is never allowed). Other
+  brokers are optional locally, by the skip list, and run in the E2E workflow.
+- **`-milestone M11.N`:** also requires the newest `design/reviews/*-M11.N.md` to say
+  `**Verdict:** Ready` and name a commit with `**Verified at:**`, and that nothing that changes
+  behavior has changed since that commit: `cmd/`, `internal/`, `pkg/`, `schemas/`, `templates/`,
+  `domains/`, `examples/`, `deploy/`, `scripts/`, `go.mod`, `go.sum`, `REVIEW.md`, `CLAUDE.md`,
+  `.claude/`, `.github/`, `.githooks/`. A test file deleted or renamed since the verified commit also
+  counts as changed. An unknown commit counts as changed.
+- **CI:** the `Build & Test` job runs the gate, with Postgres as a service, after its existing gates.
+  On a pull request whose branch is named `m11.N-...`, it runs with `-milestone M11.N`. The owner then
+  makes that job a required check on `master` with a GitHub ruleset.
+- **Docs:** `CLAUDE.md`, `DEVELOPMENT.md` and `CONTRIBUTING.md` say how to run the gate.
+
+**Acceptance criteria:**
+- [ ] On a clean checkout with Postgres, the gate prints READY and exits 0.
+- [ ] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
+      `go vet` finding, a skip not in the list, a package whose tests don't compile, a failing route
+      check, and Postgres not running.
+- [ ] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
+      review with no commit, a behavior file changed after the verified commit, a test file deleted
+      after it, and an unknown commit.
+- [ ] The gate's own logic (reading test results, the skip list, the review rules) has unit tests, and
+      switching each rule off makes at least one of them fail.
+- [ ] Every line in the skip list names a service or an issue; none is a bare test name.
+- [ ] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
+
+**Outcome.** (to fill in)
+
+---
+
+### M11.1 Bills, vendors and bill payments (QuickBooks Online)
+
+**Scope:** `schemas/canonical/bill.v1.schema.json`, `vendor.v1.schema.json` and
+`bill_payment.v1.schema.json`, as specified in `design/canonical-ap-records.md`, including
+`type` (invoice or credit note), `partially_paid`, `payment_terms`, `order_reference`,
+`contract_reference`, `preceding_reference` and the `x-en16931` tags. QuickBooks Online templates for
+`Bill` and `VendorCredit`, `Vendor` and `BillPayment`, with `testdata` input, golden and published
+files. Line `account`, `class`, `location` and `item` are in the schema from the start, but may be
+null in this milestone's templates.
+
+**Acceptance criteria:**
+- Each template's golden test covers a bill, a vendor credit, a partly paid bill, a bill with a
+  purchase order (`LinkedTxn`) and a bill with no vendor invoice number.
+- Every mapped record passes its canonical contract, and `dimctl validate` resolves each template's
+  `canonical`.
+- A bill payment against two bills produces one `bill_payment.v1` with two `applied_to` entries whose
+  amounts sum to the payment.
+
+---
+
+### M11.2 Chart of accounts and line references (QuickBooks Online)
+
+**Depends on:** M11.1.
+
+**Scope:** `schemas/canonical/account.v1.schema.json` with `source_type` and `source_subtype` copied
+verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account` template. The
+`bill.v1` template fills `lines[].account` and `lines[].class` from `AccountBasedExpenseLineDetail` and
+`ItemBasedExpenseLineDetail`, `lines[].item` from `ItemRef`, and `lines[].location` from the header's
+`DepartmentRef`.
+
+**Acceptance criteria:**
+- Golden tests include a sub-account, an inactive account, and an account whose type has no subtype.
+- A test proves the template passes `AccountType` and `AccountSubType` through unchanged, including a
+  value dim has never seen before.
+- Bill golden files include lines with an account and class, an item line, and a line with neither.
+
+---
+
+### M11.3 Invoice v2, credit notes and Xero
+
+**Depends on:** M11.1 and M11.2.
+
+**Scope:** `invoice.v2.schema.json`, with the same shared changes as `bill.v1`. QuickBooks Online
+`invoice.v2` template including `CreditMemo`. Xero templates for `bill.v1` (`ACCPAY` and
+`ACCPAYCREDIT`), `bill_payment.v1`, `vendor.v1` (`IsSupplier`), `account.v1` and `invoice.v2`
+(`ACCRECCREDIT`), with tracking categories as class and location. `invoice.v1` and its templates stay
+until no route names them.
+
+**Acceptance criteria:**
+- A test proves a QuickBooks bill and a Xero bill for the same business facts produce the same
+  `bill.v1`, as M7.4 did for invoices.
+- Credit notes map to `type: credit_note` with positive amounts and `preceding_reference` where the
+  app links one.
+- Existing `invoice.v1` routes and tests are unchanged.
+
+---
+
+### M11.4 Records read API: filter, group and sum
+
+**Depends on:** M8.6 and at least one canonical record kept by a route (true today).
+
+**Scope:** `aggregate_records` and `query_records` on the management API, MCP and A2A, as specified in
+`design/records-read-api.md`: the fixed vocabulary of operators and measures, canonical field paths
+checked against the schema before any SQL is built, line-level grouping, as-of time and lineage on
+every response, row and time limits with `truncated`, and `as_of` refused until dim keeps history.
+
+**Acceptance criteria:**
+- Both operations need `records:read`; a call without it is refused before the database is consulted.
+- An unknown field, or a sum over a non-number, is an error naming the field.
+- A property test shows `aggregate_records` equals filtering and summing `query_records` pages in
+  memory, over generated `bill.v1` records.
+- Field paths reach SQL only as fixed JSON path expressions with parameters; a test with a hostile
+  field name is refused at validation.
+- The conformance test against the official MCP client SDK (M8.6) covers both operations.
+
+---
+
+### M11.5 EN 16931 tag conformance
+
+**Scope:** a test over every canonical schema: each `x-en16931` value is a well-formed business-term or
+business-group id (`BT-n` or `BG-n`), no id appears twice in one schema, and the tags on `bill.v1` and
+`invoice.v2` agree for the fields they share.
+
+**Acceptance criteria:**
+- The test runs in CI and fails on a malformed or duplicated tag.
+- `docs/schemas` lists each canonical record with its fields and tags, generated from the schemas.
+
+---
+
+## Later, as harness workflows need them
+
+`classification.v1` (the lists of classes, departments, locations and tracking categories, for the
+harness's onboarding discovery), `product.v1` and stock levels (the overview's stock tiles),
+`purchase_order.v1` (three-way reconciliation), and bank transactions shaped on ISO 20022 `camt.053`
+statement entries (reconciliation). Each gets its own design note before it becomes a milestone.
+
+## Retired
+
+- **M10.3, a home for meanings.** Decided 2026-12-24 in the harness (ADR 0016, CX-8): meanings live in
+  the harness's semantic layer. dim builds no `TermStore` and no `term` impact target.
+
+## Plan changes
+
+| Date | Change | Reason |
+| --- | --- | --- |
+| 2026-12-24 | Phase 11 written, M10.3 retired. | The harness's semantic layer needs AP records and filtered reads from dim; meanings stay in the harness (its ADR 0016). |
+| 2026-12-24 | M11.0 added: the ready gate and independent verification of each milestone, with `REVIEW.md`, `CLAUDE.md` and the `verify-milestone` skill. | The owner wants the harness's rigor in dim, which the harness depends on. |
