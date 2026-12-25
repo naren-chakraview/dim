@@ -20,7 +20,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
 
       - name: Start the e2e services (Kafka, PostgreSQL, LocalStack, RabbitMQ)
         run: |
