@@ -42,7 +42,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
 
       # MERGE GATE 1: Full build must succeed
       - name: Build all packages
@@ -144,7 +144,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
 
       - name: Check the docs
         run: go test -count=1 ./internal/docscheck/
