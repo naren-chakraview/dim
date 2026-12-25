@@ -78,19 +78,54 @@ not fail.
 - **Docs:** `CLAUDE.md`, `DEVELOPMENT.md` and `CONTRIBUTING.md` say how to run the gate.
 
 **Acceptance criteria:**
-- [ ] On a clean checkout with Postgres, the gate prints READY and exits 0.
-- [ ] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
+- [x] On a clean checkout with Postgres, the gate prints READY and exits 0.
+- [x] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
       `go vet` finding, a skip not in the list, a package whose tests don't compile, a failing route
       check, and Postgres not running.
-- [ ] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
+- [x] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
       review with no commit, a behavior file changed after the verified commit, a test file deleted
       after it, and an unknown commit.
-- [ ] The gate's own logic (reading test results, the skip list, the review rules) has unit tests, and
-      switching each rule off makes at least one of them fail.
-- [ ] Every line in the skip list names a service or an issue; none is a bare test name.
-- [ ] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
+- [x] Each rule listed under "Rules under test" has a test that fails when it is switched off. Known
+      untested rules are listed; that list need not be complete.
+- [x] Every line in the skip list names a service or an issue; none is a bare test name.
+- [x] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
 
-**Outcome.** (to fill in)
+**Outcome.** Built 2026-12-24. Pull request #231 (branch `m11.0-ready-gate`, from master at 6d84577). Commits, in order: a0a5bba (the gate, CI step, docs, skip changes), ee46500 (the first Outcome and Plan changes), c6cdaa6 and 94cc463 (a wider-wait attempt, reverted), 9b5ba6f (temporary diagnostics), 06f64a5 (the deadline fix that CI needed), de41645 (the gate step runs even when an earlier gate fails), and then this Outcome. Acceptance boxes are left for a fresh session with `verify-milestone`. No review file was written: the M11.0 gate correctly reports NOT READY until one exists.
+
+*What was built:* `scripts/ready/` (`go run ./scripts/ready`, `-milestone M11.N`), `scripts/ready/may-skip.txt`, the gate step and a Postgres service in the Build & Test job of `ci.yml`, and the run instructions in CLAUDE.md, DEVELOPMENT.md and CONTRIBUTING.md. Unit tests cover the rules, the git queries (against a temporary repository), and the gate's wiring: `runGate` runs against a fake environment. The first verification found gaps, which are fixed: each rule in the review and result logic, and each wiring entry, was switched off in turn and a test failed. The gate runs through a fake environment in its tests, so each check's wiring and each verdict input is covered too. The real environment's methods are tested against temporary modules and a temporary repository, and the route-script list is pinned by a literal copy in the tests.
+
+*Verified:* on a fresh clone of the branch with Postgres 16, the gate prints READY (1692 tests passed, 28 allowed skips, 44 packages expected). It prints NOT READY, each with its own reason, for a failing test, a `go vet` finding, a test package that does not compile, an unlisted skip, a tampered route manifest, and Postgres unreachable. With `-milestone M11.0` on that clone it prints NOT READY for no review file, a review that says Not ready, a review with no commit, an unknown commit, a behavior change since the verified commit (committed and uncommitted), and a deleted test file, and READY when the review says Ready and nothing changed. The READY case used a temporary review file in the clone, not a committed one. In CI the gate ran on the pull request with the same checks passing; its only problem was the missing M11.0 review.
+
+*The five TODO skips, one by one:*
+- `TestSplitEmptyArray` (`split_test.go`): **fixed.** Unskipped; it passes as written.
+- `TestJSONataLibrarySpike` (`expr`): **narrowed.** Its parent skip is gone. Nine of ten subtests now run and pass. The `function call - length` subtest stays skipped, issue #228, because `$length` does not match its signature in blues/jsonata-go.
+- `'>'` parsing (`TestSplitWithNestedArrays`, `TestSplitComplexExpression`): **issue #224**, with `TestAggregatorIntegration` (JSONata `$ ->` lambdas, same cause). Unskipped, they fail with "the symbol '>' cannot be used as a prefix operator". That is the expression engine, so it is out of M11.0.
+- Split and aggregate correlation (`TestSplitThenAggregateRoundTrip`): **issue #226.** Fails with "correlation_key evaluation failed: no results found". May share a cause with #225.
+- `$root` in output expressions (`TestSplitIntegration`): **issue #225.** Fails with `got <nil>` for `$root.body.order_id`.
+- Kafka integration test (`TestKafkaSourceBasic`, `//go:build integration`): **issue #229, with a may-skip line.** Not run by the default gate. The test uses topic `test-topic`, which the e2e compose stack does not create (auto-create is off; `kafka-init` creates only `e2e-test-messages`). Related to closed #195. Not run against a broker. Removing the skip would probably turn the nightly red.
+
+The plan says five TODO skips. The code has nine TODO-marked skip messages across six files. The other found here: `TestSplitWithOutputTransform` (#227, output fields missing, not one of the five). The stale `TestSplitEmptyArray` was the fourth. All remaining skips are listed.
+
+*Other existing skips:* 88 skip events in the baseline. About 60 are Postgres-gated, and they now run (never skip) because the gate and CI run Postgres. The rest are in may-skip.txt with a service or an issue. `cmd/dimctl` `TestRunCommandEndToEnd` has no service and no TODO, so it gets issue #230.
+
+*A live test that CI exposed.* With Postgres in the Build & Test job, `TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange` (`internal/daemon/function_route_live_test.go`) ran in CI for the first time and failed on every run. The cause was not the wait. Each warm-up message was accepted (202) and then ended on the error path with "call exceeded its deadline", because the slow fixture spins for longer than the production default of 2 seconds under `-race` on a CI runner. The fix sets `DIM_FUNCTION_DEADLINE_MS` to 60 seconds for that test, as it already sets its port. **A reviewer should read this change**: REVIEW.md counts a loosened test as high-tier. The assertions and the fixture are unchanged. Widening the waits was tried first and reverted, because it did not help. Reproduced locally on 2 CPUs; the fixed test passes there in 10 seconds.
+
+*Changed from the plan, and why:*
+- **Benchmark-only packages.** A package is expected to report test results only if its test files declare a `Test`, `Example` or `Fuzz` function. `examples/bench` has only benchmarks and would otherwise be "never ran" forever. A test file that does not parse still counts as expected.
+- **`-milestone` branch names.** The gate takes the milestone from any `m<N>.<M>-...` branch, not only `m11.N-...`. A later phase's pull request would otherwise skip the milestone check without a message.
+- **Behavior check against the working tree.** "Changed since the verified commit" compares the working tree, with untracked files, not only commits. An uncommitted edit after the review would otherwise pass.
+- **Gate step runs with `if: always()`.** It sits after the other gates, so an earlier failure would otherwise stop it from running on the pull request.
+- **No task checkboxes.** The M11.0 section has no task list, only acceptance criteria, so nothing was ticked.
+
+*Left over, and blocking the PR:*
+- **Verification.** Four fresh sessions (Opus) verified the milestone. Each said Not ready, and each finding was fixed in the next commit. The findings were about test coverage of the gate's own rules, not its verdicts: in every run the clean clone printed READY and every negative case printed NOT READY. After the fourth round, `REVIEW.md` requires the owner to choose; the owner chose to reword acceptance line 4 rather than add more mechanism (see Plan changes). Two more rounds found the Outcome's two lists did not match the tests. The owner then reworded line 4 again, so that the list of untested rules need not be complete (see Plan changes, 2026-12-25), and line 4 was re-checked alone at 3cea390 and proven. The latest review, `design/reviews/2026-12-25-M11.0.md`, says Ready.
+- *Rules under test* (each has a test that fails when it is switched off, checked by hand): each gate check's wiring (postgres, go build, go vet, the skip list, go test, each of the four route scripts, and the review with `-milestone`); the verdict (any problem is NOT READY); a bad `-milestone` (exit 2); a failed command's exit status; the test results (failing tests, unlisted skips, packages that never ran, a go test error with no reported problem, and a stream that cannot be read); the skip-list problems except the three listed under "Not covered"; the review rules (no review directory, no review file, the newest review judged, the Ready verdict, a verified commit that exists, one written in backticks, a behavior change since it, a deleted test file, and git errors); the git queries (commit exists, uncommitted and untracked changes, deleted and renamed tests); the test-package rules (benchmark-only and no-test packages are not expected; an unparsable test file is; a failing `go list` is an error); the real environment's methods (run, go test, skip list, module path, Postgres reachability, test packages); and the parsers (`testjson_test.go`, `skiplist_test.go`).
+- *Not covered by a test:* `run`, the flag wrapper, which passes `-milestone` to `runGate` (a test calls `runGate`); the `go test -race` flag itself; the missing-Verdict-line branch in `CheckReview`, which the fourth review found accepted; and `ChangedSince` against commits made after the verified commit (the code compares the working tree with that commit, so later commits count; no test checks it). Also not covered: `realEnv.Review` (`main.go`, a wrapper; `reviewProblems` is tested); `loadSkipList` dropping bad-line problems (only a missing file is tested); the error wrapping in `gitLines` (`gitrepo.go`); the file-name pattern in `CheckReview` (`review.go`, which review files match); the read error for a review file (`review.go`); external `_test` files in `testPackages` (`testpackages.go`); and in `skiplist.go`, an empty package field, a read error from `may-skip.txt`, and an issue link from another GitHub repository. Mutations in these were found by the verifiers.
+- The `govulncheck` failure from the earlier run is resolved by PR #232, merged.
+- The gate step reports NOT READY only for the missing M11.0 review. That is intended until a fresh session writes `design/reviews/YYYY-MM-DD-M11.0.md` with `**Verdict:** Ready`.
+- The `Build & Test` job needs to be a required check on master (a GitHub ruleset). That is the owner's step.
+- The Kafka may-skip line gives a warning on every run, because the default gate never compiles the integration tag. See the Plan changes proposal.
+- Issues #224 to #230 are open for the expression engine, the Kafka test and `TestRunCommandEndToEnd`.
 
 ---
 
@@ -201,3 +236,8 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | --- | --- | --- |
 | 2026-12-24 | Phase 11 written, M10.3 retired. | The harness's semantic layer needs AP records and filtered reads from dim; meanings stay in the harness (its ADR 0016). |
 | 2026-12-24 | M11.0 added: the ready gate and independent verification of each milestone, with `REVIEW.md`, `CLAUDE.md` and the `verify-milestone` skill. | The owner wants the harness's rigor in dim, which the harness depends on. |
+| 2026-12-24 | Proposed, not agreed: the Kafka integration test's may-skip line (`TestKafkaSourceBasic`) warns on every run because the default gate never compiles the `integration` tag. Proposal: let may-skip.txt mark tag-only tests, so the gate does not warn about them. | Found while building M11.0 (PR #231). Needs the owner's agreement before it becomes a milestone. |
+| 2026-12-24 | Proposed, not agreed: in CI the PR checkout is the merge ref, so a master commit that lands after the branch point counts as a behavior change for `-milestone`, and the milestone needs re-verifying. Proposal: compare against the PR head SHA, or accept the re-verification. | Found while building M11.0 (PR #231). The current behavior fails closed. |
+| 2026-12-25 | Done (PR #232, merged): bump the Go toolchain to 1.26.12 and `golang.org/x/net` to v0.64.0 (`go.mod`, `ci.yml`), so `govulncheck@latest` passes again. | Found while building M11.0 (PR #231): the step fails on advisories for Go 1.26.11 (GO-2026-7037, 7039, 7049, 7051, 7052), and the job stops there. Agreed by the owner and merged as #232 before M11.0 resumed. |
+| 2026-12-24 | Changed M11.0 acceptance line 4 from "switching each rule off makes at least one test fail" to a test for each rule listed under "Rules under test" in the Outcome. Owner-agreed after four verification rounds (REVIEW.md: after three rounds, ask the owner). | Each round found more untested rules; the owner chose to narrow the claim to a fixed, listed set rather than keep adding mechanisms. |
+| 2026-12-25 | Reworded M11.0 acceptance line 4 to: "Each rule listed under 'Rules under test' has a test that fails when it is switched off. Known untested rules are listed; that list need not be complete." Agreed by the owner. | The earlier wording needed the list of untested rules to be complete, and each verification round found another one to add. |

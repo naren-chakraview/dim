@@ -183,6 +183,11 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	port := probe.Addr().(*net.TCPAddr).Port
 	probe.Close()
 	t.Setenv("DIM_HTTP_PORT", strconv.Itoa(port))
+	// The slow fixture spins for a fixed time per call. On a race build on a CI runner that takes
+	// longer than the production default of 2s, so every call would end on the error path and the
+	// test would wait forever for output. The test asserts there are no error records, so it needs
+	// calls to finish; this gives the fixture room.
+	t.Setenv("DIM_FUNCTION_DEADLINE_MS", "60000")
 	t.Setenv(RoutePollIntervalEnv, "100ms")
 
 	dir := t.TempDir()

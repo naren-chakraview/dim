@@ -10,7 +10,7 @@ import (
 
 // TestSplitIntegration verifies end-to-end splitting (M2.2.3)
 func TestSplitIntegration(t *testing.T) {
-	t.Skip("TODO: Fix output expression with $root reference - currently returns nil")
+	t.Skip("known failure: $root in output expressions returns nil, see issue 225")
 	spec := &SplitSpec{
 		Expr: "body.line_items",
 		OutputExpr: `{
@@ -85,7 +85,7 @@ func TestSplitIntegration(t *testing.T) {
 
 // TestSplitThenAggregateRoundTrip demonstrates split-then-aggregate pattern (M2.2.3)
 func TestSplitThenAggregateRoundTrip(t *testing.T) {
-	t.Skip("TODO: Fix split+aggregate integration - correlation_key evaluation fails")
+	t.Skip("known failure: split+aggregate correlation_key evaluation fails, see issue 226")
 	// Create splitter
 	splitSpec := &SplitSpec{
 		Expr: "body.line_items",
@@ -186,7 +186,7 @@ func TestSplitThenAggregateRoundTrip(t *testing.T) {
 
 // TestSplitWithNestedArrays verifies nested array handling (M2.2.3)
 func TestSplitWithNestedArrays(t *testing.T) {
-	t.Skip("TODO: Fix expression parsing - '>' operator syntax error in nested array expressions")
+	t.Skip("known failure: '->' lambda does not compile in the expression engine, see issue 224")
 	spec := &SplitSpec{
 		// Flatten nested orders to line items
 		Expr: `$map(body.orders, order ->

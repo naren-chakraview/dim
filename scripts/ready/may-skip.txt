@@ -1,0 +1,49 @@
+# The skips the ready gate allows. Anything else that skips is a problem (see scripts/ready/main.go).
+#
+# Format, one test per line:
+#   package | TestName | needs | reason
+#
+# package  the package path relative to the module root.
+# TestName the full name, with /subtest for a subtest. A bare test name without a package and
+#          a reason is refused.
+# needs    the service the test needs, which the PR gate does not run: AMQP, Kafka, Apicurio,
+#          LocalStack, RabbitMQ, Marquez, SFTP, or "E2E stack" (deploy/docker-compose.e2e.yml).
+#          Or the GitHub issue that tracks the skip. Postgres is never allowed here: the gate
+#          requires DIM_TEST_DATABASE_URL, so the Postgres tests run and never skip.
+#
+# Adding a line is a high-tier change (REVIEW.md). Each line should be removed when its service
+# is wired into the PR gate or its issue is closed.
+
+# Needs a service the PR gate does not start. These run in the nightly job (nightly-tagged-tests.yml)
+# or against a developer's own services.
+cmd/dimctl | TestRunCommandEndToEnd | https://github.com/naren-chakraview/dim/issues/230 | HTTP source startup sequencing is not reliable yet
+internal/adapters/amqp | TestAMQPSourceBasic | AMQP | needs a broker at 127.0.0.1:5672 (RabbitMQ, deploy/docker-compose.e2e.yml)
+internal/adapters/amqp | TestAMQPSinkMetrics | AMQP | needs a broker at 127.0.0.1:5672 (RabbitMQ, deploy/docker-compose.e2e.yml)
+internal/adapters/amqp | TestAMQPSourceClose | AMQP | needs a broker at 127.0.0.1:5672 (RabbitMQ, deploy/docker-compose.e2e.yml)
+internal/adapters/amqp | TestLiveAMQPSourceWaitsForBrokerThenConsumes | AMQP | live test, needs DIM_TEST_AMQP_URL
+internal/schema | TestApicurioHealth | Apicurio | live test, needs APICURIO_URL
+internal/schema | TestApicurioRegisterAndFetch | Apicurio | live test, needs APICURIO_URL
+internal/schema | TestApicurioDefaultGroup | Apicurio | live test, needs APICURIO_URL
+internal/lineage | TestPurgeExportToLocalStackHashesAndDoesNotRepeat | LocalStack | live test, needs DIM_LIVE_LOCALSTACK
+internal/adapters/s3 | TestS3SourceSkipsEmptyObjectLive | LocalStack | live test, needs DIM_LIVE_LOCALSTACK
+internal/secrets | TestAWSProviderLiveLocalStack | LocalStack | live test, needs DIM_LIVE_LOCALSTACK
+internal/daemon | TestDaemonLineageStartsFromLocalStackSecrets | LocalStack | live test, needs DIM_LIVE_LOCALSTACK
+internal/factory | TestLiveMarquezRecordsCompleteAndFailRuns | Marquez | live test, needs DIM_LIVE_MARQUEZ
+internal/factory | TestLiveSinksInfrastructureReachable | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_File | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_HTTP | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_Kafka | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_Database | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_S3 | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/factory | TestLiveSink_AMQP | E2E stack | live sink test, needs DIM_LIVE_SINKS=1
+internal/adapters/file | TestSFTPIntegration | SFTP | needs SFTP_TEST_HOST
+
+# Known failures, tracked by issue. Each test below fails when its skip is removed.
+internal/adapters/kafka | TestKafkaSourceBasic | https://github.com/naren-chakraview/dim/issues/229 | integration build tag only; the test expects a topic the e2e stack does not create
+internal/expr | TestJSONataLibrarySpike/function_call_-_length | https://github.com/naren-chakraview/dim/issues/228 | $length argument does not match its signature in blues/jsonata-go
+internal/steps | TestSplitIntegration | https://github.com/naren-chakraview/dim/issues/225 | $root in output expressions returns nil
+internal/steps | TestSplitThenAggregateRoundTrip | https://github.com/naren-chakraview/dim/issues/226 | split then aggregate: correlation_key evaluation fails
+internal/steps | TestSplitWithNestedArrays | https://github.com/naren-chakraview/dim/issues/224 | '->' lambda does not compile in the expression engine
+internal/steps | TestSplitComplexExpression | https://github.com/naren-chakraview/dim/issues/224 | '->' lambda does not compile in the expression engine
+internal/steps | TestSplitWithOutputTransform | https://github.com/naren-chakraview/dim/issues/227 | split output expression returns objects without the named fields
+internal/steps | TestAggregatorIntegration | https://github.com/naren-chakraview/dim/issues/224 | '$ ->' lambdas are not supported by blues/jsonata-go

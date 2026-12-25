@@ -25,6 +25,7 @@ These checks run in CI and **must pass** before a PR can merge:
 5. **Race**: `go test -race ./...` - Race condition detection
 6. **Vulnerabilities**: `govulncheck ./...` - Dependency vulnerability scan
 7. **Cross-compile**: Build for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64
+8. **Ready gate**: `go run ./scripts/ready` - one verdict, READY only when every expected check ran and passed. It needs Postgres (`DIM_TEST_DATABASE_URL`), and a skip must be listed in `scripts/ready/may-skip.txt`. See "The ready gate" in `DEVELOPMENT.md`.
 
 ### Local Pre-Commit Checks
 
@@ -58,6 +59,9 @@ go test -race ./...
 # Vulnerability check
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
+# Ready gate (needs Postgres; set DIM_TEST_DATABASE_URL first)
+go run ./scripts/ready
+
 # Cross-compile
 GOOS=linux GOARCH=amd64 go build ./cmd/dimd
 GOOS=linux GOARCH=arm64 go build ./cmd/dimd
@@ -82,6 +86,7 @@ The project once shipped code that didn't compile (see `docs/history/COMPILATION
 2. Make your changes
 3. Run `go build ./...` to verify compilation
 4. Run `go test ./...` to verify tests pass
+4a. Run the ready gate: `DIM_TEST_DATABASE_URL=<postgres url> go run ./scripts/ready` (see `DEVELOPMENT.md`)
 5. Run `golangci-lint run` to catch style/quality issues
 6. Commit and push (pre-commit hook will run again)
 

@@ -10,6 +10,7 @@ This document is for developers and coding agents working on dim. It covers the 
 | **Test** | `go test ./...` |
 | **Test with race detector** | `go test -race ./...` |
 | **Lint** | `go vet ./...` |
+| **Ready gate** | `DIM_TEST_DATABASE_URL=<postgres url> go run ./scripts/ready` (see "The ready gate" below) |
 | **Understand architecture** | Read `graphify-out/GRAPH_REPORT.md` or open `graphify-out/graph.html` |
 | **Update knowledge graph** | `graphify update .` |
 | **Find where X is defined** | `grep -r "type X " internal/` or `graphify query "X"` |
@@ -193,6 +194,27 @@ Integration tests sit beside the code they cover. Some are build-tagged (`-tags 
 golangci-lint is disabled in CI until it supports the Go version in use (see the note in `.github/workflows/ci.yml`).
 
 All required to pass before merge. No CI-green-only merges; human review is also required.
+
+### The ready gate
+
+`go run ./scripts/ready` gives one verdict: READY, or NOT READY with every problem it found. Run it from the repository root, with Postgres reachable through `DIM_TEST_DATABASE_URL`:
+
+```bash
+docker run -d --name dim-pg -e POSTGRES_DB=dim_test -e POSTGRES_USER=dim_test \
+  -e POSTGRES_PASSWORD=test_password -p 127.0.0.1:5433:5432 postgres:16-alpine
+export DIM_TEST_DATABASE_URL='postgres://dim_test:test_password@127.0.0.1:5433/dim_test?sslmode=disable'
+go run ./scripts/ready
+go run ./scripts/ready -milestone M11.0   # also the milestone's review
+```
+
+It runs `go build`, `go vet`, `go test -race -json ./...` and the four route checks. READY needs every expected check to run and pass:
+
+- A failed test or package is a problem. So is a package with test functions that reports no test run, or fails to build.
+- A skipped test is a problem unless it is in `scripts/ready/may-skip.txt`. Each allowed line names the service the test needs (AMQP, Kafka, Apicurio, LocalStack, RabbitMQ, Marquez, SFTP, or the e2e stack) or the GitHub issue that tracks it. Postgres is never allowed there: a Postgres test runs, it does not skip.
+- Postgres must answer. If it does not, the gate reports NOT READY; it still runs the other checks, which can take several minutes while connections time out.
+- With `-milestone M11.N`, the newest `design/reviews/*-M11.N.md` must say `**Verdict:** Ready` and name a `**Verified at:**` commit. Nothing that changes behavior (`cmd/`, `internal/`, `pkg/`, `schemas/`, `templates/`, `domains/`, `examples/`, `deploy/`, `scripts/`, `go.mod`, `go.sum`, `REVIEW.md`, `CLAUDE.md`, `.claude/`, `.github/`, `.githooks/`) may change after that commit, and no test file may be deleted or renamed. An unknown commit counts as changed.
+
+The gate's own rules are unit-tested: `go test ./scripts/ready/`. CI runs the gate in the `Build & Test` job, with Postgres as a service. On a pull request from a branch named `m11.N-...`, it runs with `-milestone M11.N`.
 
 ## Common development tasks
 
