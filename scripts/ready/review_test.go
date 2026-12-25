@@ -179,3 +179,14 @@ func TestBehaviorPathsCoverThePlan(t *testing.T) {
 		}
 	}
 }
+
+// The verify-milestone skill writes the verified commit in backticks. A correct Ready review in that
+// format must pass; before this rule the gate read the backticks as part of the id and refused it.
+func TestVerifiedCommitInBackticksIsAccepted(t *testing.T) {
+	name := "2026-12-25-M11.0.md"
+	body := "**Verdict:** Ready\n**Verified at:** `" + verifiedSHA + "`\n"
+	problems := CheckReview("M11.0", []string{name}, reads(map[string]string{name: body}), cleanGit())
+	if len(problems) != 0 {
+		t.Fatalf("backticked commit refused: %v", problems)
+	}
+}

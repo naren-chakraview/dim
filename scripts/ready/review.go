@@ -80,7 +80,8 @@ func CheckReview(milestone string, reviewNames []string, read func(name string) 
 	if m == nil {
 		return append(problems, path+": no **Verified at:** commit")
 	}
-	sha := m[1]
+	// The skill writes the commit in backticks, as markdown code; the gate reads the id itself.
+	sha := strings.Trim(m[1], "`")
 	if !hexSHARe.MatchString(sha) || !g.CommitExists(sha) {
 		return append(problems, fmt.Sprintf("%s: verified commit %q is unknown, so it counts as changed", path, sha))
 	}

@@ -211,7 +211,7 @@ It runs `go build`, `go vet`, `go test -race -json ./...` and the four route che
 
 - A failed test or package is a problem. So is a package with test functions that reports no test run, or fails to build.
 - A skipped test is a problem unless it is in `scripts/ready/may-skip.txt`. Each allowed line names the service the test needs (AMQP, Kafka, Apicurio, LocalStack, RabbitMQ, Marquez, SFTP, or the e2e stack) or the GitHub issue that tracks it. Postgres is never allowed there: a Postgres test runs, it does not skip.
-- Postgres must answer before anything runs.
+- Postgres must answer. If it does not, the gate reports NOT READY; it still runs the other checks, which can take several minutes while connections time out.
 - With `-milestone M11.N`, the newest `design/reviews/*-M11.N.md` must say `**Verdict:** Ready` and name a `**Verified at:**` commit. Nothing that changes behavior (`cmd/`, `internal/`, `pkg/`, `schemas/`, `templates/`, `domains/`, `examples/`, `deploy/`, `scripts/`, `go.mod`, `go.sum`, `REVIEW.md`, `CLAUDE.md`, `.claude/`, `.github/`, `.githooks/`) may change after that commit, and no test file may be deleted or renamed. An unknown commit counts as changed.
 
 The gate's own rules are unit-tested: `go test ./scripts/ready/`. CI runs the gate in the `Build & Test` job, with Postgres as a service. On a pull request from a branch named `m11.N-...`, it runs with `-milestone M11.N`.

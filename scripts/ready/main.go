@@ -58,51 +58,72 @@ func (g *gate) failed(name string, details ...string) {
 	}
 }
 
+// check is one step of the gate. The steps run in order; gateChecks lists them, and a test pins the list.
+type check struct {
+	name string
+	run  func(g *gate)
+}
+
 func run(milestone string, out, errOut io.Writer) int {
 	g := &gate{out: out}
 	if milestone != "" && !ValidMilestone(milestone) {
 		fmt.Fprintf(errOut, "ready: -milestone %q is not a milestone id such as M11.0\n", milestone)
 		return 2
 	}
-
 	module, err := goModule()
 	if err != nil {
 		g.failed("go list -m", err.Error())
 		return g.verdict()
 	}
-
-	if p := checkPostgres(os.Getenv("DIM_TEST_DATABASE_URL")); p != "" {
-		g.failed("postgres", p)
-	} else {
-		g.ok("postgres reachable (DIM_TEST_DATABASE_URL)")
+	for _, c := range gateChecks(module, milestone) {
+		c.run(g)
 	}
-
-	g.runCheck("go build ./...", "go", "build", "./...")
-	g.runCheck("go vet ./...", "go", "vet", "./...")
-
-	list, skipProblems := loadSkipList()
-	if len(skipProblems) > 0 {
-		g.failed("may-skip.txt", skipProblems...)
-	} else {
-		g.ok(fmt.Sprintf("%s (%d allowed skips)", SkipFile, len(list.Keys())))
-	}
-
-	expected, err := testPackages(module)
-	if err != nil {
-		g.failed("go list (test packages)", err.Error())
-	} else {
-		g.runTests(module, expected, list)
-	}
-
-	for _, s := range routeScripts {
-		g.runCheck(s, "bash", s)
-	}
-
-	if milestone != "" {
-		g.checkMilestone(milestone)
-	}
-
 	return g.verdict()
+}
+
+// gateChecks is the gate's wiring: every check, in the order it runs.
+func gateChecks(module, milestone string) []check {
+	var list SkipList // filled by the may-skip.txt check, read by the test check
+	checks := []check{
+		{"postgres", func(g *gate) {
+			if p := checkPostgres(os.Getenv("DIM_TEST_DATABASE_URL")); p != "" {
+				g.failed("postgres", p)
+			} else {
+				g.ok("postgres reachable (DIM_TEST_DATABASE_URL)")
+			}
+		}},
+		{"go build ./...", func(g *gate) { g.runCheck("go build ./...", "go", "build", "./...") }},
+		{"go vet ./...", func(g *gate) { g.runCheck("go vet ./...", "go", "vet", "./...") }},
+		{SkipFile, func(g *gate) {
+			var problems []string
+			list, problems = loadSkipList()
+			g.reportSkipList(list, problems)
+		}},
+		{"go test", func(g *gate) {
+			expected, err := testPackages(module)
+			if err != nil {
+				g.failed("go list (test packages)", err.Error())
+				return
+			}
+			g.runTests(module, expected, list)
+		}},
+	}
+	for _, s := range routeScripts {
+		checks = append(checks, check{s, func(g *gate) { g.runCheck(s, "bash", s) }})
+	}
+	if milestone != "" {
+		checks = append(checks, check{"review", func(g *gate) { g.checkMilestone(milestone) }})
+	}
+	return checks
+}
+
+// reportSkipList records a may-skip.txt that does not parse as a problem, and says how many skips it allows.
+func (g *gate) reportSkipList(list SkipList, problems []string) {
+	if len(problems) > 0 {
+		g.failed(SkipFile, problems...)
+		return
+	}
+	g.ok(fmt.Sprintf("%s (%d allowed skips)", SkipFile, len(list.Keys())))
 }
 
 func (g *gate) verdict() int {
@@ -123,17 +144,26 @@ func (g *gate) verdict() int {
 	return 1
 }
 
-// runCheck runs one command. A non-zero exit is a problem, and its last lines go with it.
+// runCheck runs one command and records its outcome.
 func (g *gate) runCheck(name, prog string, args ...string) {
 	var buf bytes.Buffer
 	cmd := exec.Command(prog, args...)
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
-	if err := cmd.Run(); err != nil {
-		g.failed(name, fmt.Sprintf("exit error: %v\n%s", err, tail(buf.String(), 25)))
+	if problem := checkOutcome(name, cmd.Run(), buf.String()); problem != "" {
+		g.failed(name, problem)
 		return
 	}
 	g.ok(name)
+}
+
+// checkOutcome is the problem a command's run leaves, or "" when it passed. A non-zero exit is a
+// problem, and its last lines go with it.
+func checkOutcome(name string, runErr error, output string) string {
+	if runErr == nil {
+		return ""
+	}
+	return fmt.Sprintf("exit error: %v\n%s", runErr, tail(output, 25))
 }
 
 func (g *gate) runTests(module string, expected []string, list SkipList) {
@@ -153,15 +183,21 @@ func (g *gate) runTests(module string, expected []string, list SkipList) {
 
 	name := fmt.Sprintf("go test -race ./... (%d passed, %d allowed skips, %d packages expected)",
 		res.Passed, res.Skipped, len(expected))
-	if runErr != nil && len(res.Problems) == 0 {
-		// Fail closed: go test failed in a way the JSON does not show.
-		res.Problems = append(res.Problems, fmt.Sprintf("go test exited with an error (%v)\n%s", runErr, tail(stderr.String(), 25)))
-	}
-	if len(res.Problems) > 0 {
-		g.failed(name, res.Problems...)
+	if problems := testProblems(res, runErr, stderr.String()); len(problems) > 0 {
+		g.failed(name, problems...)
 		return
 	}
 	g.ok(name)
+}
+
+// testProblems is what the test run leaves for the verdict. When go test failed and the JSON shows no
+// problem, the gate fails closed: go test failed in a way the JSON does not show.
+func testProblems(res testResult, runErr error, stderr string) []string {
+	problems := res.Problems
+	if runErr != nil && len(problems) == 0 {
+		problems = append(problems, fmt.Sprintf("go test exited with an error (%v)\n%s", runErr, tail(stderr, 25)))
+	}
+	return problems
 }
 
 func (g *gate) checkMilestone(milestone string) {
