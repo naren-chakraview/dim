@@ -143,6 +143,9 @@ jobs:
       # from scripts/ready/may-skip.txt. On a pull request whose branch is named m11.N-... it also checks
       # that milestone's review (see REVIEW.md and CLAUDE.md).
       - name: Ready gate
+        # Runs even when an earlier gate fails, so its verdict is always on the pull request. The job
+        # still fails when any earlier gate does.
+        if: always()
         env:
           HEAD_REF: ${{ github.head_ref }}
           EVENT_NAME: ${{ github.event_name }}
