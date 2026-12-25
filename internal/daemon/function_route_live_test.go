@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -184,6 +183,11 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	port := probe.Addr().(*net.TCPAddr).Port
 	probe.Close()
 	t.Setenv("DIM_HTTP_PORT", strconv.Itoa(port))
+	// The slow fixture spins for a fixed time per call. On a race build on a CI runner that takes
+	// longer than the production default of 2s, so every call would end on the error path and the
+	// test would wait forever for output. The test asserts there are no error records, so it needs
+	// calls to finish; this gives the fixture room.
+	t.Setenv("DIM_FUNCTION_DEADLINE_MS", "60000")
 	t.Setenv(RoutePollIntervalEnv, "100ms")
 
 	dir := t.TempDir()
@@ -224,29 +228,7 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	warm := 0
 	waitFor(t, 30*time.Second, "function route to accept work", func() bool {
 		warm++
-		// DIAG (temporary): what the warm-up POSTs get back, and whether the port accepts connections.
-		if warm <= 3 {
-			req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/ingest", port), strings.NewReader(fnInvoiceJSON(fmt.Sprintf("W%d", warm))))
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-Route", fnRoute)
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				t.Logf("DIAG warm %d: post error: %v", warm, err)
-			} else {
-				t.Logf("DIAG warm %d: post status %s", warm, resp.Status)
-				resp.Body.Close()
-			}
-		} else {
-			post(port, fnRoute, fnInvoiceJSON(fmt.Sprintf("W%d", warm)))
-		}
-		if warm == 10 || warm == 100 {
-			c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second)
-			t.Logf("DIAG warm %d: dial port %d: err=%v", warm, port, err)
-			if c != nil {
-				c.Close()
-			}
-			t.Logf("DIAG warm %d: outputs containing W: %d, file size %d", warm, countContaining(outPath, `"number":"W`), fileSize(outPath))
-		}
+		post(port, fnRoute, fnInvoiceJSON(fmt.Sprintf("W%d", warm)))
 		time.Sleep(100 * time.Millisecond)
 		return countContaining(outPath, `"number":"W`) > 0
 	})
@@ -338,13 +320,4 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 		t.Fatal("daemon did not shut down")
 	}
 	_ = pgstore.ErrNotPinned
-}
-
-// fileSize is temporary diagnostics.
-func fileSize(path string) int64 {
-	st, err := os.Stat(path)
-	if err != nil {
-		return -1
-	}
-	return st.Size()
 }
