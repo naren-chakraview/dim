@@ -254,21 +254,7 @@ func (realEnv) GoTest() (string, string, error) {
 func (realEnv) SkipList() (SkipList, []string) { return loadSkipList() }
 
 func (realEnv) Review(milestone string) []string {
-	entries, err := os.ReadDir(ReviewDir)
-	if err != nil {
-		return []string{fmt.Sprintf("cannot read %s: %v", ReviewDir, err)}
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() {
-			names = append(names, e.Name())
-		}
-	}
-	read := func(n string) (string, error) {
-		b, err := os.ReadFile(ReviewDir + "/" + n)
-		return string(b), err
-	}
-	return CheckReview(milestone, names, read, gitRepo{})
+	return reviewProblems(ReviewDir, milestone, gitRepo{})
 }
 
 // loadSkipList reads and validates may-skip.txt.

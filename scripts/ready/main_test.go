@@ -147,7 +147,7 @@ func TestGateRunsEveryCheckAndIsReady(t *testing.T) {
 		t.Fatalf("exit = %d, want 0:\n%s", code, out)
 	}
 	want := []string{"go build ./...", "go vet ./...", "go test"}
-	want = append(want, routeScripts...)
+	want = append(want, literalRouteScripts()...)
 	for _, w := range want {
 		found := false
 		for _, r := range e.ran {
@@ -224,12 +224,52 @@ func TestGateChecksNames(t *testing.T) {
 	for _, c := range gateChecks(passingEnv(), "", "example.com/dim", "") {
 		names[c.name] = true
 	}
-	for _, want := range append([]string{"postgres", "go build ./...", "go vet ./...", SkipFile, "go test"}, routeScripts...) {
+	for _, want := range append([]string{"postgres", "go build ./...", "go vet ./...", SkipFile, "go test"}, literalRouteScripts()...) {
 		if !names[want] {
 			t.Errorf("check %q is not wired", want)
 		}
 	}
 	if names["review for M11.0"] {
 		t.Errorf("review wired without -milestone")
+	}
+}
+
+// literalRouteScripts is the list the gate must run, written out here. The gate's own routeScripts
+// is not used as the reference, so dropping one from it fails these tests.
+func literalRouteScripts() []string {
+	return []string{
+		"scripts/validate-routes.sh",
+		"scripts/test-routes.sh",
+		"scripts/check-mandatory-fragments.sh",
+		"scripts/verify-manifest.sh",
+	}
+}
+
+// Dropping a route script from the gate must fail the wiring test.
+func TestRouteScriptsAreExactlyTheFour(t *testing.T) {
+	got := strings.Join(routeScripts, " ")
+	want := strings.Join(literalRouteScripts(), " ")
+	if got != want {
+		t.Fatalf("routeScripts = %s, want %s", got, want)
+	}
+}
+
+// Expected packages must reach the verdict: a package with no result is NEVER RAN.
+func TestExpectedPackageWithNoResultBlocks(t *testing.T) {
+	e := passingEnv()
+	e.packages = []string{"internal/missing"}
+	code, out := runFake(e, "")
+	if code != 1 || !strings.Contains(out, "NEVER RAN internal/missing") {
+		t.Fatalf("expected package not judged: exit %d\n%s", code, out)
+	}
+}
+
+// A go test stream the reader cannot parse (a line over the scanner's limit) is a problem.
+func TestUnreadableTestStreamBlocks(t *testing.T) {
+	e := passingEnv()
+	e.goTestOut = strings.Repeat("{", 65<<20)
+	code, out := runFake(e, "")
+	if code != 1 || !strings.Contains(out, "cannot read results") {
+		t.Fatalf("unreadable stream not reported: exit %d\n%s", code, out)
 	}
 }

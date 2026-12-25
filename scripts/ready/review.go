@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -102,4 +104,23 @@ func CheckReview(milestone string, reviewNames []string, read func(name string) 
 			sha, strings.Join(deleted, ", ")))
 	}
 	return problems
+}
+
+// reviewProblems reads the review files in dir and judges the milestone's newest one.
+func reviewProblems(dir, milestone string, g Git) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return []string{fmt.Sprintf("cannot read %s: %v", dir, err)}
+	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	read := func(n string) (string, error) {
+		b, err := os.ReadFile(filepath.Join(dir, n))
+		return string(b), err
+	}
+	return CheckReview(milestone, names, read, g)
 }

@@ -14,13 +14,14 @@ type fakeGit struct {
 	changed    []string
 	deleted    []string
 	changedErr error
+	deletedErr error
 }
 
 func (f fakeGit) CommitExists(sha string) bool { return f.known[sha] }
 
 func (f fakeGit) ChangedSince(string, []string) ([]string, error) { return f.changed, f.changedErr }
 
-func (f fakeGit) DeletedTestsSince(string) ([]string, error) { return f.deleted, nil }
+func (f fakeGit) DeletedTestsSince(string) ([]string, error) { return f.deleted, f.deletedErr }
 
 func cleanGit() fakeGit {
 	return fakeGit{known: map[string]bool{verifiedSHA: true}}
