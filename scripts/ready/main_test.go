@@ -22,13 +22,6 @@ func TestPostgresMustAnswer(t *testing.T) {
 	}
 }
 
-func TestBadMilestoneIsAUsageError(t *testing.T) {
-	var out, errOut strings.Builder
-	if code := run("eleven", &out, &errOut); code != 2 {
-		t.Fatalf("exit = %d, want 2", code)
-	}
-}
-
 func TestTailKeepsTheLastLines(t *testing.T) {
 	if got := tail("a\nb\nc\nd\n", 2); got != "c\nd" {
 		t.Fatalf("tail = %q, want c and d", got)
@@ -59,37 +52,6 @@ func TestVerdictIsReadyWithNoProblem(t *testing.T) {
 	}
 }
 
-// Switching off the wiring of a check would drop it from the gate without a failure. The list is the
-// order the gate runs, so these pin it.
-func TestGateWiringRunsEveryCheck(t *testing.T) {
-	names := func(cs []check) map[string]bool {
-		m := map[string]bool{}
-		for _, c := range cs {
-			m[c.name] = true
-		}
-		return m
-	}
-	plain := names(gateChecks("example.com/dim", ""))
-	for _, want := range []string{"postgres", "go build ./...", "go vet ./...", SkipFile, "go test"} {
-		if !plain[want] {
-			t.Errorf("check %q is not wired", want)
-		}
-	}
-	for _, s := range routeScripts {
-		if !plain[s] {
-			t.Errorf("route check %s is not wired", s)
-		}
-	}
-	if plain["review"] {
-		t.Errorf("the review runs without -milestone")
-	}
-	withMilestone := names(gateChecks("example.com/dim", "M11.0"))
-	if !withMilestone["review"] {
-		t.Errorf("-milestone does not wire the review")
-	}
-}
-
-// Switching off the report would let a failing command pass.
 func TestCheckOutcome(t *testing.T) {
 	if p := checkOutcome("x", nil, "anything"); p != "" {
 		t.Errorf("a passing command has a problem: %q", p)
@@ -100,7 +62,6 @@ func TestCheckOutcome(t *testing.T) {
 	}
 }
 
-// Switching off the fail-closed rule would let go test fail with nothing reported.
 func TestTestProblemsFailClosed(t *testing.T) {
 	if p := testProblems(testResult{}, nil, ""); len(p) != 0 {
 		t.Errorf("a clean run has problems: %v", p)
@@ -115,23 +76,160 @@ func TestTestProblemsFailClosed(t *testing.T) {
 	}
 }
 
-// Switching off the skip-list report would let a bad may-skip.txt pass.
-func TestSkipListProblemsBlock(t *testing.T) {
-	var out strings.Builder
-	g := &gate{out: &out}
-	g.reportSkipList(SkipList{}, []string{"may-skip.txt:3: bad line"})
-	if g.verdict() != 1 {
-		t.Errorf("a bad skip list is READY")
+// fakeEnv is a gate environment whose results a test sets. It records which checks ran.
+type fakeEnv struct {
+	module     string
+	moduleErr  error
+	pgProblem  string
+	runErrs    map[string]error // by "prog arg..." -- a missing key passes
+	packages   []string
+	pkgErr     error
+	goTestOut  string
+	goTestErr  error
+	skipList   SkipList
+	skipProbs  []string
+	review     []string
+	ran        []string
+	milestones []string
+}
+
+func (f *fakeEnv) Module() (string, error) {
+	if f.module == "" {
+		f.module = "example.com/dim"
+	}
+	return f.module, f.moduleErr
+}
+
+func (f *fakeEnv) Postgres(string) string { return f.pgProblem }
+
+func (f *fakeEnv) Run(prog string, args ...string) (string, error) {
+	key := strings.Join(append([]string{prog}, args...), " ")
+	f.ran = append(f.ran, key)
+	return "output of " + key, f.runErrs[key]
+}
+
+func (f *fakeEnv) TestPackages(string) ([]string, error) { return f.packages, f.pkgErr }
+
+func (f *fakeEnv) GoTest() (string, string, error) {
+	f.ran = append(f.ran, "go test")
+	return f.goTestOut, "stderr", f.goTestErr
+}
+
+func (f *fakeEnv) SkipList() (SkipList, []string) { return f.skipList, f.skipProbs }
+
+func (f *fakeEnv) Review(milestone string) []string {
+	f.milestones = append(f.milestones, milestone)
+	return f.review
+}
+
+// passingEnv is an environment where every check passes.
+func passingEnv() *fakeEnv {
+	return &fakeEnv{packages: []string{"internal/x"}, goTestOut: passJSON()}
+}
+
+// passJSON is a go test -json stream in which one package passes.
+func passJSON() string {
+	return `{"Action":"pass","Package":"example.com/dim/internal/x","Test":"TestA"}` + "\n" +
+		`{"Action":"pass","Package":"example.com/dim/internal/x"}` + "\n"
+}
+
+func runFake(e *fakeEnv, milestone string) (int, string) {
+	var out, errOut strings.Builder
+	code := runGate(e, "postgres://ok", milestone, &out, &errOut)
+	return code, out.String()
+}
+
+// The clean run is READY, and it ran each check the gate names, in order.
+func TestGateRunsEveryCheckAndIsReady(t *testing.T) {
+	e := passingEnv()
+	code, out := runFake(e, "")
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0:\n%s", code, out)
+	}
+	want := []string{"go build ./...", "go vet ./...", "go test"}
+	want = append(want, routeScripts...)
+	for _, w := range want {
+		found := false
+		for _, r := range e.ran {
+			if r == w || r == "bash "+w || r == "go "+strings.TrimPrefix(w, "go ") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("check %q never ran; ran = %v", w, e.ran)
+		}
+	}
+	if len(e.milestones) != 0 {
+		t.Errorf("the review ran without -milestone")
 	}
 }
 
-// Switching off the exit status would let a failing build, vet or route check pass.
-func TestRunCheckReportsTheExitStatus(t *testing.T) {
-	var out strings.Builder
-	g := &gate{out: &out}
-	g.runCheck("passing", "true")
-	g.runCheck("failing", "false")
-	if len(g.problems) != 1 || !strings.HasPrefix(g.problems[0], "failing:") {
-		t.Fatalf("problems = %v, want one for the failing command", g.problems)
+// With -milestone, the review runs and its problems block.
+func TestGateRunsTheReviewWithMilestone(t *testing.T) {
+	e := passingEnv()
+	code, _ := runFake(e, "M11.0")
+	if code != 0 || len(e.milestones) != 1 || e.milestones[0] != "M11.0" {
+		t.Fatalf("exit = %d, milestones = %v", code, e.milestones)
+	}
+	e = passingEnv()
+	e.review = []string{"no review file for M11.0"}
+	if code, out := runFake(e, "M11.0"); code != 1 || !strings.Contains(out, "no review file") {
+		t.Fatalf("review problem did not block: exit %d\n%s", code, out)
+	}
+}
+
+// Each failing input must make the verdict NOT READY and name the check. Switching off any one of
+// these in the gate leaves the verdict READY and fails this test.
+func TestEachFailureBlocks(t *testing.T) {
+	cases := map[string]func(e *fakeEnv){
+		"module":    func(e *fakeEnv) { e.moduleErr = errors.New("no go.mod") },
+		"postgres":  func(e *fakeEnv) { e.pgProblem = "Postgres is not reachable" },
+		"build":     func(e *fakeEnv) { e.runErrs["go build ./..."] = errors.New("exit status 2") },
+		"vet":       func(e *fakeEnv) { e.runErrs["go vet ./..."] = errors.New("exit status 1") },
+		"skip list": func(e *fakeEnv) { e.skipProbs = []string{"may-skip.txt:3: bare name"} },
+		"test list": func(e *fakeEnv) { e.pkgErr = errors.New("go list failed") },
+		"failing test": func(e *fakeEnv) {
+			e.goTestOut = `{"Action":"fail","Package":"example.com/dim/internal/x","Test":"TestA"}` + "\n"
+		},
+		"go test exit": func(e *fakeEnv) { e.goTestErr = errors.New("exit status 1") },
+		"route script": func(e *fakeEnv) { e.runErrs["bash "+routeScripts[2]] = errors.New("exit status 1") },
+		"review":       func(e *fakeEnv) { e.review = []string{"not Ready"} },
+	}
+	for name, set := range cases {
+		e := passingEnv()
+		e.runErrs = map[string]error{}
+		set(e)
+		milestone := ""
+		if name == "review" {
+			milestone = "M11.0"
+		}
+		code, out := runFake(e, milestone)
+		if code != 1 || !strings.Contains(out, "NOT READY") {
+			t.Errorf("%s: exit %d, want NOT READY:\n%s", name, code, out)
+		}
+	}
+}
+
+// A bad -milestone is a usage error, not a verdict.
+func TestBadMilestoneIsAUsageError(t *testing.T) {
+	var out, errOut strings.Builder
+	if code := runGate(passingEnv(), "x", "eleven", &out, &errOut); code != 2 {
+		t.Fatalf("exit = %d, want 2", code)
+	}
+}
+
+// The gate's own list of checks: dropping a route script or a check from the wiring fails here.
+func TestGateChecksNames(t *testing.T) {
+	names := map[string]bool{}
+	for _, c := range gateChecks(passingEnv(), "", "example.com/dim", "") {
+		names[c.name] = true
+	}
+	for _, want := range append([]string{"postgres", "go build ./...", "go vet ./...", SkipFile, "go test"}, routeScripts...) {
+		if !names[want] {
+			t.Errorf("check %q is not wired", want)
+		}
+	}
+	if names["review for M11.0"] {
+		t.Errorf("review wired without -milestone")
 	}
 }
