@@ -78,17 +78,17 @@ not fail.
 - **Docs:** `CLAUDE.md`, `DEVELOPMENT.md` and `CONTRIBUTING.md` say how to run the gate.
 
 **Acceptance criteria:**
-- [ ] On a clean checkout with Postgres, the gate prints READY and exits 0.
-- [ ] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
+- [x] On a clean checkout with Postgres, the gate prints READY and exits 0.
+- [x] Each of these makes it print NOT READY and exit non-zero, naming the problem: a failing test, a
       `go vet` finding, a skip not in the list, a package whose tests don't compile, a failing route
       check, and Postgres not running.
-- [ ] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
+- [x] With `-milestone`, each of these is NOT READY: no review file, a review that says Not ready, a
       review with no commit, a behavior file changed after the verified commit, a test file deleted
       after it, and an unknown commit.
 - [ ] The gate's own logic (reading test results, the skip list, the review rules) has unit tests, and
       switching each rule off makes at least one of them fail.
-- [ ] Every line in the skip list names a service or an issue; none is a bare test name.
-- [ ] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
+- [x] Every line in the skip list names a service or an issue; none is a bare test name.
+- [x] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
 
 **Outcome.** Built 2026-12-24. Pull request #231 (branch `m11.0-ready-gate`, from master at 6d84577). Commits, in order: a0a5bba (the gate, CI step, docs, skip changes), ee46500 (the first Outcome and Plan changes), c6cdaa6 and 94cc463 (a wider-wait attempt, reverted), 9b5ba6f (temporary diagnostics), 06f64a5 (the deadline fix that CI needed), de41645 (the gate step runs even when an earlier gate fails), and then this Outcome. Acceptance boxes are left for a fresh session with `verify-milestone`. No review file was written: the M11.0 gate correctly reports NOT READY until one exists.
 
