@@ -90,7 +90,33 @@ not fail.
 - [ ] Every line in the skip list names a service or an issue; none is a bare test name.
 - [ ] CI runs the gate on a pull request, with the milestone taken from an `m11.N-` branch name.
 
-**Outcome.** (to fill in)
+**Outcome.** Done 2026-12-24. Pull request #231 (branch `m11.0-ready-gate`, from master at 6d84577). Commits: a0a5bba (the gate, CI, docs, skip changes), then one commit for this Outcome. Acceptance boxes are left for a fresh session with `verify-milestone`.
+
+*What was built:* `scripts/ready/` (`go run ./scripts/ready`, `-milestone M11.N`), `scripts/ready/may-skip.txt`, the gate step and a Postgres service in the Build & Test job of `ci.yml`, and the run instructions in CLAUDE.md, DEVELOPMENT.md and CONTRIBUTING.md. Unit tests cover each rule, and a mutation check confirmed that switching any rule off fails at least one test.
+
+*The five TODO skips, one by one:*
+- `TestSplitEmptyArray` (`split_test.go`): **fixed.** Unskipped; it passes as written.
+- `TestJSONataLibrarySpike` (`expr`): **narrowed.** Its parent skip is gone. Nine of ten subtests now run and pass. The `function call - length` subtest stays skipped, issue #228, because `$length` does not match its signature in blues/jsonata-go.
+- `'>'` parsing (`TestSplitWithNestedArrays`, `TestSplitComplexExpression`): **issue #224**, with `TestAggregatorIntegration` (JSONata `$ ->` lambdas, same cause). Unskipped, they fail with "the symbol '>' cannot be used as a prefix operator". That is the expression engine, so it is out of M11.0.
+- Split and aggregate correlation (`TestSplitThenAggregateRoundTrip`): **issue #226.** Fails with "correlation_key evaluation failed: no results found". May share a cause with #225.
+- `$root` in output expressions (`TestSplitIntegration`): **issue #225.** Fails with `got <nil>` for `$root.body.order_id`.
+- Kafka integration test (`TestKafkaSourceBasic`, `//go:build integration`): **issue #229, with a may-skip line.** Not run by the default gate. The test uses topic `test-topic`, which the e2e compose stack does not create (auto-create is off; `kafka-init` creates only `e2e-test-messages`). Related to closed #195. Not run against a broker. Removing the skip would probably turn the nightly red.
+
+The plan says five TODO skips. The code has nine TODO-marked skip messages across six files. The other found here: `TestSplitWithOutputTransform` (#227, output fields missing, not one of the five). The stale `TestSplitEmptyArray` was the fourth. All remaining skips are listed.
+
+*Other existing skips:* 88 skip events in the baseline. About 60 are Postgres-gated, and they now run (never skip) because the gate and CI run Postgres. The rest are in may-skip.txt with a service or an issue. `cmd/dimctl` `TestRunCommandEndToEnd` has no service and no TODO, so it gets issue #230.
+
+*Changed from the plan, and why:*
+- **Benchmark-only packages.** A package is expected to report test results only if its test files declare a `Test`, `Example` or `Fuzz` function. `examples/bench` has only benchmarks and would otherwise be "never ran" forever. A test file that does not parse still counts as expected.
+- **`-milestone` branch names.** The gate takes the milestone from any `m<N>.<M>-...` branch, not only `m11.N-...`. A later phase's pull request would otherwise skip the milestone check without a message.
+- **Behavior check against the working tree.** "Changed since the verified commit" compares the working tree, with untracked files, not only commits. An uncommitted edit after the review would otherwise pass.
+- **No task checkboxes.** The M11.0 section has no task list, only acceptance criteria, so nothing was ticked.
+
+*Left over:*
+- The `Build & Test` job needs to be a required check on master (a GitHub ruleset). That is the owner's step.
+- On this PR, the CI `-milestone M11.0` step will print NOT READY until a fresh session writes `design/reviews/YYYY-MM-DD-M11.0.md` with `**Verdict:** Ready`. That is intended.
+- The Kafka may-skip line produces a warning on every run, because the default gate never compiles the integration tag. See the Plan changes proposal below.
+- Issues #224 to #230 are open for the expression engine, the Kafka test and `TestRunCommandEndToEnd`.
 
 ---
 
@@ -201,3 +227,5 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | --- | --- | --- |
 | 2026-12-24 | Phase 11 written, M10.3 retired. | The harness's semantic layer needs AP records and filtered reads from dim; meanings stay in the harness (its ADR 0016). |
 | 2026-12-24 | M11.0 added: the ready gate and independent verification of each milestone, with `REVIEW.md`, `CLAUDE.md` and the `verify-milestone` skill. | The owner wants the harness's rigor in dim, which the harness depends on. |
+| 2026-12-24 | Proposed, not agreed: the Kafka integration test's may-skip line (`TestKafkaSourceBasic`) warns on every run because the default gate never compiles the `integration` tag. Proposal: let may-skip.txt mark tag-only tests, so the gate does not warn about them. | Found while building M11.0 (PR #231). Needs the owner's agreement before it becomes a milestone. |
+| 2026-12-24 | Proposed, not agreed: in CI the PR checkout is the merge ref, so a master commit that lands after the branch point counts as a behavior change for `-milestone`, and the milestone needs re-verifying. Proposal: compare against the PR head SHA, or accept the re-verification. | Found while building M11.0 (PR #231). The current behavior fails closed. |
