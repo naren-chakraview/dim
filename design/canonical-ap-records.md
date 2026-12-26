@@ -79,6 +79,14 @@ Required: `source`, `type`, `number`, `status`, `issue_date`, `currency`, `vendo
 bill, so it is required but may be null: a record must say that there is no number. A template never
 puts the app's own id there; that id is in `source.id`.
 
+Chosen while building M11.1, from what the sandbox records hold:
+
+- A line's `description`, `quantity` and `unit_amount_minor` are required but may be null, unlike
+  `invoice.v1`. A bill line posted straight to an account has no quantity or price, and often no text.
+- In every `{system, id, name}` reference, `name` may be null: QuickBooks sometimes gives only the id.
+  `vendor.name` may not.
+- A bill linked to more than one purchase order fails the contract, because `order_reference` holds one.
+
 ### `bill_payment.v1`
 
 Money paid to a vendor, the counterpart of `payment.v1`. Fields: `source`, `status` (same values as

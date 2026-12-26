@@ -147,6 +147,32 @@ null in this milestone's templates.
 - A bill payment against two bills produces one `bill_payment.v1` with two `applied_to` entries whose
   amounts sum to the payment.
 
+**Outcome.** Built 2026-12-25. Pull request #234 (branch `m11.1-bills`, from master at 90a9f41). Commits, in order: 37815f7 (Plan changes and design), 9ad86d7 (the translate fix), b9efa2c (schemas, templates, tests, `dimctl validate`), and then this Outcome. The ready gate at b9efa2c, with Postgres 16: READY (1786 tests passed, 28 allowed skips, 44 packages expected). The acceptance criteria are left for a fresh session with `verify-milestone`; no review file was written, so the gate with `-milestone M11.1` is NOT READY until one exists.
+
+*What was built:* the three schemas; QuickBooks Online templates `bill`, `vendor_credit` (a `bill.v1` of type `credit_note`), `vendor` and `bill_payment`; golden files from scrubbed sandbox captures, with what was replaced listed in `templates/quickbooks-online/testdata/README.md`; Intuit's published samples; and template checking in `dimctl validate`.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers a bill (DIM-1), a vendor credit (DIM-5), a partly paid bill (DIM-2), a bill with a purchase order that mixes an item line and an account line (DIM-3), a bill with no number (DIM-4), and payments by check and by credit card. No capture has a `TxnTaxDetail`, so every golden bill also covers `tax_minor` 0. `TestPaymentsAgreeWithTheirBills` covers the payment of 135.00 for DIM-6 and DIM-7. `TestPayablesPassTheRouteContractStep` runs each captured record through the translate and contract steps a route uses. `TestPayablesContracts` covers the schemas and their tags. `TestValidateResolvesEveryTemplatesCanonical` (`cmd/dimctl`) covers `dimctl validate`.
+
+*Switched off, one at a time:* 596 mutations of the three schemas and four templates (each constraint, tag, field, fallback, filter and source setting), and 10 of the new Go code. A test failed for all but two, which are the same change in two templates and alter nothing: testing `TotalTax` for truth instead of existence, where 0 gives 0 either way. The first run found six gaps in the tests, now closed.
+
+*Changed from the plan, and why:*
+- **The translate step was fixed** (`internal/steps/translate.go`). A JSONata `null` left it as a typed nil pointer, which a contract step refuses, so in a route any mapped record with a null failed its contract. That includes the existing `customer.v1` template for a customer with no email. The older golden tests hid it by passing the output through JSON first.
+- **`dimctl validate` accepts template files.** It only knew routes and refused every template, so the acceptance line could not hold. It checks the format version, `canonical`, the credential reference and that the mapping compiles.
+- **The check payment is not a DIM- payment.** Every DIM- bill was paid by card, so it is one of the sandbox's own sample payments (id 79).
+- **The vendor query asks for inactive vendors.** QuickBooks leaves them out otherwise, and `active` would never turn false.
+- **Shape choices the design left open** are listed under `bill.v1` in the design note: which line fields may be null, a null `name` in references, and refusing a bill linked to several purchase orders.
+- **No task checkboxes.** The section has no task list, so nothing was ticked.
+
+*Known gaps:*
+- `TestPayablesPassTheRouteContractStep` runs two steps, not a whole route: QuickBooks query paging is still missing, so these templates are outlines like the M7.4 ones.
+- Intuit's published vendor credit has no `Balance`. Such a record fails the contract, because what is left of the credit is unknown. The sandbox capture has one.
+- A voided bill payment is not told apart: in Intuit's published example only the memo says "Voided" and the amount is 0, so it maps to `succeeded` with amount 0. A bill with a zero total maps to `paid`.
+
+*Left over, for a later milestone:*
+- Look up a bill's payment terms by `SalesTermRef.value`. (A vendor's `TermRef` can carry the name, and `default_payment_terms` uses it when it does.)
+- Look up the purchase order's number for `order_reference.name`.
+- Decide what a bill against several purchase orders should become.
+
 ---
 
 ### M11.2 Chart of accounts and line references (QuickBooks Online)
