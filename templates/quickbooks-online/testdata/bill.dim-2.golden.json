@@ -1,0 +1,38 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "146"
+  },
+  "type": "invoice",
+  "number": "DIM-2",
+  "status": "partially_paid",
+  "issue_date": "2026-12-25",
+  "due_date": "2026-12-25",
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Computers by Jenni"
+  },
+  "lines": [
+    {
+      "description": null,
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 30000,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": null
+    }
+  ],
+  "subtotal_minor": 30000,
+  "tax_minor": 0,
+  "total_minor": 30000,
+  "amount_paid_minor": 14500,
+  "amount_due_minor": 15500
+}

@@ -1,0 +1,58 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# Home-currency stub: a missing CurrencyRef maps to USD until a per-company currency lookup exists. The
+# fallback is the only "USD" in this file; replace it when the lookup exists.
+# A payment that also uses a vendor credit has a line for the credit. It goes in credits_applied, so the
+# applied amounts less the credits are the money paid. When they are not, amount_minor is null and the
+# contract refuses the payment: it has a line this mapping cannot place (linked to a journal entry, a card
+# credit or nothing), or money that was not applied.
+# Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
+# in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
+template: 1
+vendor: quickbooks-online
+resource: bill_payment
+canonical: bill_payment.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20BillPayment
+  records_path: QueryResponse.BillPayment
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  (
+  $applied := [body.Line[LinkedTxn[TxnType = "Bill"]].{
+    "bill": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Bill"].TxnId},
+    "amount_minor": $round(Amount * 100)
+  }];
+  $credits := [body.Line[LinkedTxn[TxnType = "VendorCredit"]].{
+    "credit": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "VendorCredit"].TxnId},
+    "amount_minor": $round(Amount * 100)
+  }];
+  $paid := $round(body.TotalAmt * 100);
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "status": "succeeded",
+    "date": TxnDate,
+    "currency": CurrencyRef.value in [
+      "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+      "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+      "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
+    ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
+    "amount_minor": $sum([$applied.amount_minor]) - $sum([$credits.amount_minor]) = $paid ? $paid : null,
+    "vendor": {"system": "quickbooks-online", "id": VendorRef.value, "name": VendorRef.name},
+    "method": PayType ? PayType : null,
+    "from_account": $exists(CheckPayment.BankAccountRef.value)
+      ? {"system": "quickbooks-online", "id": CheckPayment.BankAccountRef.value, "name": CheckPayment.BankAccountRef.name ? CheckPayment.BankAccountRef.name : null}
+      : ($exists(CreditCardPayment.CCAccountRef.value)
+        ? {"system": "quickbooks-online", "id": CreditCardPayment.CCAccountRef.value, "name": CreditCardPayment.CCAccountRef.name ? CreditCardPayment.CCAccountRef.name : null}
+        : null),
+    "applied_to": $applied,
+    "credits_applied": $credits
+  }
+  )

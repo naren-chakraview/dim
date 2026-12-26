@@ -1,0 +1,22 @@
+{
+  "Balance": 375,
+  "BillRate": 0,
+  "Vendor1099": false,
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "CostRate": 0,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "56",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-13T14:28:52-08:00",
+    "LastUpdatedTime": "2026-12-25T20:51:10-08:00"
+  },
+  "DisplayName": "Bob's Burger Joint",
+  "PrintOnCheckName": "Bob's Burger Joint",
+  "Active": true,
+  "V4IDPseudonym": "00000000000000000000000000000000000000"
+}

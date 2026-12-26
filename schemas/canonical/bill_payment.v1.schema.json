@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/bill_payment.v1.schema.json",
+  "title": "Bill payment",
+  "description": "Standard payment made to a vendor, version 1. Money is integer minor units. applied_to lists the bills the payment settles, and credits_applied the vendor credits used in it.",
+  "type": "object",
+  "required": [
+    "source",
+    "status",
+    "date",
+    "currency",
+    "amount_minor",
+    "vendor",
+    "method",
+    "from_account",
+    "applied_to",
+    "credits_applied"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "pending",
+        "failed",
+        "reversed"
+      ]
+    },
+    "date": {
+      "description": "Date the payment was made or recorded.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "currency": {
+      "description": "ISO 4217 currency code.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "amount_minor": {
+      "description": "Money paid, minor units. Vendor credits used are not part of it.",
+      "type": "integer"
+    },
+    "vendor": {
+      "description": "The vendor paid.",
+      "$ref": "#/$defs/party"
+    },
+    "method": {
+      "description": "How it was paid, as the app states it.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "from_account": {
+      "description": "The bank or card account paid from.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "applied_to": {
+      "type": "array",
+      "description": "Bills this payment settles, by money and by the credits in credits_applied.",
+      "items": {
+        "type": "object",
+        "required": [
+          "bill",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "bill": {
+            "$ref": "#/$defs/source"
+          },
+          "amount_minor": {
+            "description": "Amount settled on the bill, minor units. Includes any credit used on it, so the sum can be more than amount_minor.",
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "credits_applied": {
+      "type": "array",
+      "description": "Vendor credits used in this payment. Empty when none is. They reduce the money paid.",
+      "items": {
+        "type": "object",
+        "required": [
+          "credit",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "credit": {
+            "$ref": "#/$defs/source",
+            "description": "The bill record of type credit_note that was used."
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Amount of the credit used, minor units, as a positive number."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "party": {
+      "description": "A named party, identified by its own source system and id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "Another record in the app. id is the app's id for it; name is what people call it, or null when the app gives only the id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "154"
+  },
+  "type": "credit_note",
+  "number": "DIM-5",
+  "status": "open",
+  "issue_date": "2026-12-25",
+  "due_date": null,
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Computers by Jenni"
+  },
+  "lines": [
+    {
+      "description": "something",
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 5000,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": null
+    }
+  ],
+  "subtotal_minor": 5000,
+  "tax_minor": 0,
+  "total_minor": 5000,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 5000
+}

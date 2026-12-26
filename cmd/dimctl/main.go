@@ -14,6 +14,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/lineage"
 	"github.com/naren-chakraview/dim/internal/observability"
 	"github.com/naren-chakraview/dim/internal/secrets"
+	"github.com/naren-chakraview/dim/internal/templates"
 	"github.com/naren-chakraview/dim/internal/testing"
 	"github.com/naren-chakraview/dim/internal/validation"
 	"github.com/spf13/cobra"
@@ -47,12 +48,23 @@ var replayCmd = &cobra.Command{
 
 var validateCmd = &cobra.Command{
 	Use:   "validate <file>",
-	Short: "Validate a route configuration file",
-	Long:  "Validate a route configuration YAML file against the JSON Schema. Returns exit code 0 on success, 1 on validation failure.",
+	Short: "Validate a route configuration or vendor template file",
+	Long:  "Validate a route configuration YAML file against the JSON Schema, or a vendor template: that its canonical schema exists, its mapping compiles and its credential is a secret reference. Returns exit code 0 on success, 1 on validation failure.",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		configPath := args[0]
 		strict, _ := cmd.Flags().GetBool("strict")
+
+		// A vendor template is not a route. An unreadable file is reported by the route loader below.
+		if data, err := os.ReadFile(configPath); err == nil && templates.IsTemplate(data) {
+			tpl, err := templates.Check(data)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "validation error: %v\n", err)
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "OK: valid vendor template\n  Template: %s/%s\n  Canonical: %s\n", tpl.Vendor, tpl.Resource, tpl.Canonical)
+			return nil
+		}
 
 		// Load and validate the configuration
 		cfg, err := config.LoadRouteConfig(configPath)

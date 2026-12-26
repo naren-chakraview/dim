@@ -1,0 +1,50 @@
+{
+  "VendorRef": {
+    "value": "56",
+    "name": "Bob's Burger Joint"
+  },
+  "PayType": "CreditCard",
+  "CreditCardPayment": {
+    "CCAccountRef": {
+      "value": "42",
+      "name": "Visa"
+    }
+  },
+  "TotalAmt": 135,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "153",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-25T20:51:10-08:00",
+    "LastUpdatedTime": "2026-12-25T20:51:10-08:00"
+  },
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Amount": 80,
+      "LinkedTxn": [
+        {
+          "TxnId": "151",
+          "TxnType": "Bill"
+        }
+      ]
+    },
+    {
+      "Amount": 55,
+      "LinkedTxn": [
+        {
+          "TxnId": "152",
+          "TxnType": "Bill"
+        }
+      ]
+    }
+  ]
+}

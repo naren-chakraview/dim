@@ -1,0 +1,102 @@
+{
+  "DueDate": "2026-12-25",
+  "VendorAddr": {
+    "Id": "103",
+    "Line1": "Pat Example",
+    "Line2": "Computers by Jenni",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000"
+  },
+  "Balance": 700,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "149",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-25T20:40:04-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-12-25T20:40:04-08:00"
+  },
+  "DocNumber": "DIM-3",
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [
+    {
+      "TxnId": "148",
+      "TxnType": "PurchaseOrder"
+    }
+  ],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Service my computers",
+      "Amount": 400,
+      "LinkedTxn": [
+        {
+          "TxnId": "148",
+          "TxnType": "PurchaseOrder",
+          "TxnLineId": "1"
+        }
+      ],
+      "DetailType": "ItemBasedExpenseLineDetail",
+      "ItemBasedExpenseLineDetail": {
+        "BillableStatus": "NotBillable",
+        "ItemRef": {
+          "value": "19",
+          "name": "Computer repair"
+        },
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "UnitPrice": 400,
+        "Qty": 1,
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Amount": 300,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "AccountRef": {
+          "value": "15",
+          "name": "Office Expenses"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 700
+}

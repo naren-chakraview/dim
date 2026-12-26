@@ -1,0 +1,38 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "153"
+  },
+  "status": "succeeded",
+  "date": "2026-12-25",
+  "currency": "USD",
+  "amount_minor": 13500,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "56",
+    "name": "Bob's Burger Joint"
+  },
+  "method": "CreditCard",
+  "from_account": {
+    "system": "quickbooks-online",
+    "id": "42",
+    "name": "Visa"
+  },
+  "applied_to": [
+    {
+      "bill": {
+        "system": "quickbooks-online",
+        "id": "151"
+      },
+      "amount_minor": 8000
+    },
+    {
+      "bill": {
+        "system": "quickbooks-online",
+        "id": "152"
+      },
+      "amount_minor": 5500
+    }
+  ],
+  "credits_applied": []
+}

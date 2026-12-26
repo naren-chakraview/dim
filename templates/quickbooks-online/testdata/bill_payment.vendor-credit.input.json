@@ -1,0 +1,52 @@
+{
+  "VendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "PayType": "Check",
+  "CheckPayment": {
+    "BankAccountRef": {
+      "value": "35",
+      "name": "Checking"
+    },
+    "PrintStatus": "NotSet"
+  },
+  "TotalAmt": 100,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "155",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-25T23:08:25-08:00",
+    "LastUpdatedTime": "2026-12-25T23:08:25-08:00"
+  },
+  "DocNumber": "71",
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Amount": 150,
+      "LinkedTxn": [
+        {
+          "TxnId": "149",
+          "TxnType": "Bill"
+        }
+      ]
+    },
+    {
+      "Amount": 50,
+      "LinkedTxn": [
+        {
+          "TxnId": "154",
+          "TxnType": "VendorCredit"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "147"
+  },
+  "status": "succeeded",
+  "date": "2026-12-25",
+  "currency": "USD",
+  "amount_minor": 14500,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Computers by Jenni"
+  },
+  "method": "CreditCard",
+  "from_account": {
+    "system": "quickbooks-online",
+    "id": "41",
+    "name": "Mastercard"
+  },
+  "applied_to": [
+    {
+      "bill": {
+        "system": "quickbooks-online",
+        "id": "146"
+      },
+      "amount_minor": 14500
+    }
+  ],
+  "credits_applied": []
+}

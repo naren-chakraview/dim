@@ -1,0 +1,44 @@
+{
+  "BillAddr": {
+    "Id": "3",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000"
+  },
+  "Balance": 1605,
+  "BillRate": 0,
+  "Vendor1099": false,
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "CostRate": 0,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "35",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-11-22T10:16:29-08:00",
+    "LastUpdatedTime": "2026-12-25T20:59:11-08:00"
+  },
+  "GivenName": "Pat",
+  "FamilyName": "Example",
+  "CompanyName": "Computers by Jenni",
+  "DisplayName": "Computers by Jenni",
+  "PrintOnCheckName": "Computers by Jenni",
+  "Active": true,
+  "V4IDPseudonym": "00000000000000000000000000000000000000",
+  "PrimaryPhone": {
+    "FreeFormNumber": "(555) 555-0100"
+  },
+  "Mobile": {
+    "FreeFormNumber": "(555) 555-0101"
+  },
+  "Fax": {
+    "FreeFormNumber": "(555) 555-0102"
+  },
+  "PrimaryEmailAddr": {
+    "Address": "billing@example.com"
+  }
+}

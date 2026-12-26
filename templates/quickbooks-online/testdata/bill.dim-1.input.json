@@ -1,0 +1,91 @@
+{
+  "SalesTermRef": {
+    "value": "5"
+  },
+  "DueDate": "2027-01-04",
+  "VendorAddr": {
+    "Id": "100",
+    "Line1": "Pat Example",
+    "Line2": "Computers by Jenni",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000"
+  },
+  "Balance": 800,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "145",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-12-25T19:00:32-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-12-25T20:35:19-08:00"
+  },
+  "DocNumber": "DIM-1",
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Amount": 575,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "AccountRef": {
+          "value": "15",
+          "name": "Office Expenses"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Amount": 225,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "ClassRef": {
+          "value": "1000000003",
+          "name": "class-2"
+        },
+        "AccountRef": {
+          "value": "7",
+          "name": "Advertising"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 800
+}

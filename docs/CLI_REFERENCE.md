@@ -39,14 +39,16 @@ go build ./cmd/dimd -o dimd
 
 ### `dimctl validate`
 
-Validate a route configuration file.
+Validate a route configuration file, or a vendor template (`templates/<vendor>/<resource>.template.yaml`).
+For a template it checks that the `canonical` schema exists, the mapping compiles and the credential is a
+secret reference. It does not check that the mapping's output satisfies the schema.
 
 ```bash
 dimctl validate <config-file>
 ```
 
 **Options:**
-- `<config-file>` — Path to YAML route file
+- `<config-file>` — Path to YAML route or template file
 - `--strict` — Fail on warnings (default: false)
 - `--schema <path>` — Custom schema file (default: built-in)
 

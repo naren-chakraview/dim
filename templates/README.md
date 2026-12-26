@@ -14,23 +14,26 @@ Each template maps one vendor resource to a standard (canonical) record. A templ
   is `body.{ ... }`.
 
 Golden tests live beside each vendor in `<vendor>/testdata/`: `<resource>.input.json` is the
-vendor record, `<resource>.golden.json` is the expected canonical output. The tests are in
-`internal/templates/templates_test.go`; published vendor examples are mapped in
+vendor record, `<resource>.golden.json` is the expected canonical output. A template with several
+cases has `<resource>.<case>.input.json` and `<resource>.<case>.golden.json`, listed in `goldenCases`.
+`dimctl validate <template>` checks that `canonical` names a schema and that the mapping compiles.
+The tests are in `internal/templates/templates_test.go` and `payables_test.go`; published vendor examples are mapped in
 `internal/templates/published_test.go`.
 
 ## Coverage
 
 | Vendor | Resources |
 | --- | --- |
-| QuickBooks Online | invoice, payment, customer |
+| QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment |
 | Xero | invoice, payment, customer (Xero Contact) |
 | Stripe | invoice, payment (charge) |
 
-Canonical schemas at version 1: `invoice`, `payment`, `customer`.
+Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`.
 
 ## Not yet done
 
-- **Real payloads.** The golden inputs are synthetic and not captured from sandboxes. Published vendor
+- **Real payloads.** The QuickBooks bill, vendor credit, vendor and bill payment inputs are scrubbed sandbox
+  captures (see `quickbooks-online/testdata/README.md`). The other golden inputs are synthetic. Published vendor
   examples are now tested too, in `testdata/published/` (labelled unverified; see the README there).
   Covered: Xero invoice, payment, contact; QuickBooks invoice, payment, customer (Intuit's rendered docs
   samples; the invoice and payment omit CurrencyRef and fall back to the USD stub); Stripe invoice
@@ -42,5 +45,5 @@ Canonical schemas at version 1: `invoice`, `payment`, `customer`.
   `start_from`; the factory builds and validates them (see `internal/factory/xero_template_test.go`).
   They are not yet verified against a live tenant. QBO query paging and Stripe's `has_more` cursor
   are not expressed by the REST source yet, so those sources are still outlines.
-- **Canonical schemas** `contact`, `bill`, `vendor`, `order`, `product` are not written.
+- **Canonical schemas** `contact`, `account`, `order`, `product` are not written.
 - **Stripe customer** is not a template; the Stripe invoice and payment carry the customer name.

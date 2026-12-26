@@ -3,6 +3,7 @@ package templates
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -175,6 +176,69 @@ func publishedCases(t *testing.T) []publishedCase {
 			},
 		},
 		{
+			name:      "quickbooks bill (published Intuit docs sample, paid, no DocNumber)",
+			template:  "quickbooks-online/bill",
+			canonical: "bill.v1",
+			record:    load("quickbooks-online/testdata/published/bill.published.json"),
+			want: map[string]interface{}{
+				"type":              "invoice",
+				"number":            nil,
+				"status":            "paid",
+				"issue_date":        "2014-11-06",
+				"due_date":          "2014-12-06",
+				"payment_terms":     nil,
+				"order_reference":   nil,
+				"vendor":            map[string]interface{}{"system": "quickbooks-online", "id": "46", "name": "Norton Lumber and Building Materials"},
+				"total_minor":       float64(10355),
+				"amount_paid_minor": float64(10355),
+				"amount_due_minor":  float64(0),
+			},
+		},
+		{
+			// DERIVED: the published vendor credit has no Balance, so as published the contract refuses
+			// it (TestPublishedVendorCreditWithoutBalanceIsRefused). This adds the Balance.
+			name:      "quickbooks vendor credit (derived: Balance added)",
+			template:  "quickbooks-online/vendor_credit",
+			canonical: "bill.v1",
+			record: withFields(load("quickbooks-online/testdata/published/vendor_credit.published.json"), map[string]interface{}{
+				"Balance": float64(90),
+			}),
+			want: map[string]interface{}{
+				"type":             "credit_note",
+				"number":           nil,
+				"status":           "open",
+				"currency":         "USD",
+				"total_minor":      float64(9000),
+				"amount_due_minor": float64(9000),
+			},
+		},
+		{
+			name:      "quickbooks vendor (published Intuit docs sample)",
+			template:  "quickbooks-online/vendor",
+			canonical: "vendor.v1",
+			record:    load("quickbooks-online/testdata/published/vendor.published.json"),
+			want: map[string]interface{}{
+				"name":                  "Books by Bessie",
+				"email":                 "Books@Intuit.com",
+				"phone":                 "(650) 555-7745",
+				"active":                true,
+				"default_payment_terms": nil,
+			},
+		},
+		{
+			name:      "quickbooks bill payment (published Intuit docs sample, by check, no CurrencyRef)",
+			template:  "quickbooks-online/bill_payment",
+			canonical: "bill_payment.v1",
+			record:    load("quickbooks-online/testdata/published/bill_payment.published.json"),
+			want: map[string]interface{}{
+				"date":         "2015-07-14",
+				"currency":     "USD",
+				"amount_minor": float64(20000),
+				"method":       "Check",
+				"from_account": map[string]interface{}{"system": "quickbooks-online", "id": "35", "name": "Checking"},
+			},
+		},
+		{
 			name:      "stripe charge (published docs example, succeeded)",
 			template:  "stripe/payment",
 			canonical: "payment.v1",
@@ -220,5 +284,16 @@ func TestPublishedSamplesMapToCanonical(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPublishedVendorCreditWithoutBalanceIsRefused: Intuit's published vendor credit has no Balance,
+// so what is left of the credit is unknown. The contract refuses it rather than taking a guess.
+func TestPublishedVendorCreditWithoutBalanceIsRefused(t *testing.T) {
+	in := readJSON(t, filepath.Join(templatesDir, "quickbooks-online/testdata/published/vendor_credit.published.json"))
+	out := mapRecord(t, loadTemplate(t, "quickbooks-online/vendor_credit"), in)
+	err := validate(t, compileCanonical(t, "bill.v1"), out)
+	if err == nil || !strings.Contains(err.Error(), "amount_due_minor") {
+		t.Errorf("err = %v, want a refusal that names amount_due_minor", err)
 	}
 }
