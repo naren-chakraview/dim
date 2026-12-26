@@ -8,6 +8,8 @@
 # SalesTermRef has only the term's id, and a linked purchase order has only the order's id. A bill
 # linked to more than one purchase order fails the contract, because order_reference holds one.
 # A line's account, class, location and item are null until M11.2 fills them.
+# Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
+# in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
 vendor: quickbooks-online
 resource: bill
@@ -30,7 +32,11 @@ mapping: |
     "status": Balance = 0 ? "paid" : (Balance < TotalAmt ? "partially_paid" : "open"),
     "issue_date": TxnDate,
     "due_date": DueDate ? DueDate : null,
-    "currency": CurrencyRef.value ? CurrencyRef.value : "USD",
+    "currency": CurrencyRef.value in [
+      "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+      "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+      "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
+    ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
     "payment_terms": null,
     "order_reference": $exists(LinkedTxn[TxnType = "PurchaseOrder"]) ? {
       "system": "quickbooks-online",

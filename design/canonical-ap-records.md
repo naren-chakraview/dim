@@ -91,8 +91,13 @@ Chosen while building M11.1, from what the sandbox records hold:
 
 Money paid to a vendor, the counterpart of `payment.v1`. Fields: `source`, `status` (same values as
 `payment.v1`), `date`, `currency`, `amount_minor`, `vendor`, `method` (string or null, as the app
-states it), `from_account` (`{system, id, name}` or null: the bank or card account paid from), and
-`applied_to` (bills, each with `bill` `{system, id}` and `amount_minor`).
+states it), `from_account` (`{system, id, name}` or null: the bank or card account paid from),
+`applied_to` (bills, each with `bill` `{system, id}` and `amount_minor`), and `credits_applied` (vendor
+credits used, each with `credit` `{system, id}` and a positive `amount_minor`; empty when none is).
+
+`amount_minor` is the money paid. A bill can be settled partly by a credit, so the `applied_to` amounts
+less the `credits_applied` amounts are the money paid. A consumer that adds up `applied_to` counts what
+was settled, not what was spent.
 
 A separate schema rather than a direction on `payment.v1`, because the parties differ (customer and
 vendor) and a payment's `applied_to` names invoices while this one names bills.
@@ -135,6 +140,9 @@ published files like the existing ones.
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account` | `Accounts` |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+
+The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
+decimals (ISO 4217: yen, Kuwaiti dinar and others) instead of giving a wrong amount.
 
 The QuickBooks home-currency stub in the existing templates (a missing `CurrencyRef` maps to USD)
 applies to the new ones too, until the per-company currency lookup exists.

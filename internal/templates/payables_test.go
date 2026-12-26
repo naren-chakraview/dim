@@ -208,9 +208,15 @@ func TestPayablesDerivedCases(t *testing.T) {
 			},
 			object{"amount_minor": 115.0, "applied_to.0.amount_minor": 115.0}},
 
-		{"a payment line for a vendor credit is not a bill", "bill_payment", "bill_payment.two-bills",
-			func(t *testing.T, in object) { set(t, in, "Line.1.LinkedTxn.0.TxnType", "VendorCredit") },
-			object{"applied_to": []interface{}{object{"bill": object{"system": "quickbooks-online", "id": "151"}, "amount_minor": 8000.0}}}},
+		{"a payment line for a vendor credit is a credit, not a bill", "bill_payment", "bill_payment.two-bills",
+			func(t *testing.T, in object) {
+				link := object{"TxnId": "154", "TxnType": "VendorCredit"}
+				other := object{"TxnId": "9", "TxnType": "JournalEntry"}
+				in["Line"] = append(in["Line"].([]interface{}), object{"Amount": 1.15, "LinkedTxn": []interface{}{link, other}})
+				in["TotalAmt"] = 133.85
+			},
+			object{"amount_minor": 13385.0, "applied_to.#": 2.0, "credits_applied": []interface{}{
+				object{"credit": object{"system": "quickbooks-online", "id": "154"}, "amount_minor": 115.0}}}},
 		{"another link on a payment line is not the bill", "bill_payment", "bill_payment.check",
 			func(t *testing.T, in object) {
 				links := get(t, in, "Line.0.LinkedTxn").([]interface{})
@@ -278,6 +284,11 @@ func TestPayablesRefuseWhatTheyCannotMap(t *testing.T) {
 			func(t *testing.T, in object) { remove(t, in, "Balance") }, "amount_due_minor"},
 		{"a credit with no balance", "vendor_credit", "vendor_credit.dim-5",
 			func(t *testing.T, in object) { remove(t, in, "Balance") }, "amount_due_minor"},
+		{"a credit used that is reported as a negative amount", "bill_payment", "bill_payment.two-bills",
+			func(t *testing.T, in object) {
+				link := object{"TxnId": "154", "TxnType": "VendorCredit"}
+				in["Line"] = append(in["Line"].([]interface{}), object{"Amount": -50.0, "LinkedTxn": []interface{}{link}})
+			}, "credits_applied"},
 		{"a vendor that does not say if it is active", "vendor", "vendor.computers-by-jenni",
 			func(t *testing.T, in object) { remove(t, in, "Active") }, "active"},
 	}
@@ -294,6 +305,27 @@ func TestPayablesRefuseWhatTheyCannotMap(t *testing.T) {
 				t.Errorf("error does not name %s: %v", c.names, err)
 			}
 		})
+	}
+}
+
+// notTwoDecimals is every ISO 4217 currency in use whose minor unit is not two decimals.
+var notTwoDecimals = strings.Fields(`BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF
+	BHD IQD JOD KWD LYD OMR TND CLF UYW`)
+
+// TestPayablesRefuseCurrenciesWithoutTwoDecimals: the mappings multiply by 100, which would make a yen
+// amount 100 times too large, so such a currency fails the contract.
+func TestPayablesRefuseCurrenciesWithoutTwoDecimals(t *testing.T) {
+	for _, c := range [][2]string{{"bill", "bill.dim-1"}, {"vendor_credit", "vendor_credit.dim-5"}, {"bill_payment", "bill_payment.check"}} {
+		tpl := loadTemplate(t, "quickbooks-online/"+c[0])
+		schema := compileCanonical(t, tpl.Canonical)
+		for _, currency := range notTwoDecimals {
+			in := readObject(t, c[1]+".input.json")
+			set(t, in, "CurrencyRef.value", currency)
+			err := validate(t, schema, mapRecord(t, tpl, in))
+			if err == nil || !strings.Contains(err.Error(), "currency") {
+				t.Errorf("%s in %s: err = %v, want a refusal that names currency", c[0], currency, err)
+			}
+		}
 	}
 }
 
@@ -408,7 +440,10 @@ func contractRecord(t *testing.T, canonical string) object {
 		m["default_payment_terms"] = "Net 30"
 		return m
 	default:
-		return readObject(t, "bill_payment.two-bills.golden.json")
+		m := readObject(t, "bill_payment.two-bills.golden.json")
+		credit := object{"system": "quickbooks-online", "id": "154"}
+		m["credits_applied"] = []interface{}{object{"credit": credit, "amount_minor": 5000.0}}
+		return m
 	}
 }
 
@@ -472,17 +507,20 @@ var contractRules = map[string]struct {
 	},
 	"bill_payment.v1": {
 		objects: map[string][]string{
-			"":                  {"source", "status", "date", "currency", "amount_minor", "vendor", "method", "from_account", "applied_to"},
-			"source":            {"system", "id"},
-			"vendor":            {"system", "id", "name"},
-			"from_account":      {"system", "id", "name"},
-			"applied_to.0":      {"bill", "amount_minor"},
-			"applied_to.0.bill": {"system", "id"},
+			"":                         {"source", "status", "date", "currency", "amount_minor", "vendor", "method", "from_account", "applied_to", "credits_applied"},
+			"source":                   {"system", "id"},
+			"vendor":                   {"system", "id", "name"},
+			"from_account":             {"system", "id", "name"},
+			"applied_to.0":             {"bill", "amount_minor"},
+			"applied_to.0.bill":        {"system", "id"},
+			"credits_applied.0":        {"credit", "amount_minor"},
+			"credits_applied.0.credit": {"system", "id"},
 		},
 		strings: []string{"source.system", "source.id", "vendor.system", "vendor.id", "vendor.name", "method",
-			"from_account.system", "from_account.id", "from_account.name", "applied_to.0.bill.system", "applied_to.0.bill.id"},
+			"from_account.system", "from_account.id", "from_account.name", "applied_to.0.bill.system", "applied_to.0.bill.id",
+			"credits_applied.0.credit.system", "credits_applied.0.credit.id"},
 		dates:    []string{"date"},
-		integers: []string{"amount_minor", "applied_to.0.amount_minor"},
+		integers: []string{"amount_minor", "applied_to.0.amount_minor", "credits_applied.0.amount_minor"},
 		nullable: []string{"method", "from_account", "from_account.name"},
 		enums:    map[string][]string{"status": {"succeeded", "pending", "failed", "reversed"}},
 	},
@@ -572,7 +610,7 @@ func TestPayablesContracts(t *testing.T) {
 					put(false, "currency", bad)
 				}
 			}
-			for _, list := range []string{"lines", "applied_to"} {
+			for _, list := range []string{"lines", "applied_to", "credits_applied"} {
 				if _, ok := contractRecord(t, canonical)[list]; ok {
 					put(false, list, object{})
 				}

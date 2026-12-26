@@ -4,8 +4,10 @@
 # Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
 # Home-currency stub: a missing CurrencyRef maps to USD until a per-company currency lookup exists. The
 # fallback is the only "USD" in this file; replace it when the lookup exists.
-# applied_to holds bills only. A payment that also uses a vendor credit has a line for the credit, so
-# there the applied amounts can sum to more than the payment.
+# A payment that also uses a vendor credit has a line for the credit. It goes in credits_applied, so the
+# applied amounts less the credits are the money paid. No sandbox capture shows one yet.
+# Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
+# in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
 vendor: quickbooks-online
 resource: bill_payment
@@ -25,7 +27,11 @@ mapping: |
     "source": {"system": "quickbooks-online", "id": Id},
     "status": "succeeded",
     "date": TxnDate,
-    "currency": CurrencyRef.value ? CurrencyRef.value : "USD",
+    "currency": CurrencyRef.value in [
+      "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+      "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+      "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
+    ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
     "amount_minor": $round(TotalAmt * 100),
     "vendor": {"system": "quickbooks-online", "id": VendorRef.value, "name": VendorRef.name},
     "method": PayType ? PayType : null,
@@ -36,6 +42,10 @@ mapping: |
         : null),
     "applied_to": [Line[LinkedTxn[TxnType = "Bill"]].{
       "bill": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Bill"].TxnId},
+      "amount_minor": $round(Amount * 100)
+    }],
+    "credits_applied": [Line[LinkedTxn[TxnType = "VendorCredit"]].{
+      "credit": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "VendorCredit"].TxnId},
       "amount_minor": $round(Amount * 100)
     }]
   }

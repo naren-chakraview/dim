@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/bill_payment.v1.schema.json",
   "title": "Bill payment",
-  "description": "Standard payment made to a vendor, version 1. Money is integer minor units. applied_to lists the bills the payment settles.",
+  "description": "Standard payment made to a vendor, version 1. Money is integer minor units. applied_to lists the bills the payment settles, and credits_applied the vendor credits used in it.",
   "type": "object",
   "required": [
     "source",
@@ -13,7 +13,8 @@
     "vendor",
     "method",
     "from_account",
-    "applied_to"
+    "applied_to",
+    "credits_applied"
   ],
   "additionalProperties": false,
   "properties": {
@@ -40,7 +41,7 @@
       "pattern": "^[A-Z]{3}$"
     },
     "amount_minor": {
-      "description": "Gross amount of the payment, minor units.",
+      "description": "Money paid, minor units. Vendor credits used are not part of it.",
       "type": "integer"
     },
     "vendor": {
@@ -72,7 +73,7 @@
     },
     "applied_to": {
       "type": "array",
-      "description": "Bills this payment settles.",
+      "description": "Bills this payment settles, by money and by the credits in credits_applied.",
       "items": {
         "type": "object",
         "required": [
@@ -85,8 +86,31 @@
             "$ref": "#/$defs/source"
           },
           "amount_minor": {
-            "description": "Amount of this payment applied to the bill, minor units.",
+            "description": "Amount settled on the bill, minor units. Includes any credit used on it, so the sum can be more than amount_minor.",
             "type": "integer"
+          }
+        }
+      }
+    },
+    "credits_applied": {
+      "type": "array",
+      "description": "Vendor credits used in this payment. Empty when none is. They reduce the money paid.",
+      "items": {
+        "type": "object",
+        "required": [
+          "credit",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "credit": {
+            "$ref": "#/$defs/source",
+            "description": "The bill record of type credit_note that was used."
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Amount of the credit used, minor units, as a positive number."
           }
         }
       }

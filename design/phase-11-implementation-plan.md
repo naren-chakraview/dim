@@ -163,8 +163,14 @@ null in this milestone's templates.
 - **Shape choices the design left open** are listed under `bill.v1` in the design note: which line fields may be null, a null `name` in references, and refusing a bill linked to several purchase orders.
 - **No task checkboxes.** The section has no task list, so nothing was ticked.
 
+*After the first review* (`design/reviews/2026-12-25-M11.1.md`, Not ready, two issues), the owner chose both fixes: a currency without two decimals is refused, and `bill_payment.v1` gained `credits_applied`. With them, 696 mutations of the schemas and templates were run; the same two survived. The milestone needs a fresh verification.
+
 *Known gaps:*
-- `TestPayablesPassTheRouteContractStep` runs two steps, not a whole route: QuickBooks query paging is still missing, so these templates are outlines like the M7.4 ones.
+- `TestPayablesPassTheRouteContractStep` runs two steps, not a whole route. The source blocks are outlines, like the M7.4 ones, and would not load as routes: QuickBooks query paging is missing, the factory reads `records` and not `records_path`, and no `modified_param` or `modified_header` is set. Loading one is refused.
+- A currency without two decimals is refused, by a fixed ISO 4217 list in each template.
+- `credits_applied` is tested from a derived payment, not a capture. Whether QuickBooks reports a used credit as a positive amount is not confirmed; a negative one is refused.
+- A payment line linked to a journal entry is in neither `applied_to` nor `credits_applied`.
+- From the review's notes, not changed: negative amounts pass the bill contract, a line of an unknown `DetailType` is dropped, and `dimctl validate` does not require `vendor`, `resource` or `source`.
 - Intuit's published vendor credit has no `Balance`. Such a record fails the contract, because what is left of the credit is unknown. The sandbox capture has one.
 - A voided bill payment is not told apart: in Intuit's published example only the memo says "Voided" and the amount is 0, so it maps to `succeeded` with amount 0. A bill with a zero total maps to `paid`.
 
@@ -172,6 +178,7 @@ null in this milestone's templates.
 - Look up a bill's payment terms by `SalesTermRef.value`. (A vendor's `TermRef` can carry the name, and `default_payment_terms` uses it when it does.)
 - Look up the purchase order's number for `order_reference.name`.
 - Decide what a bill against several purchase orders should become.
+- Replace the derived credit payment with a sandbox capture (DIM-3 paid using credit DIM-5).
 
 ---
 
@@ -271,3 +278,6 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-25 | M11.1: `payment_terms` on a QuickBooks bill is null. Looking the term up by its id is left-over work. Agreed by the owner. | A QuickBooks bill carries only the term's id (`SalesTermRef.value`), not its name. |
 | 2026-12-25 | M11.1: `order_reference` is `{system, id, name}` or null, not a string. For QuickBooks, `id` is the linked purchase order's id and `name` is null; the id is never presented as the order number. Agreed by the owner. | `LinkedTxn` gives the order's internal id, not the number people use for it. |
 | 2026-12-25 | M11.1: `number` on `bill.v1` is required but may be null, and is null when `DocNumber` is missing. The app's id is never substituted. Agreed by the owner. | A made-up number would look like the vendor's invoice number. This settles open question 1 of the design note. |
+| 2026-12-25 | M11.1: the QuickBooks bill, vendor credit and bill payment templates refuse a currency whose minor unit is not two decimals. Agreed by the owner. | Review issue 1: amounts are multiplied by 100, so yen came out 100 times too large and passed the contract. |
+| 2026-12-25 | M11.1: `bill_payment.v1` gains `credits_applied`, the vendor credits used in the payment. Agreed by the owner. | Review issue 2: a payment using a credit said more was applied than was paid, with no sign of the credit. Adding it after v1 is in use would need a v2. |
+| 2026-12-25 | Proposed, not agreed: give the M7.4 QuickBooks and Xero invoice and payment templates the same currency rule. | They multiply by 100 in the same way, so yen amounts are 100 times too large there too. |
