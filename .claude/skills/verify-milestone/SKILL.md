@@ -17,6 +17,12 @@ different model from the one that built it.
 - "The tests pass" does not prove an acceptance line. Name the test or command that proves it.
 - If you could not run something, the verdict for that line is "not proven". Never infer a pass.
 
+## Full verification or re-check
+
+If the milestone's newest review says Ready, list what changed since its `**Verified at:**` commit, and
+use the table under "After a Ready verdict" in `REVIEW.md` to choose. For a re-check, follow "Steps for a
+re-check" below. Otherwise follow "Steps".
+
 ## Steps
 
 1. Read the milestone's Scope, Tasks and Acceptance criteria, its design note, and any ADR it names.
@@ -44,3 +50,23 @@ different model from the one that built it.
    - each issue under its own heading, by the bar in `REVIEW.md`, written so it can be copied into a
      GitHub issue (where, what you see, what is expected).
 6. Stop and report. The owner decides what is fixed and when.
+
+## Steps for a re-check
+
+1. List every changed file: `git diff --name-status <verified commit> HEAD`. Sort them into tests,
+   documents, and code, schemas or templates. For each of the last group, say whether it is the
+   milestone's own or came from master, and whether the milestone uses it. For Go code,
+   `go list -deps -test <the milestone's packages>` lists the packages it uses; for `go.mod`, look at which
+   modules changed. If the milestone uses it or owns it, stop here and do the full verification.
+2. Read the diff of what changed, and only that. For a document, check that what it now claims is true.
+   For a merge of master, check that no file of the milestone was changed in resolving conflicts.
+3. Confirm that no test was loosened, as `REVIEW.md` defines it: read the diff of every changed test,
+   `testdata` file and `scripts/ready/may-skip.txt`.
+4. Run the ready gate (`go run ./scripts/ready`) at the commit you checked.
+5. If all of that holds, update the milestone's newest review file: set `**Verified at:**` to the commit
+   you checked, and add a section `## Re-check, YYYY-MM-DD, at <commit>` with what changed, why a
+   re-check was enough, what you found about the tests, and the gate's result. Leave the earlier
+   sections as they are. Then run the gate with `-milestone M11.N`.
+6. If anything fails, leave `**Verified at:**` alone, set the verdict to Not ready and write the issue as
+   in the full steps.
+7. Stop and report.
