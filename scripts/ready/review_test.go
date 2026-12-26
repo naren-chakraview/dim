@@ -191,3 +191,14 @@ func TestVerifiedCommitInBackticksIsAccepted(t *testing.T) {
 		t.Fatalf("backticked commit refused: %v", problems)
 	}
 }
+
+// A Windows checkout or editor can leave a review with CRLF line endings. .gitattributes keeps
+// checkouts on LF, but a file saved with CRLF must still be read the same way.
+func TestReviewWithCRLFLineEndingsIsAccepted(t *testing.T) {
+	name := "2026-12-25-M11.0.md"
+	body := strings.ReplaceAll(reviewBody("Ready", "`"+verifiedSHA+"`"), "\n", "\r\n")
+	problems := CheckReview("M11.0", []string{name}, reads(map[string]string{name: body}), cleanGit())
+	if len(problems) != 0 {
+		t.Fatalf("CRLF review refused: %v", problems)
+	}
+}
