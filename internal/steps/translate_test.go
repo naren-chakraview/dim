@@ -3,6 +3,7 @@ package steps
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/naren-chakraview/dim/internal/engine"
@@ -587,5 +588,29 @@ func TestTranslateWithJSONMarshalRoundtrip(t *testing.T) {
 
 	if unmarshaled["total"] != 15.0 {
 		t.Errorf("Roundtrip failed: total mismatch")
+	}
+}
+
+// TestTranslateNullIsNil: a JSONata null reaches the next step as nil, at any depth. The library
+// returns a typed nil pointer for it, which a contract step refuses as an invalid type.
+func TestTranslateNullIsNil(t *testing.T) {
+	cases := map[string]interface{}{
+		`null`:                            nil,
+		`{"a": null, "b": body.id}`:       map[string]interface{}{"a": nil, "b": "o1"},
+		`{"a": {"b": null}}`:              map[string]interface{}{"a": map[string]interface{}{"b": nil}},
+		`{"a": [null, {"b": null}, "c"]}`: map[string]interface{}{"a": []interface{}{nil, map[string]interface{}{"b": nil}, "c"}},
+	}
+	for expr, want := range cases {
+		step, err := NewTranslateStep(expr)
+		if err != nil {
+			t.Fatalf("%s: %v", expr, err)
+		}
+		out, err := step.Execute(context.Background(), engine.NewMessage(map[string]interface{}{"id": "o1"}, "r", "1"))
+		if err != nil {
+			t.Fatalf("%s: %v", expr, err)
+		}
+		if !reflect.DeepEqual(out.Body, want) {
+			t.Errorf("%s = %#v, want %#v", expr, out.Body, want)
+		}
 	}
 }

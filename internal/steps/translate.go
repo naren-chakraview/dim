@@ -54,7 +54,34 @@ func (t *TranslateStep) Execute(ctx context.Context, msg *engine.Message) (*engi
 	// Create a new message with the result as the body
 	// Copy the original message structure to preserve headers
 	newMsg := msg.Copy()
+	plainNulls(result)
 	newMsg.Body = result
 
 	return newMsg, nil
+}
+
+// plainNulls replaces each JSONata null inside a mapped body with nil. The library returns a typed nil
+// pointer for null, which marshals as null but which JSON Schema validation refuses. Only the maps and
+// lists that hold one are written to, and those are the mapping's own output, never the input message.
+func plainNulls(v interface{}) {
+	isNull := func(item interface{}) bool {
+		p, ok := item.(*interface{})
+		return ok && p == nil
+	}
+	switch c := v.(type) {
+	case map[string]interface{}:
+		for k, item := range c {
+			if isNull(item) {
+				c[k] = nil
+			}
+			plainNulls(item)
+		}
+	case []interface{}:
+		for i, item := range c {
+			if isNull(item) {
+				c[i] = nil
+			}
+			plainNulls(item)
+		}
+	}
 }
