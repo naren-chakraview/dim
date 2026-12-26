@@ -44,7 +44,7 @@ var goldenCases = map[string][]string{
 	"quickbooks-online/bill":          {"dim-1", "dim-2", "dim-3", "dim-4", "dim-6", "dim-7"},
 	"quickbooks-online/vendor_credit": {"dim-5"},
 	"quickbooks-online/vendor":        {"computers-by-jenni", "bobs-burger-joint"},
-	"quickbooks-online/bill_payment":  {"two-bills", "credit-card", "check"},
+	"quickbooks-online/bill_payment":  {"two-bills", "credit-card", "check", "vendor-credit"},
 }
 
 type template = Template

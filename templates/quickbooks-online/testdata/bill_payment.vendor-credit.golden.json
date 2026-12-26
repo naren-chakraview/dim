@@ -1,0 +1,39 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "155"
+  },
+  "status": "succeeded",
+  "date": "2026-12-25",
+  "currency": "USD",
+  "amount_minor": 10000,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Computers by Jenni"
+  },
+  "method": "Check",
+  "from_account": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Checking"
+  },
+  "applied_to": [
+    {
+      "bill": {
+        "system": "quickbooks-online",
+        "id": "149"
+      },
+      "amount_minor": 15000
+    }
+  ],
+  "credits_applied": [
+    {
+      "credit": {
+        "system": "quickbooks-online",
+        "id": "154"
+      },
+      "amount_minor": 5000
+    }
+  ]
+}

@@ -99,6 +99,13 @@ credits used, each with `credit` `{system, id}` and a positive `amount_minor`; e
 less the `credits_applied` amounts are the money paid. A consumer that adds up `applied_to` counts what
 was settled, not what was spent.
 
+A payment for which that does not hold is refused, because the record would be wrong about where the
+money went. JSON Schema cannot add up two lists, so the template checks it: when the amounts do not
+agree, `amount_minor` is null and the contract refuses the record. In QuickBooks that refuses a payment
+with a line linked to a journal entry, to a card credit or to nothing, one with a line linked to both a
+bill and a credit, and one with money not applied to any bill. A template for another app has to make
+the same check.
+
 A separate schema rather than a direction on `payment.v1`, because the parties differ (customer and
 vendor) and a payment's `applied_to` names invoices while this one names bills.
 
@@ -136,7 +143,7 @@ published files like the existing ones.
 | Canonical | QuickBooks Online | Xero |
 | --- | --- | --- |
 | `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class). `DepartmentRef` as location. `payment_terms` is null, because `SalesTermRef` on a bill has only the term's id. `LinkedTxn` of type `PurchaseOrder` as `order_reference`: `id` is the linked order's id, `name` is null. `number` is null when `DocNumber` is missing | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
-| `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to`; `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
+| `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to` and of type `VendorCredit` as `credits_applied`; refused unless the first less the second is `TotalAmt`. `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account` | `Accounts` |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |

@@ -18,7 +18,8 @@ responses of a QuickBooks Online sandbox company, captured 2026-12-25. Only the 
 | `vendor_credit.dim-5` | A vendor credit, none of it used |
 | `bill_payment.two-bills` | 135.00 by credit card, for DIM-6 (55.00) and DIM-7 (80.00) |
 | `bill_payment.credit-card` | 145.00 by credit card, for DIM-2 |
-| `bill_payment.check` | 250.00 by check. Not a payment of a DIM- bill: those were all paid by card, so this is one of the sandbox's own sample payments. The bill and vendor it names are not here |
+| `bill_payment.check` | 250.00 by check. Not a payment of a DIM- bill: the only check payment of one also uses a credit, so this is one of the sandbox's own sample payments. The bill and vendor it names are not here |
+| `bill_payment.vendor-credit` | 150.00 of DIM-3 settled with 50.00 of credit DIM-5 and 100.00 by check. Captured after `bill.dim-3` and `vendor_credit.dim-5`, so their balances do not show it |
 | `vendor.computers-by-jenni`, `vendor.bobs-burger-joint` | The two vendors of the DIM- bills, one with contact details and one without |
 
 Replaced, and nothing else:

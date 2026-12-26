@@ -5,7 +5,9 @@
 # Home-currency stub: a missing CurrencyRef maps to USD until a per-company currency lookup exists. The
 # fallback is the only "USD" in this file; replace it when the lookup exists.
 # A payment that also uses a vendor credit has a line for the credit. It goes in credits_applied, so the
-# applied amounts less the credits are the money paid. No sandbox capture shows one yet.
+# applied amounts less the credits are the money paid. When they are not, amount_minor is null and the
+# contract refuses the payment: it has a line this mapping cannot place (linked to a journal entry, a card
+# credit or nothing), or money that was not applied.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
@@ -23,6 +25,16 @@ auth:
     connection: quickbooks-online
     credential: "${SECRET:dim-instance-credential}"
 mapping: |
+  (
+  $applied := [body.Line[LinkedTxn[TxnType = "Bill"]].{
+    "bill": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Bill"].TxnId},
+    "amount_minor": $round(Amount * 100)
+  }];
+  $credits := [body.Line[LinkedTxn[TxnType = "VendorCredit"]].{
+    "credit": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "VendorCredit"].TxnId},
+    "amount_minor": $round(Amount * 100)
+  }];
+  $paid := $round(body.TotalAmt * 100);
   body.{
     "source": {"system": "quickbooks-online", "id": Id},
     "status": "succeeded",
@@ -32,7 +44,7 @@ mapping: |
       "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
       "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
     ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
-    "amount_minor": $round(TotalAmt * 100),
+    "amount_minor": $sum([$applied.amount_minor]) - $sum([$credits.amount_minor]) = $paid ? $paid : null,
     "vendor": {"system": "quickbooks-online", "id": VendorRef.value, "name": VendorRef.name},
     "method": PayType ? PayType : null,
     "from_account": $exists(CheckPayment.BankAccountRef.value)
@@ -40,12 +52,7 @@ mapping: |
       : ($exists(CreditCardPayment.CCAccountRef.value)
         ? {"system": "quickbooks-online", "id": CreditCardPayment.CCAccountRef.value, "name": CreditCardPayment.CCAccountRef.name ? CreditCardPayment.CCAccountRef.name : null}
         : null),
-    "applied_to": [Line[LinkedTxn[TxnType = "Bill"]].{
-      "bill": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Bill"].TxnId},
-      "amount_minor": $round(Amount * 100)
-    }],
-    "credits_applied": [Line[LinkedTxn[TxnType = "VendorCredit"]].{
-      "credit": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "VendorCredit"].TxnId},
-      "amount_minor": $round(Amount * 100)
-    }]
+    "applied_to": $applied,
+    "credits_applied": $credits
   }
+  )

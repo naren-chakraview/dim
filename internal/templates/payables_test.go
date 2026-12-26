@@ -96,6 +96,10 @@ func remove(t *testing.T, v interface{}, path string) {
 
 func purchaseOrder(id string) object { return object{"TxnId": id, "TxnType": "PurchaseOrder"} }
 
+func paymentLine(amount float64, txnType, id string) object {
+	return object{"Amount": amount, "LinkedTxn": []interface{}{object{"TxnId": id, "TxnType": txnType}}}
+}
+
 func TestPayablesDerivedCases(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -217,6 +221,14 @@ func TestPayablesDerivedCases(t *testing.T) {
 			},
 			object{"amount_minor": 13385.0, "applied_to.#": 2.0, "credits_applied": []interface{}{
 				object{"credit": object{"system": "quickbooks-online", "id": "154"}, "amount_minor": 115.0}}}},
+		{"every credit used is listed, each with its own id", "bill_payment", "bill_payment.vendor-credit",
+			func(t *testing.T, in object) {
+				bill := get(t, in, "Line.0")
+				in["Line"] = []interface{}{bill, paymentLine(30, "VendorCredit", "154"), paymentLine(20, "VendorCredit", "160")}
+			},
+			object{"amount_minor": 10000.0, "credits_applied": []interface{}{
+				object{"credit": object{"system": "quickbooks-online", "id": "154"}, "amount_minor": 3000.0},
+				object{"credit": object{"system": "quickbooks-online", "id": "160"}, "amount_minor": 2000.0}}}},
 		{"another link on a payment line is not the bill", "bill_payment", "bill_payment.check",
 			func(t *testing.T, in object) {
 				links := get(t, in, "Line.0.LinkedTxn").([]interface{})
@@ -286,9 +298,31 @@ func TestPayablesRefuseWhatTheyCannotMap(t *testing.T) {
 			func(t *testing.T, in object) { remove(t, in, "Balance") }, "amount_due_minor"},
 		{"a credit used that is reported as a negative amount", "bill_payment", "bill_payment.two-bills",
 			func(t *testing.T, in object) {
-				link := object{"TxnId": "154", "TxnType": "VendorCredit"}
-				in["Line"] = append(in["Line"].([]interface{}), object{"Amount": -50.0, "LinkedTxn": []interface{}{link}})
+				in["Line"] = append(in["Line"].([]interface{}), paymentLine(-50, "VendorCredit", "154"))
+				in["TotalAmt"] = 185.0 // what the lines come to, so only the sign is wrong
 			}, "credits_applied"},
+
+		// The captured payment settles 150.00 of a bill with 50.00 of credit and 100.00 of money. In each
+		// case below the 50.00 is something bill_payment.v1 has no place for, so the amounts do not add up.
+		{"a payment line linked to a journal entry", "bill_payment", "bill_payment.vendor-credit",
+			func(t *testing.T, in object) { set(t, in, "Line.1", paymentLine(50, "JournalEntry", "9")) }, "amount_minor"},
+		{"a payment line linked to a card credit", "bill_payment", "bill_payment.vendor-credit",
+			func(t *testing.T, in object) { set(t, in, "Line.1", paymentLine(50, "CreditCardCredit", "9")) }, "amount_minor"},
+		{"a payment line with no LinkedTxn", "bill_payment", "bill_payment.vendor-credit",
+			func(t *testing.T, in object) { set(t, in, "Line.1", object{"Amount": 50.0}) }, "amount_minor"},
+		{"a payment line with an empty LinkedTxn", "bill_payment", "bill_payment.vendor-credit",
+			func(t *testing.T, in object) {
+				set(t, in, "Line.1", object{"Amount": 50.0, "LinkedTxn": []interface{}{}})
+			}, "amount_minor"},
+		{"a payment with money left over", "bill_payment", "bill_payment.check",
+			func(t *testing.T, in object) { in["TotalAmt"] = 250.01 }, "amount_minor"},
+		{"a payment applied to nothing that paid something", "bill_payment", "bill_payment.check",
+			func(t *testing.T, in object) { in["Line"] = []interface{}{} }, "amount_minor"},
+		{"a payment line that is both a bill and a credit", "bill_payment", "bill_payment.two-bills",
+			func(t *testing.T, in object) {
+				links := get(t, in, "Line.1.LinkedTxn").([]interface{})
+				set(t, in, "Line.1.LinkedTxn", append(links, object{"TxnId": "154", "TxnType": "VendorCredit"}))
+			}, "amount_minor"},
 		{"a vendor that does not say if it is active", "vendor", "vendor.computers-by-jenni",
 			func(t *testing.T, in object) { remove(t, in, "Active") }, "active"},
 	}
@@ -365,6 +399,27 @@ func TestPaymentsAgreeWithTheirBills(t *testing.T) {
 		}
 		if sum != c.amount {
 			t.Errorf("%s: applied amounts sum to %v, want %v", c.payment, sum, c.amount)
+		}
+	}
+}
+
+// TestPaymentWithACreditNamesItsBillAndCredit joins the captured payment that used a credit to the
+// captured bill (DIM-3) and vendor credit (DIM-5) it names. Those two were captured before the payment
+// was made, so their balances do not show it, and only the ids and the vendor are compared.
+func TestPaymentWithACreditNamesItsBillAndCredit(t *testing.T) {
+	mapped := func(resource, name string) interface{} {
+		return mapRecord(t, loadTemplate(t, "quickbooks-online/"+resource), readObject(t, resource+"."+name+".input.json"))
+	}
+	payment, bill, credit := mapped("bill_payment", "vendor-credit"), mapped("bill", "dim-3"), mapped("vendor_credit", "dim-5")
+	if got, want := get(t, payment, "applied_to.0.bill"), get(t, bill, "source"); !reflect.DeepEqual(got, want) {
+		t.Errorf("the payment names bill %v, want DIM-3, %v", got, want)
+	}
+	if got, want := get(t, payment, "credits_applied.0.credit"), get(t, credit, "source"); !reflect.DeepEqual(got, want) {
+		t.Errorf("the payment names credit %v, want DIM-5, %v", got, want)
+	}
+	for _, r := range []interface{}{bill, credit} {
+		if got, want := get(t, payment, "vendor"), get(t, r, "vendor"); !reflect.DeepEqual(got, want) {
+			t.Errorf("the payment's vendor is %v, want %v", got, want)
 		}
 	}
 }
