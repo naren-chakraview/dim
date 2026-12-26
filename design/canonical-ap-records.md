@@ -46,8 +46,8 @@ These apply to `invoice.v2` and to `bill.v1`, which is born with them.
 | --- | --- | --- | --- |
 | `type` | `"invoice"` or `"credit_note"` | BT-3 (380, 381) | Credit notes change every payables and receivables total, so they must be told apart. Amounts stay positive; `type` says which way they count |
 | `status` | adds `"partially_paid"` | none | Derived from amounts in templates: paid when amount due is 0, partially paid when something is paid and something is due |
-| `payment_terms` | string or null | BT-20 | As the app states them, such as "Net 30" |
-| `order_reference` | string or null | BT-13 | The purchase order the document is billed against |
+| `payment_terms` | string or null | BT-20 | As the app states them, such as "Net 30". Null when the document carries only the term's id, as a QuickBooks bill does: the id is never presented as the terms |
+| `order_reference` | `{system, id, name}` or null | BT-13 | The purchase order the document is billed against. `id` is the app's id for the order; `name` is the order number people use, or null when the document does not carry it. The id is never presented as the order number |
 | `contract_reference` | string or null | BT-12 | The contract it is billed against |
 | `preceding_reference` | string or null | BT-25 | On a credit note, the invoice or bill it corrects |
 | `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to |
@@ -76,7 +76,8 @@ Required: `source`, `type`, `number`, `status`, `issue_date`, `currency`, `vendo
 `subtotal_minor`, `tax_minor`, `total_minor`, `amount_paid_minor`, `amount_due_minor`.
 
 `number` is the vendor's invoice number (BT-1 on their invoice). Apps often allow it to be empty on a
-bill; the template then uses the app's own id, and the description says so.
+bill, so it is required but may be null: a record must say that there is no number. A template never
+puts the app's own id there; that id is in `source.id`.
 
 ### `bill_payment.v1`
 
@@ -121,7 +122,7 @@ published files like the existing ones.
 
 | Canonical | QuickBooks Online | Xero |
 | --- | --- | --- |
-| `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class). `DepartmentRef` as location. `SalesTermRef` as payment terms. `LinkedTxn` of type `PurchaseOrder` as `order_reference` | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
+| `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class). `DepartmentRef` as location. `payment_terms` is null, because `SalesTermRef` on a bill has only the term's id. `LinkedTxn` of type `PurchaseOrder` as `order_reference`: `id` is the linked order's id, `name` is null. `number` is null when `DocNumber` is missing | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
 | `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to`; `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account` | `Accounts` |
@@ -151,7 +152,6 @@ applies to the new ones too, until the per-company currency lookup exists.
 
 ## Open questions
 
-1. Whether `bill.v1.number` should be required at all, given how often small businesses leave the
-   vendor's invoice number empty.
+1. Decided 2026-12-25: `bill.v1.number` is required but may be null (see `bill.v1` above).
 2. Whether credit notes should be their own records (`credit_note.v1`) rather than a `type` on invoices
    and bills. A `type` keeps one record for totals; separate records match how the apps store them.
