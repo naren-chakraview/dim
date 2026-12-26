@@ -38,12 +38,25 @@ func TestRouterAddAndRemoveWhileMessagesFlow(t *testing.T) {
 		return gm
 	}
 
+	// A message sent before any route is added goes nowhere, and all 500 can be. So after them, keep
+	// sending until one is delivered or the deadline passes.
+	sendCtx, stopSending := context.WithTimeout(ctx, 3*time.Second)
+	defer stopSending()
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		for j := 0; j < 500; j++ {
-			in.Send(ctx, engine.NewMessage(map[string]interface{}{"j": j}, "", ""))
+		for j := 0; j < 500 || atomic.LoadInt64(&delivered) == 0; j++ {
+			if err := in.Send(sendCtx, engine.NewMessage(map[string]interface{}{"j": j}, "", "")); err != nil {
+				return
+			}
+			if j >= 500 {
+				select {
+				case <-sendCtx.Done():
+					return
+				case <-time.After(time.Millisecond):
+				}
+			}
 		}
 	}()
 	for i := 0; i < 20; i++ {
@@ -56,10 +69,6 @@ func TestRouterAddAndRemoveWhileMessagesFlow(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	deadline := time.Now().Add(3 * time.Second)
-	for atomic.LoadInt64(&delivered) == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
 	if atomic.LoadInt64(&delivered) == 0 {
 		t.Fatal("no message reached a route added while traffic flowed")
 	}
