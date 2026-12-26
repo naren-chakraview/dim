@@ -1,0 +1,69 @@
+{
+  "DueDate": "2027-01-01",
+  "VendorAddr": {
+    "Id": "105",
+    "Line1": "Bob's Burger Joint"
+  },
+  "Balance": 0,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "151",
+  "SyncToken": "2",
+  "MetaData": {
+    "CreateTime": "2026-12-25T20:45:03-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-12-25T20:51:10-08:00"
+  },
+  "DocNumber": "DIM-7",
+  "TxnDate": "2026-12-26",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [
+    {
+      "TxnId": "153",
+      "TxnType": "BillPaymentCheck"
+    }
+  ],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "lunch",
+      "Amount": 80,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "ClassRef": {
+          "value": "1000000003",
+          "name": "class-2"
+        },
+        "AccountRef": {
+          "value": "23",
+          "name": "Travel Meals"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "56",
+    "name": "Bob's Burger Joint"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 80
+}

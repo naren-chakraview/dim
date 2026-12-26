@@ -1,0 +1,38 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "151"
+  },
+  "type": "invoice",
+  "number": "DIM-7",
+  "status": "paid",
+  "issue_date": "2026-12-26",
+  "due_date": "2027-01-01",
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "56",
+    "name": "Bob's Burger Joint"
+  },
+  "lines": [
+    {
+      "description": "lunch",
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 8000,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": null
+    }
+  ],
+  "subtotal_minor": 8000,
+  "tax_minor": 0,
+  "total_minor": 8000,
+  "amount_paid_minor": 8000,
+  "amount_due_minor": 0
+}

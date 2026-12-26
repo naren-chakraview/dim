@@ -21,11 +21,15 @@ const (
 )
 
 // required is the coverage the M7.4 acceptance criteria name: QuickBooks Online and Xero
-// (invoices, payments, customers) and Stripe (payments, invoices).
+// (invoices, payments, customers) and Stripe (payments, invoices), and the payables M11.1 adds.
 var required = []string{
 	"quickbooks-online/invoice",
 	"quickbooks-online/payment",
 	"quickbooks-online/customer",
+	"quickbooks-online/bill",
+	"quickbooks-online/vendor_credit",
+	"quickbooks-online/vendor",
+	"quickbooks-online/bill_payment",
 	"xero/invoice",
 	"xero/payment",
 	"xero/customer",
@@ -33,16 +37,17 @@ var required = []string{
 	"stripe/invoice",
 }
 
-// template is the shape of templates/<vendor>/<resource>.template.yaml.
-type template struct {
-	Template  int                    `yaml:"template"`
-	Vendor    string                 `yaml:"vendor"`
-	Resource  string                 `yaml:"resource"`
-	Canonical string                 `yaml:"canonical"`
-	Source    map[string]interface{} `yaml:"source"`
-	Auth      map[string]interface{} `yaml:"auth"`
-	Mapping   string                 `yaml:"mapping"`
+// goldenCases names the golden files of templates that have more than one: <resource>.<case>.input.json
+// and <resource>.<case>.golden.json. A template not listed has one pair, <resource>.input.json and
+// <resource>.golden.json.
+var goldenCases = map[string][]string{
+	"quickbooks-online/bill":          {"dim-1", "dim-2", "dim-3", "dim-4", "dim-6", "dim-7"},
+	"quickbooks-online/vendor_credit": {"dim-5"},
+	"quickbooks-online/vendor":        {"computers-by-jenni", "bobs-burger-joint"},
+	"quickbooks-online/bill_payment":  {"two-bills", "credit-card", "check"},
 }
+
+type template = Template
 
 func loadTemplate(t *testing.T, key string) template {
 	t.Helper()
@@ -118,36 +123,6 @@ func validate(t *testing.T, schema *jsonschema.Schema, record interface{}) error
 	return schema.Validate(normalize(t, record))
 }
 
-// validateAuth enforces the M7.4 auth rule: a template names a secret reference, never a
-// literal credential. OAuth vendors use the token broker (M7.3); API keys use a bearer
-// secret from the existing providers.
-func validateAuth(auth map[string]interface{}) error {
-	bearer, hasBearer := auth["bearer"].(string)
-	broker, hasBroker := auth["broker"].(map[string]interface{})
-	switch {
-	case hasBearer == hasBroker:
-		return errString("auth must set exactly one of bearer or broker")
-	case hasBearer:
-		if !strings.HasPrefix(bearer, "${SECRET:") {
-			return errString("auth.bearer must be a ${SECRET:...} reference")
-		}
-	default:
-		conn, _ := broker["connection"].(string)
-		cred, _ := broker["credential"].(string)
-		if conn == "" {
-			return errString("auth.broker.connection is required")
-		}
-		if !strings.HasPrefix(cred, "${SECRET:") {
-			return errString("auth.broker.credential must be a ${SECRET:...} reference")
-		}
-	}
-	return nil
-}
-
-type errString string
-
-func (e errString) Error() string { return string(e) }
-
 func TestRequiredVendorTemplatesExist(t *testing.T) {
 	for _, key := range required {
 		if _, err := os.Stat(filepath.Join(templatesDir, key+".template.yaml")); err != nil {
@@ -202,27 +177,39 @@ func TestAuthRuleRejectsLiteralCredentials(t *testing.T) {
 // compares the result to the golden file, then validates both against the canonical schema.
 func TestEveryMappingReproducesItsGolden(t *testing.T) {
 	for _, key := range required {
-		key := key
-		t.Run(strings.ReplaceAll(key, "/", "_"), func(t *testing.T) {
-			tpl := loadTemplate(t, key)
-			schema := compileCanonical(t, tpl.Canonical)
-			dir := filepath.Join(templatesDir, tpl.Vendor, "testdata")
-			input := readJSON(t, filepath.Join(dir, tpl.Resource+".input.json"))
-			golden := readJSON(t, filepath.Join(dir, tpl.Resource+".golden.json"))
+		names := []string{""}
+		if cases, ok := goldenCases[key]; ok {
+			names = names[:0]
+			for _, c := range cases {
+				names = append(names, "."+c)
+			}
+		}
+		for _, name := range names {
+			t.Run(strings.ReplaceAll(key, "/", "_")+name, func(t *testing.T) {
+				checkGolden(t, loadTemplate(t, key), name)
+			})
+		}
+	}
+}
 
-			got := mapRecord(t, tpl, input)
-			if !reflect.DeepEqual(got, golden) {
-				gb, _ := json.MarshalIndent(got, "", "  ")
-				wb, _ := json.MarshalIndent(golden, "", "  ")
-				t.Errorf("mapping output differs from golden\n--- got\n%s\n--- want\n%s", gb, wb)
-			}
-			if err := validate(t, schema, got); err != nil {
-				t.Errorf("mapped record fails %s: %v", tpl.Canonical, err)
-			}
-			if err := validate(t, schema, golden); err != nil {
-				t.Errorf("golden record fails %s: %v", tpl.Canonical, err)
-			}
-		})
+func checkGolden(t *testing.T, tpl template, name string) {
+	t.Helper()
+	schema := compileCanonical(t, tpl.Canonical)
+	base := filepath.Join(templatesDir, tpl.Vendor, "testdata", tpl.Resource+name)
+	input := readJSON(t, base+".input.json")
+	golden := readJSON(t, base+".golden.json")
+
+	got := mapRecord(t, tpl, input)
+	if !reflect.DeepEqual(got, golden) {
+		gb, _ := json.MarshalIndent(got, "", "  ")
+		wb, _ := json.MarshalIndent(golden, "", "  ")
+		t.Errorf("mapping output differs from golden\n--- got\n%s\n--- want\n%s", gb, wb)
+	}
+	if err := validate(t, schema, got); err != nil {
+		t.Errorf("mapped record fails %s: %v", tpl.Canonical, err)
+	}
+	if err := validate(t, schema, golden); err != nil {
+		t.Errorf("golden record fails %s: %v", tpl.Canonical, err)
 	}
 }
 

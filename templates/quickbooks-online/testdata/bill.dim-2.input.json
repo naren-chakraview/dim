@@ -1,0 +1,71 @@
+{
+  "DueDate": "2026-12-25",
+  "VendorAddr": {
+    "Id": "98",
+    "Line1": "Pat Example",
+    "Line2": "Computers by Jenni",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000"
+  },
+  "Balance": 155,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "146",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-12-25T19:44:39-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-12-25T20:34:26-08:00"
+  },
+  "DocNumber": "DIM-2",
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [
+    {
+      "TxnId": "147",
+      "TxnType": "BillPaymentCheck"
+    }
+  ],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Amount": 300,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "AccountRef": {
+          "value": "15",
+          "name": "Office Expenses"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 300
+}

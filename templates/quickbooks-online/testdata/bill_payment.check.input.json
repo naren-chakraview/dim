@@ -1,0 +1,40 @@
+{
+  "VendorRef": {
+    "value": "41",
+    "name": "Hicks Hardware"
+  },
+  "PayType": "Check",
+  "CheckPayment": {
+    "BankAccountRef": {
+      "value": "35",
+      "name": "Checking"
+    },
+    "PrintStatus": "NotSet"
+  },
+  "TotalAmt": 250,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "79",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-28T13:01:57-08:00",
+    "LastUpdatedTime": "2026-11-28T13:01:57-08:00"
+  },
+  "DocNumber": "7",
+  "TxnDate": "2026-11-08",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Amount": 250,
+      "LinkedTxn": [
+        {
+          "TxnId": "2",
+          "TxnType": "Bill"
+        }
+      ]
+    }
+  ]
+}

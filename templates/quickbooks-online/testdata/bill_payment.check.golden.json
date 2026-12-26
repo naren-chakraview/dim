@@ -1,0 +1,30 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "79"
+  },
+  "status": "succeeded",
+  "date": "2026-11-08",
+  "currency": "USD",
+  "amount_minor": 25000,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "41",
+    "name": "Hicks Hardware"
+  },
+  "method": "Check",
+  "from_account": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Checking"
+  },
+  "applied_to": [
+    {
+      "bill": {
+        "system": "quickbooks-online",
+        "id": "2"
+      },
+      "amount_minor": 25000
+    }
+  ]
+}

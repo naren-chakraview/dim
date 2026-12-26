@@ -1,0 +1,42 @@
+{
+  "VendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "PayType": "CreditCard",
+  "CreditCardPayment": {
+    "CCAccountRef": {
+      "value": "41",
+      "name": "Mastercard"
+    }
+  },
+  "TotalAmt": 145,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "147",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-25T20:34:26-08:00",
+    "LastUpdatedTime": "2026-12-25T20:34:26-08:00"
+  },
+  "DocNumber": "1",
+  "TxnDate": "2026-12-25",
+  "DepartmentRef": {
+    "value": "1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Amount": 145,
+      "LinkedTxn": [
+        {
+          "TxnId": "146",
+          "TxnType": "Bill"
+        }
+      ]
+    }
+  ]
+}

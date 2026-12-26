@@ -1,0 +1,11 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "56"
+  },
+  "name": "Bob's Burger Joint",
+  "email": null,
+  "phone": null,
+  "active": true,
+  "default_payment_terms": null
+}

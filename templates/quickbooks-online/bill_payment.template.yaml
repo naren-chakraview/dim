@@ -1,0 +1,41 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# Home-currency stub: a missing CurrencyRef maps to USD until a per-company currency lookup exists. The
+# fallback is the only "USD" in this file; replace it when the lookup exists.
+# applied_to holds bills only. A payment that also uses a vendor credit has a line for the credit, so
+# there the applied amounts can sum to more than the payment.
+template: 1
+vendor: quickbooks-online
+resource: bill_payment
+canonical: bill_payment.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20BillPayment
+  records_path: QueryResponse.BillPayment
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "status": "succeeded",
+    "date": TxnDate,
+    "currency": CurrencyRef.value ? CurrencyRef.value : "USD",
+    "amount_minor": $round(TotalAmt * 100),
+    "vendor": {"system": "quickbooks-online", "id": VendorRef.value, "name": VendorRef.name},
+    "method": PayType ? PayType : null,
+    "from_account": $exists(CheckPayment.BankAccountRef.value)
+      ? {"system": "quickbooks-online", "id": CheckPayment.BankAccountRef.value, "name": CheckPayment.BankAccountRef.name ? CheckPayment.BankAccountRef.name : null}
+      : ($exists(CreditCardPayment.CCAccountRef.value)
+        ? {"system": "quickbooks-online", "id": CreditCardPayment.CCAccountRef.value, "name": CreditCardPayment.CCAccountRef.name ? CreditCardPayment.CCAccountRef.name : null}
+        : null),
+    "applied_to": [Line[LinkedTxn[TxnType = "Bill"]].{
+      "bill": {"system": "quickbooks-online", "id": LinkedTxn[TxnType = "Bill"].TxnId},
+      "amount_minor": $round(Amount * 100)
+    }]
+  }

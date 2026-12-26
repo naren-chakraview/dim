@@ -1,0 +1,48 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "145"
+  },
+  "type": "invoice",
+  "number": "DIM-1",
+  "status": "open",
+  "issue_date": "2026-12-25",
+  "due_date": "2027-01-04",
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "35",
+    "name": "Computers by Jenni"
+  },
+  "lines": [
+    {
+      "description": null,
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 57500,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": null
+    },
+    {
+      "description": null,
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 22500,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": null
+    }
+  ],
+  "subtotal_minor": 80000,
+  "tax_minor": 0,
+  "total_minor": 80000,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 80000
+}

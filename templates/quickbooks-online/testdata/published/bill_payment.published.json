@@ -1,0 +1,36 @@
+{
+  "SyncToken": "0",
+  "domain": "QBO",
+  "VendorRef": {
+    "name": "Bob's Burger Joint",
+    "value": "56"
+  },
+  "TxnDate": "2015-07-14",
+  "TotalAmt": 200.0,
+  "PayType": "Check",
+  "PrivateNote": "Acct. 1JK90",
+  "sparse": false,
+  "Line": [
+    {
+      "Amount": 200.0,
+      "LinkedTxn": [
+        {
+          "TxnId": "234",
+          "TxnType": "Bill"
+        }
+      ]
+    }
+  ],
+  "Id": "236",
+  "CheckPayment": {
+    "PrintStatus": "NeedToPrint",
+    "BankAccountRef": {
+      "name": "Checking",
+      "value": "35"
+    }
+  },
+  "MetaData": {
+    "CreateTime": "2015-07-14T12:34:04-07:00",
+    "LastUpdatedTime": "2015-07-14T12:34:04-07:00"
+  }
+}

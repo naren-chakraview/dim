@@ -8,6 +8,10 @@ from the rendered docs pages. Not captured from a sandbox company. Retrieved 202
 | `invoice.published.json` | `developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/invoice` | a create-response Invoice (DocNumber 1037, id 130, three SalesItemLineDetail lines plus a subtotal row) |
 | `payment.published.json` | `.../all-entities/payment` | a create-response Payment (id 163, applied to invoice 70) |
 | `customer.published.json` | `.../all-entities/customer` | a create-response Customer (id 2, email and phone) |
+| `bill.published.json` | `.../all-entities/bill` | the sample Bill (id 25, paid, no DocNumber). Retrieved 2026-12-25 |
+| `vendor_credit.published.json` | `.../all-entities/vendorcredit` | the sample VendorCredit (id 255). It has no `Balance`, so the contract refuses it as published. Retrieved 2026-12-25 |
+| `vendor.published.json` | `.../all-entities/vendor` | the sample Vendor (id 30). Retrieved 2026-12-25 |
+| `bill_payment.published.json` | `.../all-entities/billpayment` | the sample BillPayment (id 236, by check, no CurrencyRef). Retrieved 2026-12-25 |
 
 **Unverified.** The samples omit `CurrencyRef` on the invoice and the payment. The templates fall back to
 a hard-coded USD stub for a missing `CurrencyRef` (see the header of each template). The tests check the

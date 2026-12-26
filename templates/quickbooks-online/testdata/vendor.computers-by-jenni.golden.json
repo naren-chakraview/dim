@@ -1,0 +1,11 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "35"
+  },
+  "name": "Computers by Jenni",
+  "email": "billing@example.com",
+  "phone": "(555) 555-0100",
+  "active": true,
+  "default_payment_terms": null
+}

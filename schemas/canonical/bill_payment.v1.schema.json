@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/bill_payment.v1.schema.json",
+  "title": "Bill payment",
+  "description": "Standard payment made to a vendor, version 1. Money is integer minor units. applied_to lists the bills the payment settles.",
+  "type": "object",
+  "required": [
+    "source",
+    "status",
+    "date",
+    "currency",
+    "amount_minor",
+    "vendor",
+    "method",
+    "from_account",
+    "applied_to"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "pending",
+        "failed",
+        "reversed"
+      ]
+    },
+    "date": {
+      "description": "Date the payment was made or recorded.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "currency": {
+      "description": "ISO 4217 currency code.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "amount_minor": {
+      "description": "Gross amount of the payment, minor units.",
+      "type": "integer"
+    },
+    "vendor": {
+      "description": "The vendor paid.",
+      "$ref": "#/$defs/party"
+    },
+    "method": {
+      "description": "How it was paid, as the app states it.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "from_account": {
+      "description": "The bank or card account paid from.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "applied_to": {
+      "type": "array",
+      "description": "Bills this payment settles.",
+      "items": {
+        "type": "object",
+        "required": [
+          "bill",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "bill": {
+            "$ref": "#/$defs/source"
+          },
+          "amount_minor": {
+            "description": "Amount of this payment applied to the bill, minor units.",
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "party": {
+      "description": "A named party, identified by its own source system and id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "Another record in the app. id is the app's id for it; name is what people call it, or null when the app gives only the id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

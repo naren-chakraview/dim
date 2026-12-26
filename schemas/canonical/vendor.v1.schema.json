@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/vendor.v1.schema.json",
+  "title": "Vendor",
+  "description": "Standard vendor, version 1. The party a business buys from.",
+  "type": "object",
+  "required": [
+    "source",
+    "name",
+    "email",
+    "phone",
+    "active",
+    "default_payment_terms"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phone": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "active": {
+      "description": "False when the app has the vendor marked inactive.",
+      "type": "boolean"
+    },
+    "default_payment_terms": {
+      "description": "As the app states them, such as \"Net 30\". Null when the app has none or gives only an id for them.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

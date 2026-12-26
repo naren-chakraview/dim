@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/bill.v1.schema.json",
+  "title": "Bill",
+  "description": "Standard bill received from a vendor, or a vendor's credit note, version 1. Money fields are integer minor units of the currency (cents for USD). Amounts are positive for both types; type says which way they count. x-en16931 gives the matching EN 16931 business-term id.",
+  "type": "object",
+  "required": [
+    "source",
+    "type",
+    "number",
+    "status",
+    "issue_date",
+    "currency",
+    "vendor",
+    "lines",
+    "subtotal_minor",
+    "tax_minor",
+    "total_minor",
+    "amount_paid_minor",
+    "amount_due_minor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "type": {
+      "description": "A bill to pay (invoice) or a credit from the vendor (credit_note).",
+      "x-en16931": "BT-3",
+      "enum": [
+        "invoice",
+        "credit_note"
+      ]
+    },
+    "number": {
+      "description": "The vendor's invoice number. Null when the app has none; never the app's own id, which is source.id.",
+      "x-en16931": "BT-1",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "description": "For a bill: paid when nothing is due, partially_paid when something is paid and something is due. For a credit note, the same by how much of the credit is used.",
+      "enum": [
+        "draft",
+        "open",
+        "partially_paid",
+        "paid",
+        "void",
+        "uncollectible"
+      ]
+    },
+    "issue_date": {
+      "description": "The document's date.",
+      "x-en16931": "BT-2",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "due_date": {
+      "description": "Payment due date.",
+      "x-en16931": "BT-9",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "currency": {
+      "description": "ISO 4217 currency code.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "x-en16931": "BT-5"
+    },
+    "payment_terms": {
+      "description": "As the app states them, such as \"Net 30\". Null when the document carries only an id for the terms.",
+      "x-en16931": "BT-20",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "order_reference": {
+      "description": "The purchase order the document is billed against. id is the app's id for the order, not the order number; name is the order number, or null when the document does not carry it.",
+      "x-en16931": "BT-13",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contract_reference": {
+      "description": "The contract the document is billed against.",
+      "x-en16931": "BT-12",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preceding_reference": {
+      "description": "On a credit note, the bill it corrects.",
+      "x-en16931": "BT-25",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "vendor": {
+      "description": "The vendor who sent the document.",
+      "$ref": "#/$defs/party"
+    },
+    "lines": {
+      "type": "array",
+      "description": "Billed lines, in document order. Subtotal and tax rows are not lines.",
+      "items": {
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit_amount_minor",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "What was bought. Null when the app has no text for the line.",
+            "x-en16931": "BT-154",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "description": "Null for a line posted straight to an account, which has no quantity.",
+            "x-en16931": "BT-129",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit_amount_minor": {
+            "description": "Price per unit, minor units. Null when the line has no unit price.",
+            "x-en16931": "BT-146",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_minor": {
+            "description": "Line total before tax, minor units.",
+            "x-en16931": "BT-131",
+            "type": "integer"
+          },
+          "account": {
+            "description": "The ledger account the line is posted to.",
+            "x-en16931": "BT-133",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "class": {
+            "description": "The app's class, department or first tracking category for the line.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "description": "The app's location or second tracking category for the line.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "description": "The product or service, when the app has one.",
+            "x-en16931": "BT-153",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "subtotal_minor": {
+      "description": "Sum of line amounts before tax.",
+      "x-en16931": "BT-106",
+      "type": "integer"
+    },
+    "tax_minor": {
+      "description": "Total tax.",
+      "x-en16931": "BT-110",
+      "type": "integer"
+    },
+    "total_minor": {
+      "description": "subtotal + tax.",
+      "x-en16931": "BT-112",
+      "type": "integer"
+    },
+    "amount_paid_minor": {
+      "description": "Amount already paid, or used of a credit note.",
+      "x-en16931": "BT-113",
+      "type": "integer"
+    },
+    "amount_due_minor": {
+      "description": "total - amount paid.",
+      "x-en16931": "BT-115",
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "party": {
+      "description": "A named party, identified by its own source system and id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "Another record in the app. id is the app's id for it; name is what people call it, or null when the app gives only the id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
