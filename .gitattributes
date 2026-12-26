@@ -1,0 +1,7 @@
+# Text files use LF in the repository and in every checkout, Windows included, whatever core.autocrlf
+# or core.eol say. Git detects which files are text.
+* text=auto eol=lf
+
+# Never converted.
+*.wasm binary
+examples/plugin/native-go/validate-email binary

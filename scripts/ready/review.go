@@ -65,6 +65,8 @@ func CheckReview(milestone string, reviewNames []string, read func(name string) 
 	if err != nil {
 		return []string{fmt.Sprintf("%s: cannot read review: %v", path, err)}
 	}
+	// In the patterns below, $ matches only before \n, so a CRLF file's \r would end up in the values.
+	body = strings.ReplaceAll(body, "\r\n", "\n")
 
 	var problems []string
 	verdict := ""
