@@ -101,10 +101,15 @@ was settled, not what was spent.
 
 A payment for which that does not hold is refused, because the record would be wrong about where the
 money went. JSON Schema cannot add up two lists, so the template checks it: when the amounts do not
-agree, `amount_minor` is null and the contract refuses the record. In QuickBooks that refuses a payment
-with a line linked to a journal entry, to a card credit or to nothing, one with a line linked to both a
-bill and a credit, and one with money not applied to any bill. A template for another app has to make
-the same check.
+agree, `amount_minor` is null and the contract refuses the record. A template for another app has to
+make the same check.
+
+The check compares sums; it does not look at what each line is linked to. In QuickBooks it refuses a
+payment with money not applied to any bill, and one whose `TotalAmt` counts a line the mapping cannot
+place (linked to anything but a bill or a vendor credit, or to nothing) or a line linked to both a bill
+and a credit. When the sums agree without such a line, the payment is delivered: a line the mapping
+cannot place is left out without a sign, and a line linked to both is in both lists. No capture shows
+QuickBooks sending such a payment.
 
 A separate schema rather than a direction on `payment.v1`, because the parties differ (customer and
 vendor) and a payment's `applied_to` names invoices while this one names bills.
