@@ -12,12 +12,16 @@ Each template maps one vendor resource to a standard (canonical) record. A templ
   broker, M7.3). A literal credential is rejected by the tests.
 - `mapping`: a JSONata expression. It runs against `body` (the vendor record), so the first token
   is `body.{ ... }`.
+  A mapping that multiplies amounts by 100 must refuse currencies whose minor unit is not two
+  decimals, such as yen and dinar, with the same list as the other templates
+  (`internal/templates/currency_test.go` checks this). Stripe reports minor units, so its mappings do
+  not multiply.
 
 Golden tests live beside each vendor in `<vendor>/testdata/`: `<resource>.input.json` is the
 vendor record, `<resource>.golden.json` is the expected canonical output. A template with several
 cases has `<resource>.<case>.input.json` and `<resource>.<case>.golden.json`, listed in `goldenCases`.
 `dimctl validate <template>` checks that `canonical` names a schema and that the mapping compiles.
-The tests are in `internal/templates/templates_test.go` and `payables_test.go`; published vendor examples are mapped in
+The tests are in `internal/templates/templates_test.go`, `payables_test.go` and `currency_test.go`; published vendor examples are mapped in
 `internal/templates/published_test.go`.
 
 ## Coverage

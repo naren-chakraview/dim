@@ -3,6 +3,8 @@
 # with page=N until one is empty, and records are ordered by UpdatedDateUTC so the cursor only moves
 # forward. Unverified against a live tenant: there is no sandbox yet (M7.4).
 # Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
+# in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
 vendor: xero
 resource: invoice
@@ -31,7 +33,11 @@ mapping: |
     "status": Status in ["VOIDED", "DELETED"] ? "void" : Status in ["DRAFT", "SUBMITTED"] ? "draft" : (Status = "PAID" or AmountDue = 0) ? "paid" : "open",
     "issue_date": $substring(DateString, 0, 10),
     "due_date": DueDateString ? $substring(DueDateString, 0, 10) : null,
-    "currency": CurrencyCode,
+    "currency": CurrencyCode in [
+      "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+      "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+      "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
+    ] ? null : CurrencyCode,
     "customer": {"system": "xero", "id": Contact.ContactID, "name": Contact.Name},
     "lines": $count(LineItems) ? LineItems.{
       "description": Description,
