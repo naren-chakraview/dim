@@ -5,6 +5,8 @@
 # Home-currency stub: QuickBooks invoices and payments may omit CurrencyRef (the published
 # sample does). Until a per-company currency lookup exists, a missing CurrencyRef maps to USD. The
 # fallback is the only "USD" in this file; replace it when the lookup exists.
+# Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
+# in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
 vendor: quickbooks-online
 resource: invoice
@@ -26,7 +28,11 @@ mapping: |
     "status": Balance = 0 ? "paid" : "open",
     "issue_date": TxnDate,
     "due_date": DueDate,
-    "currency": CurrencyRef.value ? CurrencyRef.value : "USD",
+    "currency": CurrencyRef.value in [
+      "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+      "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+      "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
+    ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
     "customer": {"system": "quickbooks-online", "id": CustomerRef.value, "name": CustomerRef.name},
     "lines": Line[DetailType = "SalesItemLineDetail"].{
       "description": Description,
