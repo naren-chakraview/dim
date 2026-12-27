@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -320,6 +322,12 @@ func TestARouteAddedThroughTheAPIKeepsItsRecordsAcrossARestart(t *testing.T) {
 	in.wantTotals("before the restart", 255000, 6)
 	in.stop()
 
+	// Reading the routes takes a second now. If the sources started before that was done, the first bill
+	// after the restart would find no route.
+	if _, err := in.db.Exec(`ALTER TABLE route_status RENAME TO route_status_table;
+		CREATE VIEW route_status AS SELECT * FROM route_status_table WHERE pg_sleep(1)::text IS NOT NULL`); err != nil {
+		t.Fatal(err)
+	}
 	in.start()
 	next := goldenBill(t, "bill.dim-1")
 	next["source"].(doc)["id"] = "901"
@@ -338,6 +346,46 @@ func TestARouteAddedThroughTheAPIKeepsItsRecordsAcrossARestart(t *testing.T) {
 		"after":  {id, next["vendor"].(doc)["id"].(string)},
 	} {
 		in.wantLineage(st, when+" the restart", "api-bills", c.id, "pci", c.vendor)
+	}
+}
+
+// lockedBuffer takes the log of a running daemon.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// An instance with neither store runs a file with such settings, and says at start that it keeps nothing.
+func TestTheDaemonWarnsAtStartOfSettingsThatKeepNothing(t *testing.T) {
+	in := newInstance(t, "")
+	for _, off := range []string{DatabaseURLEnv, LineagePathEnv, ManagementAddrEnv} {
+		t.Setenv(off, "")
+	}
+	in.writeFile(doc{"file-bills": billRoute(t, func(r doc) { r["retention_policy"] = "pci" })})
+	var out lockedBuffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	in.start()
+	in.stop()
+	for _, want := range []string{
+		`[WARN] route "file-bills" has a records block, but no records are kept: set ` + DatabaseURLEnv,
+		`[WARN] route "file-bills" has lineage settings, but no lineage is kept: set ` + LineagePathEnv,
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the log has no %q:\n%s", want, out.String())
+		}
 	}
 }
 

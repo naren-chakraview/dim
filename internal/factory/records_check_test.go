@@ -67,6 +67,7 @@ func TestCanonicalRecordsMustBeCheckedStrictly(t *testing.T) {
 				config.StepSpec{Idempotent: &config.IdempotentSpec{KeyExpr: "body.source.id"}},
 				config.StepSpec{Wiretap: &config.WiretapSpec{Sink: "tap"}},
 				config.StepSpec{Authorize: &config.AuthorizeSpec{Mode: "rbac", RequireRoles: []string{"x"}}},
+				config.StepSpec{Authorize: &config.AuthorizeSpec{Mode: "abac", Expr: "true"}},
 				config.StepSpec{Route: &config.RouteStepSpec{Expr: "'a'", Cases: map[string]config.RouteCase{"a": {Target: "bills"}}}})
 		}, ""},
 		"checked again after a change": {func(s *config.RouteSpec) { s.Steps = append(s.Steps, translateStep, checkStep) }, ""},
@@ -323,5 +324,12 @@ func TestMessagesKeepTheSettingsOfTheirRouteVersion(t *testing.T) {
 	}
 	if _, err := pipe.AddRoute(ctx, "other", bad); err == nil {
 		t.Error("a route with a subject_id_expr that does not compile was added")
+	}
+}
+
+// A kind of step that the check does not know, such as one added later, counts as one that changes the record.
+func TestAnUnknownStepKindMayChangeTheRecord(t *testing.T) {
+	if got := mayChangeRecord(config.StepSpec{}); got != "unknown" {
+		t.Errorf("got %q, want it to count as a change", got)
 	}
 }
