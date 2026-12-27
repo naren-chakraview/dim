@@ -325,6 +325,14 @@ routes and to records already kept.
 
 Only tests changed, in 97af839 and d4243b1. With the switch-offs from before, 60 changes were made one at a time, among them the reviewer's four, and a named test failed for every one. The ready gate at d4243b1, without `-milestone`: READY (2302 tests passed, 28 allowed skips, 45 packages expected). Not verified again: that is for a fresh session.
 
+*After the second review* (same file, Not ready at 3156f39, one issue), the owner agreed to fix it and its notes 1 to 4 here. Both reviews had found rules that were tested, but not their connection to the daemon, so every connection this milestone added was listed and switched off too:
+- **Issue 1, lineage off.** `TestAnInstanceWithoutLineageRefusesItsSettings` runs the daemon with a database and no lineage, and each of the three settings is refused over the API with 422.
+- **Notes 3 and 4, missing warnings. This changes the code:** the warning about settings that keep nothing is now logged whenever a version of a route starts, so also after a reload and for a route from the database. Before, it was logged for the file's routes at startup only.
+- **Note 2:** `TestTheDaemonWarnsOfSettingsThatKeepNothing` (which replaces the test named above) runs with only one of the stores off, so swapped inputs fail it. **Note 1:** a different `title`, `description`, `$comment` or `x-` key is in `TestCanonicalRecordsMustBeCheckedStrictly`.
+- **Found by listing the connections:** a route whose lineage settings cannot work was not refused at a reload on an instance with neither store; it is now, in `TestABuildRefusesLineageSettingsThatCannotWork`. No test failed when the database was applied before the file at start; `TestAChangedFileAppliesAtStartWithoutThePoll` does.
+
+The code is in 414e7d8 and the commits before it, and 3f5feb1 makes the new live tests wait for the daemon, not only for its port. 79 changes were switched off one at a time at 3f5feb1, and a named test failed for every one. The ready gate there, without `-milestone`: READY (2307 tests passed, 28 allowed skips, 45 packages expected). The new live tests were also repeated under load: with eight copies at once, one start failed because its port was in use, and with two copies none did. What held that port was not found; the other copies are the likely cause. Not verified again: that is for a fresh session.
+
 *Left over, not fixed (outside this milestone):*
 - The version hash also leaves out function, split, aggregate, claim check and claim resolve steps, the `authorize` decision point, `domain` and `openlineage`. A management API write that changes only one of those is answered with success and dropped.
 - `openlineage` on a route added through the management API is ignored when no route in the file exports.
