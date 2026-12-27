@@ -9,7 +9,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/pgstore"
 )
 
-// The MCP surface exposes the same four operations as the REST routes, and calls the same Service.
+// The MCP surface exposes the REST operations and the record and usage reads, and calls the same Service.
 // It is served behind the same bearer check.
 
 type rpcRequest struct {
@@ -55,6 +55,13 @@ var tools = []tool{
 		InputSchema: objSchema(map[string]any{"schema": str, "route": str, "since": str, "limit": map[string]any{"type": "integer"}}, "schema")},
 	{Name: "get_record", Description: "Get the kept records with this schema and record ID. Empty when the record is unknown or past its retention.",
 		InputSchema: objSchema(map[string]any{"schema": str, "id": str}, "schema", "id")},
+	{Name: "aggregate_records", Description: "Filter, group and measure kept records of one canonical record, such as what is owed by vendor on bill.v1. Each record counts once, at its latest version. A sum, min, max or avg of money needs one currency: filter to it, or group by currency. On a record with a type (invoice or credit_note) filter to one or group by it; credit notes are never subtracted. Fields are paths in the canonical schema, such as vendor.id or lines.account.id. truncated means that whole groups were left out. Needs the records:read role.",
+		InputSchema: objSchema(map[string]any{"record": str, "where": whereSchema, "group_by": listOf(str), "measures": listOf(map[string]any{"type": "object",
+			"description": `One of {"sum": field}, {"min": field}, {"max": field}, {"avg": field}, {"count": "*"} for records or {"count": "lines"} for lines.`}),
+			"as_of": asOfSchema, "limit": map[string]any{"type": "integer"}}, "record", "measures")},
+	{Name: "query_records", Description: "Find kept records of one canonical record by the same conditions as aggregate_records, a page at a time: the records under a total. Each record comes at its latest version, with a record_id for get_lineage. When truncated is true, send the same request with cursor set to next_cursor. Needs the records:read role.",
+		InputSchema: objSchema(map[string]any{"record": str, "where": whereSchema, "fields": listOf(str), "sort": listOf(map[string]any{"type": "object",
+			"description": `{"field": field, "direction": "asc" or "desc"}`}), "cursor": str, "as_of": asOfSchema, "limit": map[string]any{"type": "integer"}}, "record")},
 	{Name: "report_avoided_model_calls", Description: "Report model calls the harness skipped in favour of a function. The function version (module_hash) must have run successfully for this correlation_id, and a repeat with the same count is idempotent. A different count for the same correlation_id is refused. Needs the usage:report role.",
 		InputSchema: objSchema(map[string]any{"name": str, "module_hash": str, "correlation_id": str, "count": map[string]any{"type": "integer"}}, "name", "module_hash", "correlation_id", "count")},
 	{Name: "function_usage", Description: "Usage counters for each stored version of a function: calls, successes, success rate and model calls avoided, keyed by module hash. Metadata only: no records or tenant data. Needs the functions:read role.",
@@ -64,6 +71,15 @@ var tools = []tool{
 }
 
 var str = map[string]any{"type": "string"}
+
+func listOf(items map[string]any) map[string]any {
+	return map[string]any{"type": "array", "items": items}
+}
+
+var whereSchema = map[string]any{"type": "array", "items": map[string]any{"type": "object"},
+	"description": `Conditions that must all hold. Each has a "field" and one operator: equals, in, less_than, less_than_or_equal, greater_than, greater_than_or_equal (numbers), before, after (dates), is_empty (true or false).`}
+
+var asOfSchema = map[string]any{"type": "null", "description": "Not supported yet: dim keeps no history. Leave it out."}
 
 func objSchema(props map[string]any, required ...string) map[string]any {
 	return map[string]any{"type": "object", "properties": props, "required": required}
@@ -109,6 +125,16 @@ func (a *api) callTool(ctx context.Context, call toolCall) map[string]any {
 		out := text(map[string]any{"error": err.Error()})
 		out["isError"] = true
 		return out
+	}
+	// These two take their own request, checked as a whole.
+	if op := map[string]func(context.Context, []byte) (map[string]any, error){
+		"aggregate_records": a.svc.AggregateRecords, "query_records": a.svc.QueryRecords,
+	}[call.Name]; op != nil {
+		out, err := op(ctx, call.Arguments)
+		if err != nil {
+			return fail(err)
+		}
+		return text(out)
 	}
 	var args struct {
 		Name          string          `json:"name"`

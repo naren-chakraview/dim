@@ -156,8 +156,8 @@ func TestMCPListsTheOperations(t *testing.T) {
 			t.Errorf("tool %q missing from tools/list: %v", name, got)
 		}
 	}
-	if len(got) != 9 {
-		t.Errorf("tools/list has %d tools, want 9", len(got))
+	if len(got) != 11 {
+		t.Errorf("tools/list has %d tools, want 11", len(got))
 	}
 }
 

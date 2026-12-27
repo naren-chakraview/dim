@@ -40,11 +40,14 @@ Response:
 ```json
 {
   "rows": [
-    { "type": "invoice", "currency": "USD", "vendor.id": "35", "sum_amount_due_minor": 95500, "count": 2 }
+    { "type": "invoice", "currency": "USD", "vendor.id": "35", "sum_amount_due_minor": 165500, "count": 3 },
+    { "type": "invoice", "currency": "USD", "vendor.id": "46", "sum_amount_due_minor": 20500, "count": 1 },
+    { "type": "invoice", "currency": "USD", "vendor.id": "49", "sum_amount_due_minor": 31500, "count": 1 },
+    { "type": "invoice", "currency": "USD", "vendor.id": "56", "sum_amount_due_minor": 37500, "count": 1 }
   ],
   "as_of": "2026-12-27T19:40:00Z",
   "truncated": false,
-  "lineage": { "routes": ["quickbooks-bills@9f2c41d07a3e"], "contract": "bill.v1", "records": 2 }
+  "lineage": { "routes": ["quickbooks-bills@9f2c41d07a3e"], "contract": "bill.v1", "records": 6 }
 }
 ```
 
@@ -84,7 +87,8 @@ request. A page shows the records as they stand when it is read, which its `as_o
 - **Never two currencies in one figure.** A sum, minimum, maximum or average of money is refused unless
   the request filters to one currency or groups by `currency`.
 - **Never credit notes in with bills.** On a record that has a `type`, those measures are refused unless
-  the request filters to one type or groups by `type`. dim does not subtract credit notes: the caller does.
+  the request filters to one type or groups by `type`. That holds for quantities as well as money. dim
+  does not subtract credit notes: the caller does.
 - **Each record once.** A record that was updated or delivered twice counts once, at its latest version,
   whichever route delivered it. Conditions are tested on that version only: a bill that was open and is
   now paid is not an open bill. A record is identified by its `source` system and id, and its `type` when
@@ -104,8 +108,8 @@ request. A page shows the records as they stand when it is read, which its `as_o
 - **A time limit is a failure.** When the time per request, also configured, is reached, the request
   fails. It never returns what it had so far.
 - **A record that does not fit its contract is a failure.** A route's contract can let a bad record
-  through when it is not strict. A figure that would need such a record, or a record with no source id,
-  is refused rather than given without it.
+  through when it is not strict. A request that has to read a number field holding something else, or
+  that meets a record with no source id, is refused rather than answered without that record.
 - **History.** `as_of` (an answer as the records stood at a past time) is refused, with a clear error,
   until dim keeps record history. It is never ignored.
 - **Roles.** Both operations need `records:read`, like the existing reads. A separate

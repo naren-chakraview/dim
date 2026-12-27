@@ -11,6 +11,8 @@ database. It is for the harness's control plane. It is off unless configured.
 | `DIM_MANAGEMENT_TOKEN_SECRET` | Name of the secret holding the instance credential. |
 | `DIM_MANAGEMENT_DOMAIN` | The instance's secret domain; the credential is read only from it. |
 | `DIM_MANAGEMENT_ROLES` | Comma-separated roles the credential holds. Unset means none, so record and usage reads are denied. Roles: `records:read`, `functions:read`, `usage:report`. |
+| `DIM_RECORDS_MAX_ROWS` | The most rows one `aggregate_records` or `query_records` answer has. Default 500. |
+| `DIM_RECORDS_TIMEOUT_MS` | The most time one such request may take, in milliseconds. Default 5000. |
 
 The API also needs `DIM_DATABASE_URL`. If `DIM_MANAGEMENT_ADDR` is set and any of these is
 missing, `dimd` refuses to start and names the setting. There is no unauthenticated fallback.
@@ -31,6 +33,8 @@ wrong token gets 401. All three share one check; no internal caller gets a weake
 | `POST /v1/connections/{name}/disable` | none | Disables; the connection is kept. |
 | `PUT /v1/routes/{name}` | a route document (YAML) | Validates, then records a new version if the route changed. Re-enables a disabled route. |
 | `POST /v1/routes/{name}/disable` | none | Disables; versions are kept. |
+| `POST /v1/records/aggregate` | an `aggregate_records` request | See "Totals over records". |
+| `POST /v1/records/query` | a `query_records` request | See "Totals over records". |
 
 A route write (`PUT /v1/routes/{name}`, or `put_route` over MCP and A2A) answers with the stored
 route and a `warnings` list. A route key the loader does not read is refused, so the list is empty
@@ -65,6 +69,29 @@ They need the `records:read` role in `DIM_MANAGEMENT_ROLES`. Without it every re
 
 `get_lineage` reports the route, route version and contract version dim recorded on delivery
 (`basis: dim_capture`). It is dim's first observation, not the source's own lineage.
+
+### Totals over records
+
+`aggregate_records` filters, groups and measures the kept records of one canonical record.
+`query_records` finds the records under a figure, a page at a time. Both are served over REST, MCP and
+A2A, and need `records:read`. `design/records-read-api.md` has the request and response, and every rule.
+What to know before using a figure:
+
+- **Money needs one currency.** A `sum`, `min`, `max` or `avg` of money is refused unless the request
+  filters to one currency or groups by `currency`.
+- **Credit notes are not subtracted.** On a record with a `type`, a measure is refused unless the request
+  filters to one type or groups by `type`. Subtracting credit notes from bills is the caller's step.
+- **Each record counts once**, at its latest version.
+- **`truncated: true` means that whole groups were left out**, never that a total is partial. A request
+  that reaches the time limit fails.
+- **A null key is a group**: lines with no account, for example.
+- **A figure covers what dim still keeps.** A record that has not changed for longer than its route's
+  `retention_days` is gone from the figures, although a bill may still be owed. Give a route whose records
+  feed totals a retention longer than its records stay open. A record deleted in the app counts until its
+  retention ends.
+
+Over REST a wrong request is 422, a missing role 403, a kept record that does not fit its contract 409, no
+instance database 503, and the time limit 504. Over MCP and A2A each is a tool error with the same text.
 
 ### Function usage
 
