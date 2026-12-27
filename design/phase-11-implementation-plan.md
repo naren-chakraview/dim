@@ -20,8 +20,8 @@ own semantic layer.
 - US businesses first, so QuickBooks Online templates come before Xero in each milestone.
 - Money stays integer minor units.
 
-**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
-alongside them. M11.6 comes after M11.4.
+**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.7, then M11.6 and
+M11.3. M11.5 runs alongside them.
 
 ## How this plan works
 
@@ -237,6 +237,52 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
 
 ---
 
+### M11.7 Kept records can be trusted
+
+**Depends on:** M11.4. Placed before M11.6 and M11.3. Fixes issue #242.
+
+**Scope:** a figure over kept records is only as good as what is kept. Three gaps make one wrong with no
+sign of it, and this milestone closes them.
+
+1. A route's `records` block, `retention_policy` (and `retention_policy_expr`) and `subject_id_expr` work
+   the same whether the route comes from a file or the management API, including after a restart and when
+   the route is changed at run time. What cannot be honoured is refused at the write.
+2. A route that keeps records under a canonical name checks them against that contract, strictly, before
+   they are kept. A route that does not is refused, with the reason.
+3. `aggregate_records` and `query_records` fail when a record they read is missing a field its contract
+   requires, instead of leaving it out.
+
+Also: `docs/management-api.md` says that a count is refused without `type`. It is not.
+
+**Decision:** `docs/decisions/0008-kept-records-are-checked.md`, which also says what happens to existing
+routes and to records already kept.
+
+**Tasks:**
+- [ ] The settings of a route are read when the route is built, at startup, on a reload and at run time,
+      and a message is kept under the settings of the route version that processed it.
+- [ ] A change to `contracts`, a contract step, `retention_policy`, `retention_policy_expr` or
+      `subject_id_expr` alone gives a route a new version, so that it is applied.
+- [ ] Routes in the database start with the daemon, before its sources do.
+- [ ] The management API refuses lineage settings that the instance cannot honour.
+- [ ] A route that keeps records under a canonical name is refused unless it checks them strictly.
+- [ ] A failed message is never kept as a record.
+- [ ] Reads fail on a record that is missing a required field, and name the record and the field.
+- [ ] The management guide, the language reference and the read design say all of this.
+
+**Acceptance criteria:**
+- [ ] On a running daemon, a route added through the management API keeps its records, and after a restart
+      `aggregate_records` gives the right total over REST, MCP and A2A.
+- [ ] A changed or removed `records` block, `retention_policy` or `subject_id_expr` applies at run time,
+      without a restart.
+- [ ] A lineage setting that the instance cannot honour is refused at the write.
+- [ ] A route that keeps records under a canonical name without a strict check against that contract is
+      refused, with the reason, from a file and through the management API.
+- [ ] `aggregate_records` and `query_records` fail when a kept bill has no amount, and when one has no
+      status, over REST, MCP and A2A.
+- [ ] For each rule, switching it off makes a test fail.
+
+---
+
 ### M11.3 Invoice v2, credit notes and Xero
 
 **Depends on:** M11.1 and M11.2.
@@ -407,3 +453,4 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.4: a record that was updated or delivered twice counts once, at its latest version. Agreed by the owner. | dim keeps each version it delivers, so a plain sum counts an updated bill twice. |
 | 2026-12-26 | Added M11.6, Items (QuickBooks Online), after M11.4, planned only. It takes over the item left over from M11.2. Agreed by the owner. | A bill's item line names only its item, so a consumer needs the item's accounts to work out where the purchase was posted. |
 | 2026-12-27 | M11.4: the router puts the route's version on every message, for every source. It is outside the records read API, and fixed in the same pull request. Agreed by the owner. | Review issue 2: sources left the version empty, so kept records and lineage did not say which version of a route made them. |
+| 2026-12-27 | Added M11.7, Kept records can be trusted, before M11.6 and M11.3. Agreed by the owner. | Issue #242, found while verifying M11.4: a route added through the management API keeps no records, with no sign of it. The same review found that a route can keep records under a canonical name unchecked, and that a record missing a field is left out of a filtered total. |
