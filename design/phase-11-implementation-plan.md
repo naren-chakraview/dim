@@ -274,6 +274,45 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
   field name is refused at validation.
 - The conformance test against the official MCP client SDK (M8.6) covers both operations.
 
+**Outcome.** Built 2026-12-26. Pull request #241 (branch `m11.4-records-read`, from master at d153c33). Commits, in order: 05490bb (Plan changes, design, and the plan for M11.6), c127d0c (code, migration, tests and docs), and then this Outcome. The ready gate at c127d0c, with Postgres 16 and without `-milestone`: READY (2201 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `internal/recordquery` checks a request against the canonical schema and turns it into a plan; `internal/pgstore/records_query.go` runs the plan in one read-only transaction; the management API serves both operations over REST, MCP and A2A. Migration 0008 adds an index on `records (schema_name, expires_at)`. `DIM_RECORDS_MAX_ROWS` (default 500) and `DIM_RECORDS_TIMEOUT_MS` (default 5000) set the limits, and a bad value stops the start.
+
+*Which test covers what,* in `internal/management/`. Each of the first five runs over REST, MCP and A2A, on the captured bills of M11.1 and M11.2:
+- One currency: `TestMoneyNeedsOneCurrency`.
+- One type: `TestMeasuresNeedOneType`. `TestOwedKeepsCreditNotesApart` checks the figure: 2,550.00 owed on six open and partly paid bills, and DIM-5's 50.00 in a row of its own.
+- Limits: `TestLimitNeverCutsATotal`, `TestRowCapIsConfigured` and `TestTimeLimitFailsTheRequest`. In `internal/daemon`, `TestReadLimitsFromEnvironment` and `TestManagementUsesTheConfiguredReadLimits`.
+- Null keys: `TestLinesWithoutAReferenceAreTheirOwnGroup`.
+- Latest version, once: `TestARecordCountsOnceAtItsLatestVersion` and `TestABillAndACreditWithOneIDAreTwoRecords`.
+- The role, before the database: `TestRecordQueriesNeedTheRole`.
+- Unknown fields, sums over a non-number and hostile names: `TestWrongRequestsAreRefusedBeforeTheDatabase`.
+- Totals equal adding up the queried pages: `TestAggregateEqualsAddingUpTheQueriedRecords` (6 sets of generated bills, 40 requests each).
+- The official MCP SDK client calls both: `TestOfficialSDKClientAggregatesAndQueries`.
+- The example in the design note: `TestDesignNoteExample`.
+- In `internal/recordquery`, `TestEveryCanonicalSchemaLoads` checks that every canonical record can be asked about, and that every one with money has a currency.
+
+*Switched off, one at a time:* 87 changes, and a test failed for every one. For the five agreed rules, the test failed over each of the three transports. One more change, making the transaction writable, fails no test: nothing in it writes.
+
+*Changed from the plan, and why:*
+- **The type rule covers quantities too**, not only money: a credit note's quantities are positive like a bill's.
+- **REST endpoints**, `POST /v1/records/aggregate` and `/v1/records/query`. The design note asked for HTTP as well as MCP and A2A.
+- **A condition on a line field makes the whole request line-level**, so a measure of a document field is then refused.
+- **A record is known by its source system, its id and its type**, because `bill.v1` holds both bills and credit notes, and an app may give one of each the same id.
+- **A sum, minimum, maximum or average of nothing is null**, not 0.
+- **A record that does not fit its contract fails the request**, when the request reads the bad field or the record has no source id.
+- **A2A passes numbers on as they were written**, for every operation. Before, a large one was rounded.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*Known gaps:*
+- The latest version is the one dim read last. A dead letter replayed after a newer version was delivered may count as the latest.
+- A record past its route's `retention_days` leaves the totals although a bill may still be owed. When two routes keep the same record for different times, the newest version may expire first and an older one then counts.
+- A record deleted in the app counts until its retention ends.
+- Each page of `query_records` shows the records as they stand when it is read, so an update between pages can move a record past the cursor.
+- Conditions read every kept record of that name. It was not measured on a large table.
+- The live tests need free local ports. On a machine with few (4,096 on the one used), several test runs at once made daemon tests fail with "address already in use".
+
+*Left over:* none new. Items are M11.6.
+
 ---
 
 ### M11.6 Items (QuickBooks Online)
