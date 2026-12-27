@@ -405,12 +405,27 @@ func noLineageWarning(route string) string {
 	return `[WARN] route "` + route + `" has lineage settings, but no lineage is kept: set ` + LineagePathEnv
 }
 
-func (in *instance) reload(routes doc) {
+// reloadUntil writes the file and has the daemon read it, until the reload has done something. The daemon's
+// port opens before it listens for signals, so an early one is caught here and sent again.
+func (in *instance) reloadUntil(routes doc, what string, done func() bool) {
 	in.t.Helper()
 	in.writeFile(routes)
-	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
-		in.t.Fatal(err)
-	}
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGHUP)
+	defer signal.Stop(caught)
+	waitFor(in.t, 15*time.Second, what, func() bool {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
+			in.t.Fatal(err)
+		}
+		for i := 0; i < 20 && !done(); i++ {
+			time.Sleep(50 * time.Millisecond)
+		}
+		return done()
+	})
+}
+
+func (l *lockedBuffer) has(text string) func() bool {
+	return func() bool { return strings.Contains(l.String(), text) }
 }
 
 // An instance runs a file with settings that keep nothing there, and says so for the store that is off:
@@ -429,18 +444,15 @@ func TestTheDaemonWarnsOfSettingsThatKeepNothing(t *testing.T) {
 			in.writeFile(doc{"at-start": billRoute(t, both), "later": billRoute(t, plain)})
 			out := captureLog(t)
 			in.start()
-			if !strings.Contains(out.String(), noRecordsWarning("at-start")) {
-				t.Error("no warning at start that no records are kept")
-			}
-			if strings.Contains(out.String(), noLineageWarning("at-start")) == lineageOn {
-				t.Errorf("the lineage warning at start is wrong with lineage %v", lineageOn)
-			}
-			if strings.Contains(out.String(), `route "later" has`) {
+			waitFor(t, 10*time.Second, "the warning at start", out.has(noRecordsWarning("at-start")))
+			if out.has(`route "later" has`)() {
 				t.Error("warned about a route with no such settings")
 			}
-			in.reload(doc{"at-start": billRoute(t, both), "later": billRoute(t, both)})
-			waitFor(t, 10*time.Second, "the reload to warn", func() bool { return strings.Contains(out.String(), noRecordsWarning("later")) })
+			in.reloadUntil(doc{"at-start": billRoute(t, both), "later": billRoute(t, both)}, "the reload to warn", out.has(noRecordsWarning("later")))
 			in.stop()
+			if out.has(noLineageWarning("at-start"))() == lineageOn {
+				t.Errorf("the lineage warning at start is wrong with lineage %v", lineageOn)
+			}
 			if strings.Contains(out.String(), noLineageWarning("later")) == lineageOn {
 				t.Errorf("the lineage warning after a reload is wrong with lineage %v", lineageOn)
 			}
@@ -463,9 +475,7 @@ func TestAnInstanceWithoutLineageRefusesItsSettings(t *testing.T) {
 	t.Setenv(LineagePathEnv, "")
 	out := captureLog(t)
 	in.start()
-	if !strings.Contains(out.String(), noLineageWarning("api-bills")) {
-		t.Error("no warning for the route from the database")
-	}
+	waitFor(t, 10*time.Second, "the warning for the route from the database", out.has(noLineageWarning("api-bills")))
 	for key, value := range map[string]string{"retention_policy": "default", "retention_policy_expr": `"default"`, "subject_id_expr": "body.vendor.id"} {
 		route := billRoute(t, func(r doc) { r[key] = value })
 		code, b := in.request("PUT", "/v1/routes/new-bills", in.document(doc{"new-bills": route}))
@@ -473,8 +483,7 @@ func TestAnInstanceWithoutLineageRefusesItsSettings(t *testing.T) {
 			t.Errorf("%s with no lineage: %d %s, want 422 that names it and %s", key, code, b, LineagePathEnv)
 		}
 	}
-	in.reload(doc{"file-bills": billRoute(t, func(r doc) { r["subject_id_expr"] = "body.vendor.id" })})
-	waitFor(t, 10*time.Second, "the reload to warn", func() bool { return strings.Contains(out.String(), noLineageWarning("file-bills")) })
+	in.reloadUntil(doc{"file-bills": billRoute(t, func(r doc) { r["subject_id_expr"] = "body.vendor.id" })}, "the reload to warn", out.has(noLineageWarning("file-bills")))
 	in.stop()
 	if strings.Contains(out.String(), "no records are kept") {
 		t.Error("warned that no records are kept, on an instance with a database")
