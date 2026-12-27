@@ -200,6 +200,39 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
   value dim has never seen before.
 - Bill golden files include lines with an account and class, an item line, and a line with neither.
 
+**Outcome.** Built 2026-12-26. Pull request #240 (branch `m11.2-accounts`, from master at 6c9c57d). Commits, in order: c85dfe6 (Plan changes and design), 5cd5b34 (schema, templates, fixtures and tests), and then this Outcome. The ready gate at 5cd5b34, with Postgres 16 and without `-milestone`: READY (1946 tests passed, 28 allowed skips, 44 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `account.v1`; the QuickBooks Online `account` template, which asks for inactive accounts too; and `account`, `class`, `location` and `item` on the lines of the `bill` and `vendor_credit` templates. `bill.v1` is unchanged. In the existing bill and vendor credit golden files only those four fields changed.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers a sub-account (69), two accounts two levels below their top parent (52 and 60), inactive accounts (3 and 18), an account with a number (15) and accounts without, bill lines with an account and a class (DIM-1), item lines (DIM-3 and bill 126), lines with neither an account nor a class (bill 126), and bills with no location (108 and 126). In `accounts_test.go`:
+- `TestAccountWithNoSubtypeReproducesItsGolden` covers an account with no subtype. Every captured account has one, so it is taken away from account 69 and the result compared with that account's golden file.
+- `TestAccountTypesPassThroughUnchanged` covers `AccountType` and `AccountSubType`, with values dim has never seen.
+- `TestAccountsWithOneNameStayDistinct` covers the two accounts named "Installation", and `TestInactiveAccountNamesAreCopiedAsSent` the " (deleted)" ending.
+- `TestBillLineAccountsMatchTheirAccounts` joins bill lines to accounts 15 and 69, by id and by `full_name`.
+- `TestLineReferences` and `TestReferencesWithoutAnIdAreRefused` cover what is missing from a line, on bills and vendor credits.
+- `TestAccountBalancesAreLeftOut`, `TestAccountCurrencyIsTheAppsOrNull` and `TestAccountsMissingWhatTheyMustHaveAreRefused` cover the rest of the account.
+
+`TestPayablesContracts` covers the schema, `TestPayablesSources` the query, and `TestPayablesPassTheRouteContractStep` the translate and contract steps.
+
+*Switched off, one at a time:* 161 changes, 71 to `account.v1` and 90 to the account template and the new parts of the two bill templates. A test failed for every one.
+
+*Changed from the plan, and why:*
+- **The three changes of 2026-12-26** in Plan changes: `full_name`, a null account on item lines, and names copied as sent.
+- **A reference with no id is refused.** When QuickBooks sends a reference without an id, the record fails the contract. Null would say there is no account, class, location, item or parent. A reference that is not there is null.
+- **An account's missing currency is null**, not the USD stub, and no currency is refused, because an account holds no amounts.
+- **Two of the sandbox's own sample bills were added** (108 and 126), because no DIM- bill lacks a location or has an item line with no class. The coordinates in their addresses are replaced too, which M11.1 did not need.
+- **No published sample for `Account`.** The sandbox captures cover it.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*Known gaps:*
+- Spending by account misses a bill's item lines, whose `account` is null, until items can be looked up.
+- Inactive vendors probably get the same " (deleted)" ending on their names. No capture shows one yet.
+- An account line that QuickBooks sends without an `AccountRef` is delivered with a null account, like an item line. No capture shows one.
+- As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
+
+*Left over, for a later milestone:*
+- Look up items, to give item lines their account.
+
 ---
 
 ### M11.3 Invoice v2, credit notes and Xero
