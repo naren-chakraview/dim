@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"math"
 	"slices"
 	"strconv"
@@ -92,12 +93,52 @@ const (
 // noHistory is the refusal of as_of.
 const noHistory = "as_of is not supported: dim keeps no history of records, so it can only answer as they stand now"
 
-// decode reads a request, refusing any part it does not know.
+// decode reads a request, refusing any part it does not know or would not act on: one with an unknown
+// name, one given twice, and anything after the request.
 func decode(raw []byte, v any) error {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
 	if err := d.Decode(v); err != nil {
 		return refusef("request: %s", strings.TrimPrefix(err.Error(), "json: "))
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return refusef("request: there is something after the request, which must be one JSON object")
+	}
+	d = json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber() // a number too large is refused later, with its field
+	return refuseRepeats(d)
+}
+
+// refuseRepeats reads one JSON value and refuses an object with a name in it twice: decoding keeps only
+// the last. Names that differ in case are the same name, as they are when decoding.
+func refuseRepeats(d *json.Decoder) error {
+	t, err := d.Token()
+	if err != nil {
+		return refusef("request: %s", err)
+	}
+	open, ok := t.(json.Delim)
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	for d.More() {
+		if open == '{' {
+			name, err := d.Token()
+			if err != nil {
+				return refusef("request: %s", err)
+			}
+			folded := strings.ToLower(strings.ToUpper(name.(string)))
+			if seen[folded] {
+				return refusef("request: %q is there twice", name)
+			}
+			seen[folded] = true
+		}
+		if err := refuseRepeats(d); err != nil {
+			return err
+		}
+	}
+	if _, err := d.Token(); err != nil { // the closing bracket
+		return refusef("request: %s", err)
 	}
 	return nil
 }
@@ -462,13 +503,19 @@ func (q *Query) readCursor(s string) (*Cursor, error) {
 	if json.Unmarshal(b, &c) != nil || c.Request != q.request || len(c.Values) != len(q.Sort) {
 		return nil, bad
 	}
+	if strings.ContainsRune(c.System+c.ID+c.Type, 0) {
+		return nil, bad
+	}
 	for i, v := range c.Values {
 		if v == nil {
 			continue
 		}
+		if strings.ContainsRune(*v, 0) {
+			return nil, bad
+		}
 		switch q.Sort[i].Field.Kind {
 		case Number:
-			if _, err := strconv.ParseFloat(*v, 64); err != nil || len(*v) > 2*maxDigits {
+			if n, err := strconv.ParseFloat(*v, 64); err != nil || math.IsInf(n, 0) || math.IsNaN(n) || len(*v) > 2*maxDigits {
 				return nil, bad
 			}
 		case Boolean:

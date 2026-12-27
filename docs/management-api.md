@@ -84,7 +84,8 @@ What to know before using a figure:
 - **Each record counts once**, at its latest version.
 - **`truncated: true` means that whole groups were left out**, never that a total is partial. A request
   that reaches the time limit fails.
-- **A null key is a group**: lines with no account, for example.
+- **A null key is a group**: lines with no account, for example, and records with no lines at all, which
+  add 0 to `count_lines`.
 - **A figure covers what dim still keeps.** A record that has not changed for longer than its route's
   `retention_days` is gone from the figures, although a bill may still be owed. Give a route whose records
   feed totals a retention longer than its records stay open. A record deleted in the app counts until its

@@ -80,7 +80,8 @@ request. A page shows the records as they stand when it is read, which its `as_o
 - **One tenant.** Each dim serves one tenant; requests read only its records, as today.
 - **Small, fixed vocabulary.** The operators and measures above, and nothing else. `group_by` takes
   fields and nested fields such as `vendor.id`. No free query language, no joins: the harness joins by
-  making two requests. A part of a request that dim does not know is an error, never ignored.
+  making two requests. A part of a request that dim does not know is an error, never ignored. So is a
+  part given twice, and anything after the request.
 - **Canonical fields only.** Fields are paths in the named canonical schema. An unknown field, or a
   measure on a field that is not a number, is an error naming the field, never an empty result. So is a
   value the schema rules out, such as a status that does not exist.
@@ -100,6 +101,10 @@ request. A page shows the records as they stand when it is read, which its `as_o
   condition.
 - **Null is a group.** Lines with no account, class or location come back as their own group with a null
   key, never dropped. The same goes for any other field.
+- **An empty list drops no record.** `count` of `"*"` counts every record that met the conditions, also
+  when the request works over a list. A record whose list is empty has 0 entries, and when the request
+  groups by a field of that list, it is in the row with the null key. A condition on a line field asks
+  for a line, so a record with none does not meet it.
 - **Every response says where it came from:** as-of time, the routes and route versions read, the
   contract, and how many records met the conditions, including those under rows a limit left out.
 - **A row limit never cuts a total.** Rows per request are capped by configuration, and a request may set

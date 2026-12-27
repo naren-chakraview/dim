@@ -261,7 +261,7 @@ func aggregateSQL(a *sqlArgs, q *recordquery.Aggregate) string {
 	for _, m := range q.Measures {
 		switch {
 		case m.Entries:
-			columns = append(columns, "count(*)")
+			columns = append(columns, "count(entry)")
 		case m.Op == "count":
 			columns = append(columns, "count(DISTINCT n)")
 		case m.Op == "avg":
@@ -274,7 +274,9 @@ func aggregateSQL(a *sqlArgs, q *recordquery.Aggregate) string {
 	text := with + "SELECT " + strings.Join(columns, ", ") + " FROM (SELECT row_number() OVER () AS n, body FROM matched) m"
 	if q.List != "" {
 		_, entries, _ := split(q.Where)
-		text += " CROSS JOIN LATERAL " + entriesOf(a, q.List) + " WHERE " + conditions(a, entries)
+		// A left join, so that a record with no entries is still there to count: its entry is null. With a
+		// condition on the entries, matched has only records with an entry that meets it.
+		text += " LEFT JOIN LATERAL " + entriesOf(a, q.List) + " ON true WHERE " + conditions(a, entries)
 	}
 	if len(keys) > 0 {
 		text += " GROUP BY " + strings.Join(keys, ", ") + " ORDER BY " + strings.Join(keys, " NULLS FIRST, ") + " NULLS FIRST"

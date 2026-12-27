@@ -120,3 +120,47 @@ func TestSingleTargetMessageCarriesItsRouteName(t *testing.T) {
 		t.Fatalf("message route = %q, want %q", got.Metadata.Route, "orders")
 	}
 }
+
+// Every message names the version of the route that processes it, whatever its source put there: each of
+// a source's routes has its own version, and after a takeover the new version is the one named. Kept
+// records and lineage take the version from the message.
+func TestMessagesCarryTheVersionOfTheRouteThatProcessesThem(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in := engine.NewChannel("test-in", 10)
+	gms := map[string]*engine.GenerationManager{}
+	executor := func(name string) *engine.Executor {
+		return engine.NewExecutorWithWorkers(name, engine.NewChannel(name+"-in", 10), engine.NewChannel(name+"-out", 10), nil, nil, nil, 1)
+	}
+	for name, version := range map[string]string{"bills": "bills-1", "audit": "audit-1"} {
+		gms[name] = engine.NewGenerationManager(name, executor(name), version, 3)
+	}
+	r := NewSourceRouter([]RouterInput{{Ch: in, Source: "in", Routes: []string{"bills", "audit"}}}, gms, "")
+	if err := r.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer r.Stop()
+	check := func(sent string, want map[string]string) {
+		t.Helper()
+		if err := in.Send(ctx, engine.NewMessage(map[string]interface{}{"id": "1"}, "rest-source", sent)); err != nil {
+			t.Fatal(err)
+		}
+		for name, version := range want {
+			recvCtx, stop := context.WithTimeout(ctx, 3*time.Second)
+			got, err := gms[name].GetActiveInputChannel().Recv(recvCtx)
+			stop()
+			if err != nil {
+				t.Fatalf("no message reached %s: %v", name, err)
+			}
+			if got.Metadata.RouteVersion != version {
+				t.Errorf("%s got version %q, want %q", name, got.Metadata.RouteVersion, version)
+			}
+		}
+	}
+	check("", map[string]string{"bills": "bills-1", "audit": "audit-1"})
+	check("the sender's own", map[string]string{"bills": "bills-1", "audit": "audit-1"})
+	if err := gms["bills"].Takeover(ctx, executor("bills"), "bills-2"); err != nil {
+		t.Fatal(err)
+	}
+	check("", map[string]string{"bills": "bills-2", "audit": "audit-1"})
+}

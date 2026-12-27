@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"math/rand"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -120,6 +121,10 @@ func computed(records []any, where []obj, groupBy []string, measures []obj, byLi
 		entries := []any{nil}
 		if byLine {
 			entries = rec.(obj)["lines"].([]any)
+			// A record with no lines still counts as a record, unless a condition asks for a line.
+			if len(entries) == 0 && !slices.ContainsFunc(where, func(c obj) bool { return strings.HasPrefix(c["field"].(string), "lines.") }) {
+				entries = []any{nil}
+			}
 		}
 	entry:
 		for _, line := range entries {
@@ -149,7 +154,9 @@ func computed(records []any, where []obj, groupBy []string, measures []obj, byLi
 				groups[id] = g
 			}
 			g.records[n] = true
-			g.lines++
+			if line != nil {
+				g.lines++
+			}
 			for _, m := range measures {
 				for op, f := range m {
 					if op == "count" {

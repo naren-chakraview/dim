@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -797,6 +799,74 @@ func TestWrongRequestsAreRefusedBeforeTheDatabase(t *testing.T) {
 		// A right request gets as far as the missing database.
 		refuse(t, srv, tr, aggregate, obj{"record": "bill.v1", "measures": []obj{countAll}}, "instance database")
 		refuse(t, srv, tr, query, obj{"record": "bill.v1", "as_of": nil}, "instance database")
+	})
+}
+
+// Counting a list, or adding up a field of its entries, leaves out no record: one with an empty list
+// counts as a record, with 0 entries. Of the four captured bill payments only one used a credit.
+func TestRecordsWithAnEmptyListStillCount(t *testing.T) {
+	st, _ := ownStore(t)
+	payments := 0
+	files, err := filepath.Glob("../../templates/quickbooks-online/testdata/bill_payment*.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vendors, credits := map[string]int{}, map[string]int{}
+	for _, f := range files {
+		b := golden(t, strings.TrimSuffix(filepath.Base(f), ".golden.json"))
+		put(t, st, testRoute, "bill_payment.v1", "v1", b, time.Hour)
+		payments++
+		v := b["vendor"].(obj)["id"].(string)
+		vendors[v]++
+		credits[v] += len(b["credits_applied"].([]any))
+	}
+	noLines := golden(t, "bill.dim-1")
+	noLines["lines"] = []any{}
+	put(t, st, testRoute, "bill.v1", "v1", noLines, time.Hour)
+	srv := serve(t, st, ReadLimits{})
+	overEach(t, func(t *testing.T, tr string) {
+		countCredits := obj{"count": "credits_applied"}
+		total := 0
+		var byVendor []obj
+		for _, v := range slices.Sorted(maps.Keys(vendors)) {
+			total += credits[v]
+			byVendor = append(byVendor, obj{"vendor.id": v, "count": vendors[v], "count_credits_applied": credits[v]})
+		}
+		if total == 0 || total >= payments || len(vendors) < 2 {
+			t.Fatalf("%d credits on %d payments of %d vendors do not show the difference", total, payments, len(vendors))
+		}
+		out := answer(t, srv, tr, aggregate, obj{"record": "bill_payment.v1", "measures": []obj{countAll, countCredits}})
+		wantRows(t, out, obj{"count": payments, "count_credits_applied": total})
+		out = answer(t, srv, tr, aggregate, obj{"record": "bill_payment.v1", "group_by": []string{"vendor.id"}, "measures": []obj{countAll, countCredits}})
+		wantRows(t, out, byVendor...)
+
+		// Grouped by a field of its lines, a bill with none is under the null key, with nothing to add.
+		out = answer(t, srv, tr, aggregate, obj{"record": "bill.v1", "where": []obj{usd, billsOnly}, "group_by": []string{"lines.account.id"},
+			"measures": []obj{countAll, {"count": "lines"}, {"sum": "lines.amount_minor"}}})
+		wantRows(t, out, obj{"lines.account.id": nil, "count": 1, "count_lines": 0, "sum_lines.amount_minor": nil})
+
+		// A condition on a line asks for a line, so a bill with none does not meet it.
+		out = answer(t, srv, tr, aggregate, obj{"record": "bill.v1", "where": []obj{{"field": "lines.account.id", "is_empty": true}}, "measures": []obj{countAll}})
+		wantRows(t, out, obj{"count": 0})
+	})
+}
+
+// The limits of an instance that sets none, as docs/management-api.md gives them.
+func TestDefaultReadLimits(t *testing.T) {
+	if got, want := NewService(nil).readLimits(), (ReadLimits{MaxRows: 500, Timeout: 5 * time.Second}); got != want {
+		t.Errorf("limits = %+v, want %+v", got, want)
+	}
+}
+
+// With a database that cannot be used, a caller without the role is still told about the role.
+func TestTheRoleIsCheckedBeforeTheDatabaseIsUsed(t *testing.T) {
+	st, _ := ownStore(t)
+	st.Close()
+	srv := httptest.NewServer(Handler(NewService(st), static(testToken, nil)))
+	defer srv.Close()
+	overEach(t, func(t *testing.T, tr string) {
+		refuse(t, srv, tr, aggregate, obj{"record": "bill.v1", "measures": []obj{countAll}}, "read denied", RecordsReadRole)
+		refuse(t, srv, tr, query, obj{"record": "bill.v1"}, "read denied", RecordsReadRole)
 	})
 }
 

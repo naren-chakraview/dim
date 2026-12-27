@@ -291,7 +291,7 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
 - The example in the design note: `TestDesignNoteExample`.
 - In `internal/recordquery`, `TestEveryCanonicalSchemaLoads` checks that every canonical record can be asked about, and that every one with money has a currency.
 
-*Switched off, one at a time:* 87 changes, and a test failed for every one. For the five agreed rules, the test failed over each of the three transports. One more change, making the transaction writable, fails no test: nothing in it writes.
+*Switched off, one at a time:* 87 changes, and a test failed for every one. For the five agreed rules, the test failed over each of the three transports. One more change, making the transaction writable, fails no test: nothing in it writes. The changes made after the first review are listed there.
 
 *Changed from the plan, and why:*
 - **The type rule covers quantities too**, not only money: a credit note's quantities are positive like a bill's.
@@ -307,9 +307,18 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
 - The latest version is the one dim read last. A dead letter replayed after a newer version was delivered may count as the latest.
 - A record past its route's `retention_days` leaves the totals although a bill may still be owed. When two routes keep the same record for different times, the newest version may expire first and an older one then counts.
 - A record deleted in the app counts until its retention ends.
+- When an update is refused by its template or contract, it goes to the dead letters and the version before it goes on counting, with no sign in the totals.
+- Records kept before the router fix have no route version, so `lineage.routes` shows them as `name@` until they expire.
 - Each page of `query_records` shows the records as they stand when it is read, so an update between pages can move a record past the cursor.
 - Conditions read every kept record of that name. It was not measured on a large table.
 - The live tests need free local ports. On a machine with few (4,096 on the one used), several test runs at once made daemon tests fail with "address already in use".
+
+*After the first review* (`design/reviews/2026-12-27-M11.4.md`, Not ready at c5a2c84, three issues), the owner asked for all three to be fixed here, with tests for the six changes that no test noticed:
+- **Issue 1, records with an empty list were not counted.** They are now, in `TestRecordsWithAnEmptyListStillCount`, on the captured bill payments and over the three transports. The property test had the same mistake in its own adding up, and no longer does.
+- **Issue 2, no route version.** The router now sets it: `TestMessagesCarryTheVersionOfTheRouteThatProcessesThem`, and on a kept record in the running daemon `TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange`.
+- **Issue 3, text after a request was ignored.** It is refused, and so is a name given twice: `TestARequestIsReadWholeAndOnce`.
+- **The six gaps (note C):** `TestAReadSeesTheRecordsAtOneMoment`, `TestPartsAreCapped`, `TestCursorValuesAreChecked`, `TestAPageHas100RecordsUnlessTheRequestOrTheCapSaysOtherwise` and `TestDefaultReadLimits`.
+- **Also:** `TestTheRoleIsCheckedBeforeTheDatabaseIsUsed`, with a database configured; and a cursor with a zero byte is now refused as a wrong cursor (note D). Note A is in Known gaps.
 
 *Left over:* none new. Items are M11.6.
 
@@ -395,3 +404,4 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.4: lines with no account, class or location come back as their own group with a null key, never dropped. Agreed by the owner. | Item lines have no account (M11.2). Dropped, they would be missing from spending without a sign. |
 | 2026-12-26 | M11.4: a record that was updated or delivered twice counts once, at its latest version. Agreed by the owner. | dim keeps each version it delivers, so a plain sum counts an updated bill twice. |
 | 2026-12-26 | Added M11.6, Items (QuickBooks Online), after M11.4, planned only. It takes over the item left over from M11.2. Agreed by the owner. | A bill's item line names only its item, so a consumer needs the item's accounts to work out where the purchase was posted. |
+| 2026-12-27 | M11.4: the router puts the route's version on every message, for every source. It is outside the records read API, and fixed in the same pull request. Agreed by the owner. | Review issue 2: sources left the version empty, so kept records and lineage did not say which version of a route made them. |
