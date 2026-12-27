@@ -24,9 +24,9 @@ is not strict lets a bad record through, and a route could put any schema under 
    - no step after the last such step can change the record. `filter`, `route`, `wiretap`, `idempotent`,
      `contract` and `authorize` (`rbac` and `abac`) may follow. Any other step may not, `authorize` with
      `pbac` included, because the policy decision point can redact fields.
-2. **The refusal is the same wherever the route comes from:** `dimd validate`, `dimctl validate`, startup,
-   a reload, the management API and the database. A schema in a registry can only be compared once it is
-   fetched, so `dimd validate` leaves that part to startup.
+2. **The refusal is the same wherever the route comes from:** `dimd validate`, `dimctl validate` and
+   the studio, startup, a reload, the management API and the database. A schema in a registry can only be compared once it is
+   fetched, so validating a file leaves that part to startup.
 3. **A record missing a field its contract requires fails every request that reads records of that name**,
    whichever fields the request asks for. A null counts as missing where the contract does not allow null.
 4. **The management API refuses `retention_policy`, `retention_policy_expr` and `subject_id_expr` on an

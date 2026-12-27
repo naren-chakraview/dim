@@ -15,6 +15,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/naren-chakraview/dim/internal/config"
+	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/validation"
 )
 
@@ -123,6 +124,10 @@ func (s *StudioServer) validateRouteData(route map[string]interface{}, wrapper *
 	cfg, err := config.LoadRouteConfig(tempFile)
 	if err != nil {
 		// Validation failed
+		return false, []string{fmt.Sprintf("Validation error: %v", err)}, []string{}, "", nil
+	}
+
+	if err := factory.ValidateAllKept(cfg); err != nil {
 		return false, []string{fmt.Sprintf("Validation error: %v", err)}, []string{}, "", nil
 	}
 

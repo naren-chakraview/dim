@@ -32,10 +32,8 @@ func ValidateRouteConfig(cfg *config.RouteConfig) error {
 	if err := ValidateSourceTypes(cfg); err != nil {
 		return err
 	}
-	for _, name := range sortedKeys(cfg.Routes) {
-		if err := ValidateKept(name, cfg.Routes[name]); err != nil {
-			return err
-		}
+	if err := ValidateAllKept(cfg); err != nil {
+		return err
 	}
 	return ValidateFunctionSteps(cfg)
 }

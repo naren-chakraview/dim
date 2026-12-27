@@ -21,6 +21,16 @@ func ValidateKept(name string, spec config.RouteSpec) error {
 	return err
 }
 
+// ValidateAllKept runs ValidateKept on every route of a file.
+func ValidateAllKept(cfg *config.RouteConfig) error {
+	for _, name := range sortedKeys(cfg.Routes) {
+		if err := ValidateKept(name, cfg.Routes[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkRecords refuses a route that keeps records under a canonical name without checking them strictly
 // against that contract first (docs/decisions/0008-kept-records-are-checked.md). Readers take such a record
 // for what its name says it is. loaded holds the route's resolved schemas; nil leaves out the comparison of
