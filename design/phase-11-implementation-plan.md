@@ -224,6 +224,8 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
 - **No published sample for `Account`.** The sandbox captures cover it.
 - **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
 
+*After the review* (`design/reviews/2026-12-26-M11.2.md`, Ready at ef5b0c4), the owner asked for its notes A and B to be closed with tests: `TestItemLineDoesNotTakeAnotherLinesAccount`, and a subtype with spaces around it in `TestAccountTypesPassThroughUnchanged`. Each fails when the change the review describes is made. The 161 changes above did not include those two. The owner also confirmed the refusal of a reference with no id and the null currency (note E), now in Plan changes and the design note. No schema or template changed.
+
 *Known gaps:*
 - Spending by account misses a bill's item lines, whose `account` is null, until items can be looked up.
 - Inactive vendors probably get the same " (deleted)" ending on their names. No capture shows one yet.
@@ -321,3 +323,5 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.2: `account.v1` also has `full_name`, from QuickBooks `FullyQualifiedName`. `name` stays the account's own name. A bill line's `account.name` is what QuickBooks sends, which is the full path. Agreed by the owner. | A bill line names its account by the full path, so without `full_name` the two records would not show the same name. |
 | 2026-12-26 | M11.2: an item line on a bill has a null `account`. It is never guessed. Agreed by the owner. | QuickBooks names only the item on such a line. Spending by account misses these lines until items can be looked up. |
 | 2026-12-26 | M11.2: `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive account's name. dim never strips or reads that ending: `active` is what says it. Consumers match accounts by id, not by name. Agreed by the owner. | Names repeat (two accounts are named "Installation") and change when an account is made inactive. |
+| 2026-12-26 | M11.2: a reference that QuickBooks sends without an id (a line's account, class, location or item, or an account's parent) is refused, not read as null. A reference that is not sent is null. Confirmed by the owner after the review. | Null would say that there is none, when there is one that cannot be identified. |
+| 2026-12-26 | M11.2: an account's `currency` is null when QuickBooks sends none, not the USD stub, and no currency is refused. Confirmed by the owner after the review. | An account holds no amounts, so nothing needs the guess, and there is nothing to multiply by 100. |

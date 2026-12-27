@@ -69,7 +69,7 @@ func TestAccountTypesPassThroughUnchanged(t *testing.T) {
 	for _, c := range [][2]string{
 		{"Other Current Asset", "PrepaidExpenses"},
 		{"Quantum Reserve", "entangledHoldings_v2"},
-		{" expense ", "ÉTRANGE / Subtype"},
+		{" expense ", " ÉTRANGE / Subtype "},
 	} {
 		got := mapInput(t, "account", "accounting", func(in object) { in["AccountType"], in["AccountSubType"] = c[0], c[1] })
 		wantFields(t, got, object{"source_type": c[0], "source_subtype": c[1]})
@@ -185,6 +185,18 @@ func TestLineReferences(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestItemLineDoesNotTakeAnotherLinesAccount: an item line beside an account line, before or after it,
+// still has no account, and the account line keeps its own.
+func TestItemLineDoesNotTakeAnotherLinesAccount(t *testing.T) {
+	for _, r := range [][2]string{{"bill", "dim-1"}, {"vendor_credit", "dim-5"}} {
+		itemLine := get(t, readObject(t, "bill.dim-3.input.json"), "Line.0")
+		accountLine := get(t, readObject(t, r[0]+"."+r[1]+".input.json"), "Line.0")
+		id := get(t, accountLine, "AccountBasedExpenseLineDetail.AccountRef.value")
+		got := mapInput(t, r[0], r[1], func(in object) { in["Line"] = []interface{}{itemLine, accountLine, itemLine} })
+		wantFields(t, got, object{"lines.0.account": nil, "lines.1.account.id": id, "lines.2.account": nil})
 	}
 }
 

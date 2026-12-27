@@ -136,6 +136,9 @@ sandbox are both named "Installation", under different parents. QuickBooks also 
 `name` and `full_name` when an account is made inactive. dim copies both as sent, and never strips or
 reads that ending: `active` is what says whether the account is in use.
 
+`currency` is null when the app sends none. It is not guessed, as the bill templates' USD stub does, and
+no currency is refused, because an account holds no amounts.
+
 dim does not translate `source_type` into a common list. The harness keeps a per-connector mapping
 from these values to its standard concepts, and the owner corrects single accounts there. A common
 list inside dim would be a second, competing set of meanings.
@@ -161,6 +164,10 @@ published files like the existing ones.
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+
+A QuickBooks reference that is sent without an id (a line's account, class, location or item, or an
+account's parent) fails the contract. Null means that the app sent no reference, never that it sent one
+that cannot be identified.
 
 The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
 decimals (ISO 4217: yen, Kuwaiti dinar and others) instead of giving a wrong amount.
