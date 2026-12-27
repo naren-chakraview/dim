@@ -111,7 +111,7 @@ func TestA2AAgentCardListsTheReadSkills(t *testing.T) {
 	for _, s := range card.Skills {
 		have[s.ID] = true
 	}
-	for _, want := range []string{"list_records", "get_record", "get_lineage", "function_usage"} {
+	for _, want := range []string{"list_records", "get_record", "get_lineage", "aggregate_records", "query_records", "function_usage"} {
 		if !have[want] {
 			t.Errorf("agent card has no skill %q: %+v", want, card.Skills)
 		}

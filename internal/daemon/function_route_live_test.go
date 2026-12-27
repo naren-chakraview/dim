@@ -238,6 +238,14 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	if got := recordHash("A1"); got != v1 {
 		t.Fatalf("A1 ran under %q, want v1 %q", got, v1)
 	}
+	// The record names the version of the route that made it. The source leaves it to the router.
+	var version string
+	if err := db.QueryRow(`SELECT route_version FROM records WHERE route = $1 AND body->>'number' = 'A1'`, fnRoute).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if want := cfg.Routes[fnRoute].RouteVersion; version != want || want == "" {
+		t.Fatalf("A1's record has route version %q, want %q", version, want)
+	}
 	if delivered("A1") != 1 {
 		t.Fatalf("A1 delivered %d times, want 1", delivered("A1"))
 	}

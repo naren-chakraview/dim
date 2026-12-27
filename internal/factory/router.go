@@ -169,12 +169,15 @@ func (r *MessageRouter) deliver(routeName string, msg *engine.Message) {
 		log.Printf("[WARN] MessageRouter: no generation manager for route %q, correlation_id=%s", routeName, msg.Metadata.CorrelationID)
 		return
 	}
-	inputCh := gm.GetActiveInputChannel()
-	if inputCh == nil {
+	gen := gm.GetActiveGeneration()
+	if gen == nil {
 		log.Printf("[WARN] MessageRouter: no active generation for route %q, correlation_id=%s", routeName, msg.Metadata.CorrelationID)
 		return
 	}
-	if err := inputCh.Send(r.ctx, msg); err != nil {
+	// The version of the generation that gets the message, so a takeover cannot put the new version's name
+	// on a message the old one processes.
+	msg.Metadata.RouteVersion = gen.RouteVersion
+	if err := gen.GetInputChannel().Send(r.ctx, msg); err != nil {
 		log.Printf("[WARN] MessageRouter: failed to send to route %q (active generation): %v", routeName, err)
 	}
 }

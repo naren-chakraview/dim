@@ -21,7 +21,7 @@ own semantic layer.
 - Money stays integer minor units.
 
 **Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
-alongside them.
+alongside them. M11.6 comes after M11.4.
 
 ## How this plan works
 
@@ -233,7 +233,7 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
 - As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
 
 *Left over, for a later milestone:*
-- Look up items, to give item lines their account.
+- Items, so that a consumer can work out an item line's account: M11.6.
 
 ---
 
@@ -273,6 +273,81 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
 - Field paths reach SQL only as fixed JSON path expressions with parameters; a test with a hostile
   field name is refused at validation.
 - The conformance test against the official MCP client SDK (M8.6) covers both operations.
+
+**Outcome.** Built 2026-12-26. Pull request #241 (branch `m11.4-records-read`, from master at d153c33). Commits, in order: 05490bb (Plan changes, design, and the plan for M11.6), c127d0c (code, migration, tests and docs), and then this Outcome. The ready gate at c127d0c, with Postgres 16 and without `-milestone`: READY (2201 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `internal/recordquery` checks a request against the canonical schema and turns it into a plan; `internal/pgstore/records_query.go` runs the plan in one read-only transaction; the management API serves both operations over REST, MCP and A2A. Migration 0008 adds an index on `records (schema_name, expires_at)`. `DIM_RECORDS_MAX_ROWS` (default 500) and `DIM_RECORDS_TIMEOUT_MS` (default 5000) set the limits, and a bad value stops the start.
+
+*Which test covers what,* in `internal/management/`. Each of the first five runs over REST, MCP and A2A, on the captured bills of M11.1 and M11.2:
+- One currency: `TestMoneyNeedsOneCurrency`.
+- One type: `TestMeasuresNeedOneType`. `TestOwedKeepsCreditNotesApart` checks the figure: 2,550.00 owed on six open and partly paid bills, and DIM-5's 50.00 in a row of its own.
+- Limits: `TestLimitNeverCutsATotal`, `TestRowCapIsConfigured` and `TestTimeLimitFailsTheRequest`. In `internal/daemon`, `TestReadLimitsFromEnvironment` and `TestManagementUsesTheConfiguredReadLimits`.
+- Null keys: `TestLinesWithoutAReferenceAreTheirOwnGroup`.
+- Latest version, once: `TestARecordCountsOnceAtItsLatestVersion` and `TestABillAndACreditWithOneIDAreTwoRecords`.
+- The role, before the database: `TestRecordQueriesNeedTheRole`.
+- Unknown fields, sums over a non-number and hostile names: `TestWrongRequestsAreRefusedBeforeTheDatabase`.
+- Totals equal adding up the queried pages: `TestAggregateEqualsAddingUpTheQueriedRecords` (6 sets of generated bills, 40 requests each).
+- The official MCP SDK client calls both: `TestOfficialSDKClientAggregatesAndQueries`.
+- The example in the design note: `TestDesignNoteExample`.
+- In `internal/recordquery`, `TestEveryCanonicalSchemaLoads` checks that every canonical record can be asked about, and that every one with money has a currency.
+
+*Switched off, one at a time:* 87 changes, and a test failed for every one. For the five agreed rules, the test failed over each of the three transports. One more change, making the transaction writable, fails no test: nothing in it writes. The changes made after the first review are listed there.
+
+*Changed from the plan, and why:*
+- **The type rule covers quantities too**, not only money: a credit note's quantities are positive like a bill's.
+- **REST endpoints**, `POST /v1/records/aggregate` and `/v1/records/query`. The design note asked for HTTP as well as MCP and A2A.
+- **A condition on a line field makes the whole request line-level**, so a measure of a document field is then refused.
+- **A record is known by its source system, its id and its type**, because `bill.v1` holds both bills and credit notes, and an app may give one of each the same id.
+- **A sum, minimum, maximum or average of nothing is null**, not 0.
+- **A record that does not fit its contract fails the request**, when the request reads the bad field or the record has no source id.
+- **A2A passes numbers on as they were written**, for every operation. Before, a large one was rounded.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*Known gaps:*
+- The latest version is the one dim read last. A dead letter replayed after a newer version was delivered may count as the latest.
+- A record past its route's `retention_days` leaves the totals although a bill may still be owed. When two routes keep the same record for different times, the newest version may expire first and an older one then counts.
+- A record deleted in the app counts until its retention ends.
+- When an update is refused by its template or contract, it goes to the dead letters and the version before it goes on counting, with no sign in the totals.
+- Records kept before the router fix have no route version, so `lineage.routes` shows them as `name@` until they expire.
+- Each page of `query_records` shows the records as they stand when it is read, so an update between pages can move a record past the cursor.
+- Conditions read every kept record of that name. It was not measured on a large table.
+- The live tests need free local ports. On a machine with few (4,096 on the one used), several test runs at once made daemon tests fail with "address already in use".
+
+*After the first review* (`design/reviews/2026-12-27-M11.4.md`, Not ready at c5a2c84, three issues), the owner asked for all three to be fixed here, with tests for the six changes that no test noticed:
+- **Issue 1, records with an empty list were not counted.** They are now, in `TestRecordsWithAnEmptyListStillCount`, on the captured bill payments and over the three transports. The property test had the same mistake in its own adding up, and no longer does.
+- **Issue 2, no route version.** The router now sets it: `TestMessagesCarryTheVersionOfTheRouteThatProcessesThem`, and on a kept record in the running daemon `TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange`.
+- **Issue 3, text after a request was ignored.** It is refused, and so is a name given twice: `TestARequestIsReadWholeAndOnce`.
+- **The six gaps (note C):** `TestAReadSeesTheRecordsAtOneMoment`, `TestPartsAreCapped`, `TestCursorValuesAreChecked`, `TestAPageHas100RecordsUnlessTheRequestOrTheCapSaysOtherwise` and `TestDefaultReadLimits`.
+- **Also:** `TestTheRoleIsCheckedBeforeTheDatabaseIsUsed`, with a database configured; and a cursor with a zero byte is now refused as a wrong cursor (note D). Note A is in Known gaps.
+
+The fixes are in 841ed17. 24 more changes were switched off one at a time, and a test failed for every one. The ready gate at 841ed17, without `-milestone`: the first run was NOT READY, with three tests of `internal/daemon` and `internal/factory` failing while other programs held most of the machine's local ports. Run again with its own network ports, on the same commit: READY (2216 tests passed, 28 allowed skips, 45 packages expected). Not verified again: that is for a fresh session.
+
+*Left over:* none new. Items are M11.6.
+
+---
+
+### M11.6 Items (QuickBooks Online)
+
+**Depends on:** M11.2. Placed after M11.4.
+
+**Scope:** `schemas/canonical/item.v1.schema.json` with the item's id (`source`), `name`, `full_name`,
+`active`, `parent`, the app's own item type copied verbatim (`source_type`), and its expense, income and
+asset accounts as references, each null when QuickBooks sends none. Prices, costs and quantities are left
+out. A QuickBooks Online `Item` template, whose query asks for inactive items too. A bill line's `account`
+stays null for item lines: dim never fills it in.
+
+**Design note:** `item.v1` in `design/canonical-ap-records.md`, which says how a consumer works out a
+purchase's account.
+
+**Acceptance criteria:**
+- Golden tests cover a stock item, a service with an expense account, a service without one, a non-stock
+  item, an inactive item and a sub-item.
+- A test joins bill lines to items: Computer repair (19) gives Purchases (78), and Pump (11) and Rock
+  Fountain (5) give Inventory Asset (81).
+
+**Before building:** `item.json`, the capture of 2026-12-26, has stock items and services with and without
+an expense account, but no non-stock item, no inactive item and no sub-item. Those three need a new
+capture that asks for inactive items.
 
 ---
 
@@ -325,3 +400,10 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.2: `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive account's name. dim never strips or reads that ending: `active` is what says it. Consumers match accounts by id, not by name. Agreed by the owner. | Names repeat (two accounts are named "Installation") and change when an account is made inactive. |
 | 2026-12-26 | M11.2: a reference that QuickBooks sends without an id (a line's account, class, location or item, or an account's parent) is refused, not read as null. A reference that is not sent is null. Confirmed by the owner after the review. | Null would say that there is none, when there is one that cannot be identified. |
 | 2026-12-26 | M11.2: an account's `currency` is null when QuickBooks sends none, not the USD stub, and no currency is refused. Confirmed by the owner after the review. | An account holds no amounts, so nothing needs the guess, and there is nothing to multiply by 100. |
+| 2026-12-26 | M11.4: a sum, minimum, maximum or average of money is refused unless the request filters to one currency or groups by currency. Agreed by the owner. | An amount in two currencies is not a figure. |
+| 2026-12-26 | M11.4: the same goes for `type` on records that have one, so credit notes are never added to bills. dim does not subtract them itself: the caller does. Agreed by the owner. | Amounts are positive for both, so a plain sum counts a credit as money owed. What a credit is set against is a matter of meaning. |
+| 2026-12-26 | M11.4: a limit may leave out whole groups, with `truncated` true, but never part of a group's total. If a time limit is reached, the request fails. Agreed by the owner. | Part of a total looks like a total. |
+| 2026-12-26 | M11.4: lines with no account, class or location come back as their own group with a null key, never dropped. Agreed by the owner. | Item lines have no account (M11.2). Dropped, they would be missing from spending without a sign. |
+| 2026-12-26 | M11.4: a record that was updated or delivered twice counts once, at its latest version. Agreed by the owner. | dim keeps each version it delivers, so a plain sum counts an updated bill twice. |
+| 2026-12-26 | Added M11.6, Items (QuickBooks Online), after M11.4, planned only. It takes over the item left over from M11.2. Agreed by the owner. | A bill's item line names only its item, so a consumer needs the item's accounts to work out where the purchase was posted. |
+| 2026-12-27 | M11.4: the router puts the route's version on every message, for every source. It is outside the records read API, and fixed in the same pull request. Agreed by the owner. | Review issue 2: sources left the version empty, so kept records and lineage did not say which version of a route made them. |

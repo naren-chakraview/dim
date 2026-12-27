@@ -37,6 +37,8 @@ func Handler(svc *Service, token TokenFunc) http.Handler {
 	mux.HandleFunc("POST /v1/connections/{name}/disable", h.disableConnection)
 	mux.HandleFunc("PUT /v1/routes/{name}", h.putRoute)
 	mux.HandleFunc("POST /v1/routes/{name}/disable", h.disableRoute)
+	mux.HandleFunc("POST /v1/records/aggregate", h.recordRequest(svc.AggregateRecords))
+	mux.HandleFunc("POST /v1/records/query", h.recordRequest(svc.QueryRecords))
 	mux.HandleFunc("POST /mcp", h.mcp)
 	mux.HandleFunc("POST /a2a", h.a2a)
 	mux.HandleFunc("GET /.well-known/agent-card.json", h.agentCard)
@@ -116,6 +118,23 @@ func (a *api) disableRoute(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"name": name, "state": "disabled"})
 }
 
+// recordRequest serves an operation that takes and gives a JSON object.
+func (a *api) recordRequest(op func(context.Context, []byte) (map[string]any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := readBody(r)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		out, err := op(r.Context(), body)
+		if err != nil {
+			writeFailure(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
+}
+
 func routeJSON(rec pgstore.RouteRecord) map[string]any {
 	return map[string]any{"name": rec.Name, "version": rec.Version, "version_hash": rec.VersionHash, "state": rec.State}
 }
@@ -154,10 +173,20 @@ func readJSON(r *http.Request, v any) error {
 }
 
 // writeFailure maps a service error to a status. A validation refusal carries the same text the
-// file path gives; a missing route or connection is 404; anything else is a server failure whose
-// detail is not sent to the caller.
+// file path gives; a missing route or connection is 404; a read the credential has no role for is 403.
+// Anything else is a server failure whose detail is not sent to the caller.
 func writeFailure(w http.ResponseWriter, err error) {
+	var denied *DeniedError
+	var badRecord *pgstore.BadRecordError
 	switch {
+	case errors.As(err, &denied):
+		writeErr(w, http.StatusForbidden, "denied", err.Error())
+	case errors.As(err, &badRecord):
+		writeErr(w, http.StatusConflict, "record_does_not_fit", err.Error())
+	case errors.Is(err, pgstore.ErrTimeLimit):
+		writeErr(w, http.StatusGatewayTimeout, "time_limit", err.Error())
+	case errors.Is(err, errNoDatabase):
+		writeErr(w, http.StatusServiceUnavailable, "unavailable", err.Error())
 	case IsValidation(err):
 		writeErr(w, http.StatusUnprocessableEntity, "validation_failed", err.Error())
 	case errors.Is(err, pgstore.ErrNotFound):

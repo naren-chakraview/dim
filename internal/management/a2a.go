@@ -47,7 +47,7 @@ func (a *api) sendMessage(ctx context.Context, params json.RawMessage) (map[stri
 		Message struct {
 			MessageID string `json:"messageId"`
 			Parts     []struct {
-				Data map[string]any `json:"data"`
+				Data json.RawMessage `json:"data"`
 			} `json:"parts"`
 		} `json:"message"`
 	}
@@ -60,11 +60,10 @@ func (a *api) sendMessage(ctx context.Context, params json.RawMessage) (map[stri
 	}
 	found := false
 	for _, part := range p.Message.Parts {
-		if part.Data == nil {
+		if len(part.Data) == 0 {
 			continue
 		}
-		raw, _ := json.Marshal(part.Data)
-		if err := json.Unmarshal(raw, &call); err == nil && call.Operation != "" {
+		if err := json.Unmarshal(part.Data, &call); err == nil && call.Operation != "" {
 			found = true
 			break
 		}

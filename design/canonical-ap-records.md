@@ -146,6 +146,20 @@ list inside dim would be a second, competing set of meanings.
 Balances are left out: they are figures the semantic layer computes or reads from reports, not part of
 the account's identity.
 
+### `item.v1`
+
+Planned as M11.6. A product or service the business buys or sells. Fields: `source`, `name`, `full_name`,
+`active`, `parent` (`{system, id}` or null, for sub-items), `source_type` (the app's own item type, copied
+verbatim), and `expense_account`, `income_account` and `asset_account` (`{system, id, name}`, each null
+when the app sends none). Prices, costs and quantities are left out.
+
+A bill line's `account` stays null for an item line. dim never fills it in from the item. A consumer that
+works out a purchase's account uses the item's asset account if it has one, otherwise its expense account,
+otherwise none, and labels it as derived. A stock item has both: its expense account (Cost of Goods Sold)
+applies when it is sold, not when it is bought.
+
+Match accounts by id. An item gives an account's short name, and a bill gives its full path.
+
 ### Classes and locations
 
 `lines[].class` and `lines[].location` reference the app's own ids and names. A canonical record for
@@ -163,6 +177,7 @@ published files like the existing ones.
 | `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to` and of type `VendorCredit` as `credits_applied`; refused unless the first less the second is `TotalAmt`. `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
+| `item.v1` | `Item`, inactive ones included (M11.6). `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
 
 A QuickBooks reference that is sent without an id (a line's account, class, location or item, or an

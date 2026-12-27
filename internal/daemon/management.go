@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +23,9 @@ const (
 	ManagementAddrEnv        = "DIM_MANAGEMENT_ADDR"
 	ManagementTokenSecretEnv = "DIM_MANAGEMENT_TOKEN_SECRET"
 	ManagementDomainEnv      = "DIM_MANAGEMENT_DOMAIN"
-	ManagementRolesEnv       = "DIM_MANAGEMENT_ROLES" // comma-separated roles the credential holds
+	ManagementRolesEnv       = "DIM_MANAGEMENT_ROLES"   // comma-separated roles the credential holds
+	RecordsMaxRowsEnv        = "DIM_RECORDS_MAX_ROWS"   // the most rows one aggregate_records or query_records answer has
+	RecordsTimeoutEnv        = "DIM_RECORDS_TIMEOUT_MS" // the most time one such request may take
 )
 
 // startManagement starts the management API when configured. It returns nil, nil when the API is
@@ -51,9 +54,15 @@ func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, e
 		return nil, fmt.Errorf("management credential: %w", err)
 	}
 
+	limits, err := readLimits()
+	if err != nil {
+		return nil, err
+	}
+	svc := management.NewService(store).WithRoles(managementRoles()).WithReadLimits(limits)
+
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           management.Handler(management.NewService(store).WithRoles(managementRoles()), management.SecretToken(resolver, domain, secretName)),
+		Handler:           management.Handler(svc, management.SecretToken(resolver, domain, secretName)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -74,4 +83,29 @@ func managementRoles() []string {
 		}
 	}
 	return roles
+}
+
+// readLimits reads the limits of a record query. A value that is not a whole number above 0 is a startup
+// error: ignoring it would leave the operator with a limit they did not set.
+func readLimits() (management.ReadLimits, error) {
+	positive := func(name string, unset int) (int, error) {
+		v := os.Getenv(name)
+		if v == "" {
+			return unset, nil
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return 0, fmt.Errorf("%s must be a whole number above 0, not %q", name, v)
+		}
+		return n, nil
+	}
+	rows, err := positive(RecordsMaxRowsEnv, management.DefaultMaxRows)
+	if err != nil {
+		return management.ReadLimits{}, err
+	}
+	ms, err := positive(RecordsTimeoutEnv, int(management.DefaultReadTimeout/time.Millisecond))
+	if err != nil {
+		return management.ReadLimits{}, err
+	}
+	return management.ReadLimits{MaxRows: rows, Timeout: time.Duration(ms) * time.Millisecond}, nil
 }
