@@ -172,6 +172,8 @@ func TestAChangeToWhatIsKeptIsStored(t *testing.T) {
 		{func(r obj) { r["subject_id_expr"] = "body.vendor.id" }, func(s config.RouteSpec) bool { return s.SubjectIDExpr != "" }},
 		{func(r obj) { r["records"] = obj{"retention_days": 31} }, func(s config.RouteSpec) bool { return s.Records.RetentionDays == 31 }},
 		{func(r obj) { r["contracts"].([]obj)[0]["version"] = "1.0.1" }, func(s config.RouteSpec) bool { return s.Contracts[0].Version == "1.0.1" }},
+		// Only the contract differs from the route before it.
+		{func(r obj) { r["contracts"].([]obj)[0]["version"] = "1.0.2" }, func(s config.RouteSpec) bool { return s.Contracts[0].Version == "1.0.2" }},
 		{func(r obj) { delete(r, "records") }, func(s config.RouteSpec) bool { return s.Records == nil }},
 	} {
 		rec, _, err := svc.PutRoute(context.Background(), name, billRoute(t, name, c.change))

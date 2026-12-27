@@ -464,7 +464,15 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Serve(in.cfgPath, cfg); err == nil || !strings.Contains(err.Error(), "strict: true") || !strings.Contains(err.Error(), "file-bills") {
+	in.done = make(chan error, 1)
+	go func() { in.done <- Serve(in.cfgPath, cfg) }()
+	select {
+	case err = <-in.done:
+	case <-time.After(15 * time.Second):
+		in.running = true // so that the cleanup stops it
+		t.Fatal("the daemon started on an unchecked route")
+	}
+	if err == nil || !strings.Contains(err.Error(), "strict: true") || !strings.Contains(err.Error(), "file-bills") {
 		t.Errorf("starting on an unchecked route: %v, want the reason", err)
 	}
 
