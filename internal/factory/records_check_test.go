@@ -3,7 +3,6 @@ package factory
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -342,12 +341,7 @@ func TestAnUnknownStepKindMayChangeTheRecord(t *testing.T) {
 // and whether the instance has the stores or not.
 func TestABuildRefusesLineageSettingsThatCannotWork(t *testing.T) {
 	for name, ctx := range map[string]context.Context{"stores": keepingContext(&kept{}), "no stores": context.Background()} {
-		free, err := net.Listen("tcp", ":0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("DIM_HTTP_PORT", strconv.Itoa(free.Addr().(*net.TCPAddr).Port))
-		free.Close()
+		t.Setenv("DIM_HTTP_PORT", strconv.Itoa(freeLocalPort(t)))
 		cfg := &config.RouteConfig{
 			Sources: map[string]config.SourceSpec{"in": {Type: "http", Auth: "none"}},
 			Sinks:   map[string]config.SinkSpec{"output": {Type: "file", Path: t.TempDir() + "/out.jsonl"}},

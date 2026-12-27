@@ -31,7 +31,9 @@ is not strict lets a bad record through, and a route could put any schema under 
    whichever fields the request asks for. A null counts as missing where the contract does not allow null.
 4. **The management API refuses `retention_policy`, `retention_policy_expr` and `subject_id_expr` on an
    instance that keeps no lineage, and a `retention_policy` the instance does not configure.** A file keeps
-   the behaviour of decision 0005: the route runs, with a warning.
+   the behaviour of decision 0005: the route runs, with a warning. So does a
+   route already in the database. The warning is logged when a version of the route starts: at startup, on a
+   reload and at run time.
 
 Routes that keep records under another name, or under none, are not affected.
 
