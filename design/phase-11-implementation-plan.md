@@ -21,7 +21,7 @@ own semantic layer.
 - Money stays integer minor units.
 
 **Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
-alongside them.
+alongside them. M11.6 comes after M11.4.
 
 ## How this plan works
 
@@ -233,7 +233,7 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
 - As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
 
 *Left over, for a later milestone:*
-- Look up items, to give item lines their account.
+- Items, so that a consumer can work out an item line's account: M11.6.
 
 ---
 
@@ -273,6 +273,31 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
 - Field paths reach SQL only as fixed JSON path expressions with parameters; a test with a hostile
   field name is refused at validation.
 - The conformance test against the official MCP client SDK (M8.6) covers both operations.
+
+---
+
+### M11.6 Items (QuickBooks Online)
+
+**Depends on:** M11.2. Placed after M11.4.
+
+**Scope:** `schemas/canonical/item.v1.schema.json` with the item's id (`source`), `name`, `full_name`,
+`active`, `parent`, the app's own item type copied verbatim (`source_type`), and its expense, income and
+asset accounts as references, each null when QuickBooks sends none. Prices, costs and quantities are left
+out. A QuickBooks Online `Item` template, whose query asks for inactive items too. A bill line's `account`
+stays null for item lines: dim never fills it in.
+
+**Design note:** `item.v1` in `design/canonical-ap-records.md`, which says how a consumer works out a
+purchase's account.
+
+**Acceptance criteria:**
+- Golden tests cover a stock item, a service with an expense account, a service without one, a non-stock
+  item, an inactive item and a sub-item.
+- A test joins bill lines to items: Computer repair (19) gives Purchases (78), and Pump (11) and Rock
+  Fountain (5) give Inventory Asset (81).
+
+**Before building:** `item.json`, the capture of 2026-12-26, has stock items and services with and without
+an expense account, but no non-stock item, no inactive item and no sub-item. Those three need a new
+capture that asks for inactive items.
 
 ---
 
@@ -325,3 +350,9 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.2: `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive account's name. dim never strips or reads that ending: `active` is what says it. Consumers match accounts by id, not by name. Agreed by the owner. | Names repeat (two accounts are named "Installation") and change when an account is made inactive. |
 | 2026-12-26 | M11.2: a reference that QuickBooks sends without an id (a line's account, class, location or item, or an account's parent) is refused, not read as null. A reference that is not sent is null. Confirmed by the owner after the review. | Null would say that there is none, when there is one that cannot be identified. |
 | 2026-12-26 | M11.2: an account's `currency` is null when QuickBooks sends none, not the USD stub, and no currency is refused. Confirmed by the owner after the review. | An account holds no amounts, so nothing needs the guess, and there is nothing to multiply by 100. |
+| 2026-12-26 | M11.4: a sum, minimum, maximum or average of money is refused unless the request filters to one currency or groups by currency. Agreed by the owner. | An amount in two currencies is not a figure. |
+| 2026-12-26 | M11.4: the same goes for `type` on records that have one, so credit notes are never added to bills. dim does not subtract them itself: the caller does. Agreed by the owner. | Amounts are positive for both, so a plain sum counts a credit as money owed. What a credit is set against is a matter of meaning. |
+| 2026-12-26 | M11.4: a limit may leave out whole groups, with `truncated` true, but never part of a group's total. If a time limit is reached, the request fails. Agreed by the owner. | Part of a total looks like a total. |
+| 2026-12-26 | M11.4: lines with no account, class or location come back as their own group with a null key, never dropped. Agreed by the owner. | Item lines have no account (M11.2). Dropped, they would be missing from spending without a sign. |
+| 2026-12-26 | M11.4: a record that was updated or delivered twice counts once, at its latest version. Agreed by the owner. | dim keeps each version it delivers, so a plain sum counts an updated bill twice. |
+| 2026-12-26 | Added M11.6, Items (QuickBooks Online), after M11.4, planned only. It takes over the item left over from M11.2. Agreed by the owner. | A bill's item line names only its item, so a consumer needs the item's accounts to work out where the purchase was posted. |
