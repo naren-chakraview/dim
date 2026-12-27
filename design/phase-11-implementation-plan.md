@@ -459,6 +459,32 @@ purchase's account, that a category can't be bought, and that items are matched 
 inactive item (21), and a sub-item (11) whose parent is a category (22). The capture of 2026-12-26 had
 none of these.
 
+**Outcome.** Built 2026-12-27. Pull request #249 (branch `m11.6-items`, from master at 10d5f8f). Commits, in order: 4b22a22 (Plan changes and design), 728d4ea (schema, template, fixtures and tests), and then this Outcome. The ready gate at 728d4ea, with Postgres 16 and without `-milestone`: READY (2334 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `item.v1`, and the QuickBooks Online `item` template, which asks for inactive items too. The bill templates are unchanged, so an item line's `account` is still null.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers a stock item (5), a service with an expense account (19), a service without one (4), a non-stock item (20), an inactive item (21), a sub-item (11) and a category (22). In `items_test.go`:
+- `TestEveryCapturedParentIsAKeptItem` maps all 22 items of the capture and finds each parent among them. The capture has one: Pump's, the category "pumps".
+- `TestBillLinesJoinToItemsById` joins every item line of the committed bills to its item, and works out the account as the design note says: 19 gives Purchases (78), and 11 and 5 give Inventory Asset (81). The bill says "Pump", and the item's full name is "pumps:Pump".
+- `TestItemNamesAreCopiedAsSent`, `TestItemTypesPassThroughUnchanged`, `TestItemReferences` and `TestItemsMissingWhatTheyMustHaveAreRefused` cover what no capture shows.
+
+`TestPayablesContracts` covers the schema, `TestPayablesSources` the query, and `TestPayablesPassTheRouteContractStep` the translate and contract steps.
+
+*Switched off, one at a time:* 87 changes to the template and the schema. A test failed for 86. The other, an expense account filled in from the asset account, had no test; `TestItemReferences` now fails for it.
+
+*Changed from the plan, and why:*
+- **The three changes of 2026-12-27** in Plan changes: categories, names as sent, and the two joins.
+- **The whole capture is committed**, as `item.capture.json`, because a test of every parent needs every item. It holds no contact details, user ids, company id or tokens, so nothing in it is replaced.
+- **An account or parent with no id is refused**, by the rule of M11.2.
+- **No published sample for `Item`.** The sandbox capture covers it.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*Known gaps:*
+- The capture has one level of parents, and no bundle (QuickBooks type "Group").
+- As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
+
+*Left over:* none.
+
 ---
 
 ### M11.5 EN 16931 tag conformance
