@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +61,13 @@ func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, e
 		return nil, err
 	}
 	svc := management.NewService(store).WithRoles(managementRoles()).WithReadLimits(limits)
+	lineage, err := lineageSettingsFromEnv(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	if lineage.path != "" {
+		svc = svc.WithLineagePolicies(slices.Collect(maps.Keys(lineage.retentionPolicies)))
+	}
 
 	server := &http.Server{
 		Addr:              addr,

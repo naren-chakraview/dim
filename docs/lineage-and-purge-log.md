@@ -73,6 +73,8 @@ should tolerate duplicates, keyed by `id`.
   warning once for that name. A typo therefore keeps rows for 30 days, not for the window the name was meant to
   give. A route whose `retention_policy_expr` does not give a string keeps nothing, and its record write is logged
   as not kept.
+- **The management API refuses what a file is only warned about:** a `retention_policy` that is not configured, and
+  any lineage key on an instance with no `DIM_LINEAGE_PATH`.
 
 ## Testing against LocalStack
 

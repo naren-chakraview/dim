@@ -33,6 +33,8 @@ type Service struct {
 	store  *pgstore.Store
 	roles  []string // roles the management credential holds; see policy.go
 	limits ReadLimits
+	// lineage has the retention policies this instance configures, "default" included. nil: it keeps no lineage.
+	lineage map[string]bool
 }
 
 // NewService returns a Service over an open instance database. It holds no roles: reads are
@@ -45,6 +47,32 @@ func (s *Service) WithRoles(roles []string) *Service {
 	c := *s
 	c.roles = append([]string(nil), roles...)
 	return &c
+}
+
+// WithLineagePolicies returns a copy of the service for an instance that keeps lineage, with the retention
+// policies it configures beside "default". Without it, a route with lineage settings is refused.
+func (s *Service) WithLineagePolicies(names []string) *Service {
+	c := *s
+	c.lineage = map[string]bool{"default": true}
+	for _, n := range names {
+		c.lineage[n] = true
+	}
+	return &c
+}
+
+// checkLineage refuses lineage settings that this instance cannot honour. A policy that an expression names
+// is known only per message; one that is not configured is kept as default (decision 0005).
+func (s *Service) checkLineage(name string, spec config.RouteSpec) error {
+	for _, set := range []struct{ key, value string }{{"retention_policy", spec.RetentionPolicy},
+		{"retention_policy_expr", spec.RetentionPolicyExpr}, {"subject_id_expr", spec.SubjectIDExpr}} {
+		if set.value != "" && s.lineage == nil {
+			return &ValidationError{Msg: fmt.Sprintf("route %q sets %s, but this instance keeps no lineage: set DIM_LINEAGE_PATH, or remove it", name, set.key)}
+		}
+	}
+	if p := spec.RetentionPolicy; p != "" && !s.lineage[p] {
+		return &ValidationError{Msg: fmt.Sprintf("route %q: retention_policy %q is not configured in DIM_LINEAGE_RETENTION_POLICIES", name, p)}
+	}
+	return nil
 }
 
 // ValidateRoute checks a route document the way a file is checked and returns the named route, with
@@ -85,6 +113,9 @@ func ValidateRoute(name string, doc []byte) (config.RouteSpec, []string, error) 
 func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstore.RouteRecord, []string, error) {
 	spec, warnings, err := ValidateRoute(name, doc)
 	if err != nil {
+		return pgstore.RouteRecord{}, nil, err
+	}
+	if err := s.checkLineage(name, spec); err != nil {
 		return pgstore.RouteRecord{}, nil, err
 	}
 	// A function step must name a function this route pins. The file path refuses the same case at

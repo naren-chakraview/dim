@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Kept records can be trusted (M11.7)
+
+- **May stop a route on upgrade:** a route that keeps records under a canonical name (such as `bill.v1`) must check them strictly against the shipped schema first, or it is refused. Run `dimd validate <file>` with the new version before upgrading. See `docs/decisions/0008-kept-records-are-checked.md` (#242)
+- A route's `records` block and lineage settings work the same from a file and from the management API, after a restart, and when changed at run time (#242)
+- `aggregate_records` and `query_records` refuse a request when a kept record is missing a field its contract requires
+- The management API refuses lineage settings the instance cannot honour
+- `retention_policy` and `retention_policy_expr` on one route are refused also when the instance keeps no lineage
+
 ### Route-level OpenLineage export (Marquez)
 
 - ✅ `openlineage:` block on a route: enabled, `marquez_url`, `on_export_failure` (a sink), `batch_size`, `flush_interval_ms`. Validated at load; unknown keys are refused (#176)

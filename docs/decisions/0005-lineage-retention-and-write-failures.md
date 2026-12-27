@@ -29,6 +29,9 @@ a name, and a lineage write that fails.
 3. **A `retention_policy_expr` that does not yield a string keeps nothing for that message.** The write
    is logged as not kept. A row under a window the message was not meant for is worse than no row.
 
+*(2026-12-27: [0008](0008-kept-records-are-checked.md) narrows point 2. The management API knows the instance's
+settings, so it refuses such a name at the write. Files are as above.)*
+
 ## Consequences
 
 - A typo in a policy name shortens that route's retention to the default window. The warning names the

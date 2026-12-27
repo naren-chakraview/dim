@@ -18,7 +18,7 @@ func BuildableSourceTypes() []string {
 }
 
 // ValidateRouteConfig is the load-time check every route document passes before it runs: the
-// sink types, the source types, and each REST source's options. dimd validate and dimd start,
+// sink types, the source types, each REST source's options, and what each route keeps. dimd validate and dimd start,
 // the management API, and the agent's validator all call it, so a document is accepted or
 // refused by the same rules wherever it arrives. Schema and auth checks happen in
 // config.LoadRouteConfig, which runs first.
@@ -31,6 +31,11 @@ func ValidateRouteConfig(cfg *config.RouteConfig) error {
 	}
 	if err := ValidateSourceTypes(cfg); err != nil {
 		return err
+	}
+	for _, name := range sortedKeys(cfg.Routes) {
+		if err := ValidateKept(name, cfg.Routes[name]); err != nil {
+			return err
+		}
 	}
 	return ValidateFunctionSteps(cfg)
 }

@@ -25,6 +25,9 @@ type Pipeline struct {
 	// openLineage exports route runs; nil when no route exports.
 	openLineage *openLineageRouter
 
+	// keeper keeps records and lineage; nil when the build has neither store.
+	keeper *keeper
+
 	// outputCh is the channel every route that names no sinks writes its results to; sinkChs holds
 	// the channel of each named sink, and errorChs one channel per error sink (a named sink's error
 	// channel is its own channel). The sinks read these, so a route added later writes to the same
@@ -81,6 +84,9 @@ func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteS
 	if err != nil {
 		return nil, err
 	}
+	if err := p.keeper.set(name, spec); err != nil {
+		return nil, err
+	}
 	if spec.ErrorPath != nil {
 		p.deadLetters.register(name, errCh)
 	}
@@ -108,6 +114,9 @@ func (p *Pipeline) RemoveRoute(name string) (*engine.GenerationManager, error) {
 func (p *Pipeline) BuildExecutor(ctx context.Context, name string, spec config.RouteSpec, outputCh, errorCh *engine.Channel) (*engine.Executor, error) {
 	ex, err := newRouteExecutor(ctx, name, spec, outputCh, errorCh, p.tracing, p.tenants, p.functions)
 	if err != nil {
+		return nil, err
+	}
+	if err := p.keeper.set(name, spec); err != nil {
 		return nil, err
 	}
 	// A changed openlineage block restarts that route's export; an unchanged one keeps it.
@@ -222,6 +231,9 @@ func buildRouteSteps(ctx context.Context, name string, spec config.RouteSpec, fn
 		if err := contractStore.LoadContracts(name, spec.Contracts); err != nil {
 			return nil, nil, fmt.Errorf("failed to load contracts for route %q: %w", name, err)
 		}
+	}
+	if err := checkRecords(name, spec, contractStore); err != nil {
+		return nil, nil, err
 	}
 	// The dedup store is nil for single-instance mode.
 	built, names, err := steps.BuildStepsFromSpecWithFunctions(ctx, spec.Steps, contractStore, name, dedupStoreFrom(ctx), fns, spec.Domain)

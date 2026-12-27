@@ -436,8 +436,9 @@
             "retention_days": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 106751,
               "title": "Retention (days)",
-              "description": "How long a kept record is retained. Required: the route owner sets it."
+              "description": "How long a kept record is retained. Required: the route owner sets it. At most 106751, the longest window dim can work out."
             }
           }
         },

@@ -103,6 +103,26 @@ func routeToSortedMap(route *RouteSpec) map[string]interface{} {
 		m["records"] = map[string]interface{}{"retention_days": route.Records.RetentionDays}
 	}
 
+	// Contracts, and lineage settings. The contract version that a build works out is left out: it is a
+	// result, not part of the definition.
+	if len(route.Contracts) > 0 {
+		contracts := make([]interface{}, len(route.Contracts))
+		for i, c := range route.Contracts {
+			contracts[i] = map[string]interface{}{"id": c.ID, "version": c.Version, "schema": c.Schema,
+				"registry": c.Registry, "strict": c.Strict}
+		}
+		m["contracts"] = contracts
+	}
+	if route.RetentionPolicy != "" {
+		m["retention_policy"] = route.RetentionPolicy
+	}
+	if route.RetentionPolicyExpr != "" {
+		m["retention_policy_expr"] = route.RetentionPolicyExpr
+	}
+	if route.SubjectIDExpr != "" {
+		m["subject_id_expr"] = route.SubjectIDExpr
+	}
+
 	// Retry policy at route level
 	if route.Retry != nil {
 		retryMap := make(map[string]interface{})
@@ -138,6 +158,10 @@ func stepToSortedMap(step StepSpec) map[string]interface{} {
 			authMap["require_roles"] = step.Authorize.RequireRoles
 		}
 		m["authorize"] = authMap
+	}
+
+	if step.Contract != nil {
+		m["contract"] = map[string]interface{}{"id": step.Contract.ID, "strict": step.Contract.Strict}
 	}
 
 	if step.Filter != nil {

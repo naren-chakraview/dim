@@ -132,6 +132,11 @@ func (s *reloadState) reload(ctx context.Context, configPath string) {
 	if s.store != nil {
 		names := sortedRouteNames(newCfg.Routes)
 		for _, name := range names {
+			// Not recorded, so the version in the database stays the one that runs.
+			if err := factory.ValidateKept(name, newCfg.Routes[name]); err != nil {
+				log.Printf("[ERROR] route from the file was not applied: %v", err)
+				continue
+			}
 			if err := s.store.RecordRoute(ctx, name, newCfg.Routes[name]); err != nil {
 				log.Printf("[ERROR] route %q from the file was not recorded: %v", name, err)
 			}

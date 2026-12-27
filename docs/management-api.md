@@ -79,13 +79,18 @@ What to know before using a figure:
 
 - **Money needs one currency.** A `sum`, `min`, `max` or `avg` of money is refused unless the request
   filters to one currency or groups by `currency`.
-- **Credit notes are not subtracted.** On a record with a `type`, a measure is refused unless the request
-  filters to one type or groups by `type`. Subtracting credit notes from bills is the caller's step.
+- **Credit notes are not subtracted.** On a record with a `type`, a `sum`, `min`, `max` or `avg` is refused
+  unless the request filters to one type or groups by `type`. Subtracting credit notes from bills is the
+  caller's step. A `count` is not refused: without `type`, it counts bills and credit notes together.
 - **Each record counts once**, at its latest version.
 - **`truncated: true` means that whole groups were left out**, never that a total is partial. A request
   that reaches the time limit fails.
 - **A null key is a group**: lines with no account, for example, and records with no lines at all, which
   add 0 to `count_lines`.
+- **A record missing a field fails the request.** When the latest version of any kept record of that name is
+  missing a field its contract requires, every request for that name is refused, and the refusal names the
+  record, its route and the field. Such a record was kept before routes had to check theirs. See
+  `docs/decisions/0008-kept-records-are-checked.md` for what clears it.
 - **A figure covers what dim still keeps.** A record that has not changed for longer than its route's
   `retention_days` is gone from the figures, although a bill may still be owed. Give a route whose records
   feed totals a retention longer than its records stay open. A record deleted in the app counts until its
@@ -129,6 +134,16 @@ Each route's steps are also built, as they are at startup, so a step that does n
 filter or translate expression, a route with two step types) is refused here too. Function steps
 must name a function the route pins; that is checked against the database.
 
+What a route keeps is checked too:
+
+- **Records under a canonical name** (the ID of the route's first contract, such as `bill.v1`) must be
+  checked against that contract, strictly, before they are kept. The contract needs `strict: true` and the
+  schema dim ships, a `contract` step must name it, and no later step may change the record. A file is
+  refused for the same reasons, in the same words. See `docs/decisions/0008-kept-records-are-checked.md`.
+- **Lineage settings** (`retention_policy`, `retention_policy_expr`, `subject_id_expr`) are refused when the
+  instance keeps no lineage (`DIM_LINEAGE_PATH`), and so is a `retention_policy` that is not in
+  `DIM_LINEAGE_RETENTION_POLICIES`. A file with such settings runs, with a warning in the log.
+
 A route document cannot define sinks, so a `sinks:` name the instance does not run is not refused at
 the write. It is refused when the route starts, as an `error_path` target is, and the refusal says the
 sink needs a restart.
@@ -139,7 +154,12 @@ A refused document is not written, and the stored version stays as it was.
 
 A running `dimd` checks the database for route changes every `DIM_ROUTE_POLL_INTERVAL` (default
 `2s`; `0` turns the check off). A route the API creates, changes or disables is applied at the next
-check, with no restart and no SIGHUP. See `docs/instance-database.md`.
+check, with no restart and no SIGHUP. At a restart it starts with the daemon, before the sources do. See
+`docs/instance-database.md`.
+
+A changed `records` block, `retention_policy`, `retention_policy_expr` or `subject_id_expr` applies to the
+messages that the new version of the route processes. Records and lineage already kept stay as they are, with
+the expiry they were given.
 
 A route that needs a restart is refused, and the refusal is logged once: a new source, a new error
 sink, or a changed `error_path` on a running route.

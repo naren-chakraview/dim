@@ -211,9 +211,40 @@ func cover(ctx context.Context, tx *sql.Tx, record string, where []recordquery.C
 	if nameless > 0 {
 		return c, &BadRecordError{Msg: fmt.Sprintf("a kept %s record does not fit its contract: it has no source system and id, so its versions cannot be told apart", record)}
 	}
+	if err := whole(ctx, tx, record); err != nil {
+		return c, err
+	}
 	c.AsOf = c.AsOf.UTC()
 	slices.Sort(c.Routes)
 	return c, nil
+}
+
+// whole refuses to go on when a record is missing a field its contract requires. It looks at the latest
+// version of every record, not only at those that meet the conditions: a condition on a missing field is not
+// met, and the record would be left out with no sign of it.
+func whole(ctx context.Context, tx *sql.Tx, record string) error {
+	required, err := recordquery.RequiredFields(record)
+	if err != nil {
+		return err
+	}
+	a := &sqlArgs{}
+	var route, id string
+	var body []byte
+	err = tx.QueryRowContext(ctx, "WITH "+latest(a, record)+`
+		SELECT route, record_id, body FROM latest WHERE jsonb_path_exists(body, `+a.add(required.Path())+`::jsonpath)
+		 ORDER BY route, record_id LIMIT 1`, a.values...).Scan(&route, &id, &body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return err
+	}
+	return &BadRecordError{Msg: fmt.Sprintf("a kept %s record does not fit its contract: record %q of route %q has no %q, which the contract requires",
+		record, id, route, required.Missing(v))}
 }
 
 // AggregateRecords runs an aggregate within the time limit.

@@ -68,6 +68,7 @@ type node struct {
 	AnyOf      []node          `json:"anyOf"`
 	Enum       []string        `json:"enum"`
 	Pattern    string          `json:"pattern"`
+	Required   []string        `json:"required"`
 	Properties map[string]node `json:"properties"`
 	Items      *node           `json:"items"`
 	Defs       map[string]node `json:"$defs"`
@@ -76,22 +77,31 @@ type node struct {
 // load reads the fields of a canonical record. The name is looked up in the list of schemas, never used
 // as a path.
 func load(record string) (schemaFields, error) {
-	if record == "" {
-		return nil, refusef("record is required, such as bill.v1")
-	}
-	if !schemas.CanonicalIDs()[record] {
-		return nil, refusef("unknown record %q", record)
-	}
-	raw, _ := schemas.CanonicalSchema(record)
-	var root node
-	if err := json.Unmarshal(raw, &root); err != nil {
-		return nil, fmt.Errorf("canonical schema %s: %w", record, err)
+	root, err := parse(record)
+	if err != nil {
+		return nil, err
 	}
 	fields := schemaFields{}
 	if err := fields.add(root.Defs, root.Properties, "", "", nil); err != nil {
 		return nil, fmt.Errorf("canonical schema %s: %w", record, err)
 	}
 	return fields, nil
+}
+
+// parse reads the schema of a canonical record.
+func parse(record string) (node, error) {
+	if record == "" {
+		return node{}, refusef("record is required, such as bill.v1")
+	}
+	if !schemas.CanonicalIDs()[record] {
+		return node{}, refusef("unknown record %q", record)
+	}
+	raw, _ := schemas.CanonicalSchema(record)
+	var root node
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return node{}, fmt.Errorf("canonical schema %s: %w", record, err)
+	}
+	return root, nil
 }
 
 func (s schemaFields) add(defs, props map[string]node, prefix, list string, path []string) error {

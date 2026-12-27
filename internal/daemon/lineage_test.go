@@ -1,12 +1,17 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
+	"log"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/lineage"
 	"github.com/naren-chakraview/dim/internal/secrets"
@@ -101,5 +106,29 @@ func TestMissingKeySecretStopsStartup(t *testing.T) {
 	settings := lineageSettings{path: filepath.Join(t.TempDir(), "l.db"), domain: "acme", keySecret: "absent", retentionDays: 30}
 	if _, err := startLineage(context.Background(), settings, secrets.NewResolver(mem)); err == nil {
 		t.Fatal("lineage started without its key")
+	}
+}
+
+// A file may hold settings that this instance does not honour. The log says so, for each route.
+func TestSettingsThatKeepNothingAreLogged(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	cfg := &config.RouteConfig{Routes: map[string]config.RouteSpec{
+		"a": {Records: &config.RecordsSpec{RetentionDays: 1}}, "b": {RetentionPolicy: "pci"},
+		"c": {RetentionPolicyExpr: `"pci"`}, "d": {SubjectIDExpr: "body.x"}, "plain": {},
+	}}
+	warnNotKept(cfg, true, true)
+	if out.Len() != 0 {
+		t.Errorf("logged with both stores on: %s", &out)
+	}
+	warnNotKept(cfg, false, false)
+	for route, setting := range map[string]string{"a": DatabaseURLEnv, "b": LineagePathEnv, "c": LineagePathEnv, "d": LineagePathEnv} {
+		if !regexp.MustCompile(`route "` + route + `" .*` + setting).Match(out.Bytes()) {
+			t.Errorf("no warning for route %s that names %s: %s", route, setting, &out)
+		}
+	}
+	if strings.Contains(out.String(), "plain") {
+		t.Error("warned about a route with no such settings")
 	}
 }

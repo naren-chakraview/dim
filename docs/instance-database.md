@@ -19,7 +19,7 @@ dimd start route.yaml
 | `routes` | Each route's versions. A version is recorded when a route's canonical hash changes, so a route that changes and changes back gets a new version. |
 | `route_status` | Each route's current version, and whether it is `active` or `stopped` in its file. |
 | `source_checkpoints`, `source_seen` | A pull source's cursor and the records it has emitted. This replaces the SQLite checkpoint file. |
-| `records` | Messages delivered to a route's output sink, kept for routes with a `records` block, for their retention window. Read by the management API's record tools (`records:read` role). |
+| `records` | Messages delivered to a route's sinks, kept for routes with a `records` block, for their retention window. Read by the management API's record tools (`records:read` role). |
 | `function_modules`, `functions`, `function_versions`, `function_usage`, `function_pins`, `function_upgrade_attempts` | The function registry (M9.1): content-addressed signed modules, their versions, usage counters, route pins to exact module hashes, and automatic patch-upgrade attempts. See [FUNCTIONS.md](FUNCTIONS.md). |
 
 Migrations run on every start. They are idempotent, applied in order, and serialised by an
@@ -37,12 +37,14 @@ advisory lock, so instances starting together do not conflict.
 
 ## Runtime changes
 
-With a database, `dimd` checks it every `DIM_ROUTE_POLL_INTERVAL` (default `2s`; `0` disables
-the check). A route written through the management API is started, changed, or stopped at the
+With a database, `dimd` checks it at start, before its sources run, and then every
+`DIM_ROUTE_POLL_INTERVAL` (default `2s`; `0` disables the repeated check). A route written through the management API is started, changed, or stopped at the
 next check. No restart and no SIGHUP are needed.
 
 - A route whose source or error sink is not already running needs a restart. It is refused and
   logged, not half-started.
+- A route that keeps records under a canonical name without checking them strictly is refused, and logged, also
+  when it was written before that rule. See `docs/decisions/0008-kept-records-are-checked.md`.
 - The YAML file still works. It is read at startup and on SIGHUP, and its routes are recorded as
   their new versions. Between those reads the database decides what runs.
 - A route the file defines is stopped when the file drops it. A route written through the API is not

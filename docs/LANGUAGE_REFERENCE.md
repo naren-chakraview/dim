@@ -667,6 +667,31 @@ routes:
 
 See `design/route-openlineage-design.md` and `design/route-openlineage-requirements.md`.
 
+## Kept records
+
+A route with a `records` block keeps every message it delivers in the instance database, for the days it names.
+
+```yaml
+records:
+  retention_days: 400        # required; 1 to 106751
+contracts:
+  - id: bill.v1              # the first contract's ID is the name the records are kept under
+    version: 1.0.0
+    strict: true
+    schema: { ... }          # the shipped schemas/canonical/bill.v1.schema.json
+steps:
+  - translate: { expr: "..." }
+  - contract: { id: bill.v1 }   # after the last step that changes the record
+```
+
+- **Under a canonical name** (`schemas/canonical/`), the records must be checked against that contract,
+  strictly, before they are kept. A route that does not do so, as above, is refused with the reason. After the
+  contract step, only `filter`, `route`, `wiretap`, `idempotent`, `contract`, and `authorize` in `rbac` or
+  `abac` mode may follow. See `docs/decisions/0008-kept-records-are-checked.md`.
+- **Under another name, or with no contract,** records are kept as delivered. The record totals do not read them.
+- A message that failed is not kept, also when `error_path` targets a sink the route delivers to.
+- Without `DIM_DATABASE_URL` nothing is kept, and the daemon logs a warning.
+
 ## Lineage & Retention
 
 Optional lineage configuration (audit trail and retention policies).
@@ -681,7 +706,7 @@ subject_id_expr: 'principal.subject'   # Who the message was for. Context: body,
 - **`subject_id_expr`** gives the subject of each lineage row. The daemon stores only a keyed hash of it (see `docs/lineage-and-purge-log.md`).
 - **`retention_policy`** names the window a row is kept for. The daemon sets the windows: `default` is `DIM_LINEAGE_RETENTION_DAYS` (30 unless set), and other names come from `DIM_LINEAGE_RETENTION_POLICIES`, for example `pci=365`.
 - **`retention_policy_expr`** gives that name for each message. Its context is the same as `subject_id_expr`: `body`, `headers` and `principal.subject`. It must yield a string. A route cannot set both keys.
-- A name that is not configured keeps the row for the `default` window, with a warning. See `docs/lineage-and-purge-log.md`.
+- A name that is not configured keeps the row for the `default` window, with a warning. The management API refuses such a `retention_policy`, and any of these keys when the instance keeps no lineage. See `docs/lineage-and-purge-log.md`.
 - Purge evidence export to S3 is configured for the daemon, not per route. See `docs/lineage-and-purge-log.md`.
 
 ---
