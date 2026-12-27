@@ -43,6 +43,19 @@ type reloadState struct {
 	// pinSigs is each running route's function pins when it was built. A poll that finds the
 	// database resolving a different pin rebuilds the route (R6).
 	pinSigs map[string]string
+	lineage bool // whether this instance keeps lineage
+}
+
+// warnNotKept logs the settings of a route that this instance does not honour. It is called when a version of
+// a route starts. The management API refuses the same settings, but a file can be written for more than one
+// instance, and a route can be in the database from when the instance had the store.
+func (s *reloadState) warnNotKept(name string, spec config.RouteSpec) {
+	if spec.Records != nil && s.store == nil {
+		log.Printf("[WARN] route %q has a records block, but no records are kept: set %s", name, DatabaseURLEnv)
+	}
+	if (spec.RetentionPolicy != "" || spec.RetentionPolicyExpr != "" || spec.SubjectIDExpr != "") && !s.lineage {
+		log.Printf("[WARN] route %q has lineage settings, but no lineage is kept: set %s", name, LineagePathEnv)
+	}
 }
 
 // pinSignature names the module each function step of a route resolves to right now. It is "" for a
@@ -132,6 +145,11 @@ func (s *reloadState) reload(ctx context.Context, configPath string) {
 	if s.store != nil {
 		names := sortedRouteNames(newCfg.Routes)
 		for _, name := range names {
+			// Not recorded, so the version in the database stays the one that runs.
+			if err := factory.ValidateKept(name, newCfg.Routes[name]); err != nil {
+				log.Printf("[ERROR] route from the file was not applied: %v", err)
+				continue
+			}
 			if err := s.store.RecordRoute(ctx, name, newCfg.Routes[name]); err != nil {
 				log.Printf("[ERROR] route %q from the file was not recorded: %v", name, err)
 			}
@@ -226,6 +244,7 @@ func (s *reloadState) addRoute(ctx context.Context, name string, spec config.Rou
 	attachViewer(s.viewer, name, ex)
 	s.startExecutor(ctx, name, ex)
 	s.cfg.Routes[name] = spec
+	s.warnNotKept(name, spec)
 	delete(s.refused, name)
 	log.Printf("[INFO] route %q started (version %s)", name, truncateVersion(spec.RouteVersion))
 }
@@ -318,6 +337,9 @@ func (s *reloadState) takeOver(ctx context.Context, name string, spec config.Rou
 		s.stopExecutor(prev.Executor)
 	}(previous)
 	s.cfg.Routes[name] = spec
+	if oldRoute.RouteVersion != spec.RouteVersion { // not when only a function's pin changed
+		s.warnNotKept(name, spec)
+	}
 	return nil
 }
 

@@ -31,6 +31,9 @@ type ContractStore struct {
 
 	// compiledSchemas caches compiled JSON schemas by route + contract ID
 	compiledSchemas map[string]*jsonschema.Schema
+
+	// schemaText is the JSON of each schema, as it was compiled, by the same key
+	schemaText map[string]string
 }
 
 // NewContractStore creates a new empty contract store
@@ -38,6 +41,7 @@ func NewContractStore() *ContractStore {
 	return &ContractStore{
 		routeContracts:  make(map[string][]ContractSpec),
 		compiledSchemas: make(map[string]*jsonschema.Schema),
+		schemaText:      make(map[string]string),
 	}
 }
 
@@ -107,6 +111,7 @@ func (cs *ContractStore) LoadContractsWithContext(ctx context.Context, routeName
 		// Cache the compiled schema
 		cacheKey := cs.cacheKey(routeName, contract.ID)
 		cs.compiledSchemas[cacheKey] = schema
+		cs.schemaText[cacheKey] = schemaJSON
 	}
 
 	return nil
@@ -143,6 +148,15 @@ func (cs *ContractStore) GetCompiledSchema(routeName, contractID string) (*jsons
 		return nil, fmt.Errorf("compiled schema for contract %q in route %q not found", contractID, routeName)
 	}
 	return schema, nil
+}
+
+// SchemaText returns the JSON of a contract's schema, fetched if it is in a registry.
+func (cs *ContractStore) SchemaText(routeName, contractID string) (string, error) {
+	text, ok := cs.schemaText[cs.cacheKey(routeName, contractID)]
+	if !ok {
+		return "", fmt.Errorf("schema for contract %q in route %q not found", contractID, routeName)
+	}
+	return text, nil
 }
 
 // normalizeSchema converts schema to JSON string for compilation

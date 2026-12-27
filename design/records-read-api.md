@@ -112,9 +112,11 @@ request. A page shows the records as they stand when it is read, which its `as_o
   total.
 - **A time limit is a failure.** When the time per request, also configured, is reached, the request
   fails. It never returns what it had so far.
-- **A record that does not fit its contract is a failure.** A route's contract can let a bad record
-  through when it is not strict. A request that has to read a number field holding something else, or
-  that meets a record with no source id, is refused rather than answered without that record.
+- **A record that does not fit its contract is a failure.** A route has to check its records strictly
+  before it keeps them (ADR 0008), but older ones may not fit. When the latest version of any record of
+  that name is missing a field the contract requires, or has null where it may not, the request is refused
+  whatever it asks for, naming the record and the field. The same goes for a record with no source id. A
+  number field holding something else is refused when the request has to read it.
 - **History.** `as_of` (an answer as the records stood at a past time) is refused, with a clear error,
   until dim keeps record history. It is never ignored.
 - **Roles.** Both operations need `records:read`, like the existing reads. A separate

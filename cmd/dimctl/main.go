@@ -73,6 +73,11 @@ var validateCmd = &cobra.Command{
 			return err
 		}
 
+		if err := factory.ValidateAllKept(cfg); err != nil {
+			fmt.Fprintf(os.Stderr, "validation error: %v\n", err)
+			return err
+		}
+
 		// Validate auth declarations
 		mode := config.AuthValidationWarn
 		if strict {

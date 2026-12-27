@@ -413,6 +413,11 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 		ctx = WithOpenLineage(ctx, olRouter)
 	}
 
+	keeper, err := newKeeper(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+
 	// The output sink is needed only if a route delivers to it. Named sinks are always needed.
 	createdSinks := make(map[string]bool)
 	var sinkNames []string
@@ -441,9 +446,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 		}
 		// Records are kept for every sink a route delivers to. A message delivered to several sinks is
 		// one record: the record store keeps the first write per route, schema and record ID.
-		if err := attachDelivery(ctx, adapter, cfg, name); err != nil {
-			return nil, err
-		}
+		keeper.attach(ctx, adapter, name)
 		sinks = append(sinks, adapter)
 		createdSinks[name] = true
 	}
@@ -503,6 +506,7 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 
 	return &Pipeline{
 		openLineage:    olRouter,
+		keeper:         keeper,
 		lifetime:       ctx,
 		functions:      functionsFrom(ctx),
 		Gens:           generationMgrs,

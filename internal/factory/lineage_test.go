@@ -45,7 +45,7 @@ func TestLineageEventTakesTheSubjectFromTheBody(t *testing.T) {
 // A subject expression that does not compile refuses the route at build, not on the first message.
 func TestBadSubjectExpressionRefusesTheRoute(t *testing.T) {
 	ctx := WithLineage(context.Background(), func(context.Context, LineageEvent) error { return nil })
-	if _, err := lineageHook(ctx, lineageConfig("body.(")); err == nil {
+	if _, err := newKeeper(ctx, lineageConfig("body.(")); err == nil {
 		t.Fatal("a subject_id_expr that does not compile was accepted")
 	}
 }
@@ -57,11 +57,11 @@ func TestRouteWithoutSubjectGivesEmptySubject(t *testing.T) {
 		got = ev
 		return nil
 	})
-	hook, err := lineageHook(ctx, lineageConfig(""))
+	k, err := newKeeper(ctx, lineageConfig(""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hook(ctx, engine.NewMessage(map[string]interface{}{"x": 1}, "orders", "rv-1")); err != nil {
+	if err := k.keepLineage(ctx, engine.NewMessage(map[string]interface{}{"x": 1}, "orders", "rv-1")); err != nil {
 		t.Fatal(err)
 	}
 	if got.Subject != "" {

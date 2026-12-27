@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/factory"
 	"github.com/naren-chakraview/dim/internal/lineage"
 	"github.com/naren-chakraview/dim/internal/secrets"
@@ -101,5 +102,26 @@ func TestMissingKeySecretStopsStartup(t *testing.T) {
 	settings := lineageSettings{path: filepath.Join(t.TempDir(), "l.db"), domain: "acme", keySecret: "absent", retentionDays: 30}
 	if _, err := startLineage(context.Background(), settings, secrets.NewResolver(mem)); err == nil {
 		t.Fatal("lineage started without its key")
+	}
+}
+
+// Each setting that keeps nothing is logged, and only for the store that is off.
+func TestEachSettingThatKeepsNothingIsLogged(t *testing.T) {
+	out := captureLog(t)
+	routes := map[string]config.RouteSpec{
+		"policy": {RetentionPolicy: "pci"}, "expression": {RetentionPolicyExpr: `"pci"`}, "subject": {SubjectIDExpr: "body.x"},
+	}
+	for name, spec := range routes {
+		(&reloadState{lineage: true}).warnNotKept(name, spec)
+	}
+	(&reloadState{}).warnNotKept("plain", config.RouteSpec{})
+	if out.String() != "" {
+		t.Errorf("logged with nothing to say: %s", out)
+	}
+	for name, spec := range routes {
+		(&reloadState{}).warnNotKept(name, spec)
+		if !strings.Contains(out.String(), noLineageWarning(name)) {
+			t.Errorf("no warning for %s: %s", name, out)
+		}
 	}
 }

@@ -272,6 +272,31 @@ func Run(opts Options) error {
 		attachViewer(opts.Viewer, name, gen.Executor)
 	}
 
+	if opts.Store != nil {
+		if err := recordAll(ctx, opts.Store, opts.Config); err != nil {
+			return err
+		}
+	}
+	state := &reloadState{
+		cfg:     opts.Config,
+		pipe:    pipe,
+		viewer:  opts.Viewer,
+		store:   opts.Store,
+		exits:   make(chan exitResult, 256),
+		cancels: make(map[*engine.Executor]context.CancelFunc),
+		pinSigs: pinSigs,
+		lineage: lin.store != nil,
+	}
+	for name, gm := range pipe.Gens {
+		state.warnNotKept(name, opts.Config.Routes[name])
+		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)
+	}
+	// The routes in the database start before any source does. A source that is read while one of its routes
+	// is missing gives that route's messages to no one.
+	if opts.Store != nil {
+		state.pollDatabase(ctx)
+	}
+
 	// Adapters block in Start while they serve (an HTTP source serves until its
 	// context is cancelled), so each one runs in its own goroutine. A start
 	// failure while the daemon is running is reported on adapterErrs.
@@ -294,23 +319,6 @@ func Run(opts Options) error {
 		return fmt.Errorf("failed to start message router: %w", err)
 	}
 
-	if opts.Store != nil {
-		if err := recordAll(ctx, opts.Store, opts.Config); err != nil {
-			return err
-		}
-	}
-	state := &reloadState{
-		cfg:     opts.Config,
-		pipe:    pipe,
-		viewer:  opts.Viewer,
-		store:   opts.Store,
-		exits:   make(chan exitResult, 256),
-		cancels: make(map[*engine.Executor]context.CancelFunc),
-		pinSigs: pinSigs,
-	}
-	for name, gm := range pipe.Gens {
-		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)
-	}
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	hupCh := make(chan os.Signal, 1)

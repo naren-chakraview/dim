@@ -20,8 +20,8 @@ own semantic layer.
 - US businesses first, so QuickBooks Online templates come before Xero in each milestone.
 - Money stays integer minor units.
 
-**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.3. M11.5 runs
-alongside them. M11.6 comes after M11.4.
+**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.7, then M11.6 and
+M11.3. M11.5 runs alongside them.
 
 ## How this plan works
 
@@ -237,6 +237,112 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
 
 ---
 
+### M11.7 Kept records can be trusted
+
+**Depends on:** M11.4. Placed before M11.6 and M11.3. Fixes issue #242.
+
+**Scope:** a figure over kept records is only as good as what is kept. Three gaps make one wrong with no
+sign of it, and this milestone closes them.
+
+1. A route's `records` block, `retention_policy` (and `retention_policy_expr`) and `subject_id_expr` work
+   the same whether the route comes from a file or the management API, including after a restart and when
+   the route is changed at run time. What cannot be honoured is refused at the write.
+2. A route that keeps records under a canonical name checks them against that contract, strictly, before
+   they are kept. A route that does not is refused, with the reason.
+3. `aggregate_records` and `query_records` fail when a record they read is missing a field its contract
+   requires, instead of leaving it out.
+
+Also: `docs/management-api.md` says that a count is refused without `type`. It is not.
+
+**Decision:** `docs/decisions/0008-kept-records-are-checked.md`, which also says what happens to existing
+routes and to records already kept.
+
+**Tasks:**
+- [x] The settings of a route are read when the route is built, at startup, on a reload and at run time,
+      and a message is kept under the settings of the route version that processed it.
+- [x] A change to `contracts`, a contract step, `retention_policy`, `retention_policy_expr` or
+      `subject_id_expr` alone gives a route a new version, so that it is applied.
+- [x] Routes in the database start with the daemon, before its sources do.
+- [x] The management API refuses lineage settings that the instance cannot honour.
+- [x] A route that keeps records under a canonical name is refused unless it checks them strictly.
+- [x] A failed message is never kept as a record.
+- [x] Reads fail on a record that is missing a required field, and name the record and the field.
+- [x] The management guide, the language reference and the read design say all of this.
+
+**Acceptance criteria:**
+- [x] On a running daemon, a route added through the management API keeps its records, and after a restart
+      `aggregate_records` gives the right total over REST, MCP and A2A.
+- [x] A changed or removed `records` block, `retention_policy` or `subject_id_expr` applies at run time,
+      without a restart.
+- [x] A lineage setting that the instance cannot honour is refused at the write.
+- [x] A route that keeps records under a canonical name without a strict check against that contract is
+      refused, with the reason, from a file and through the management API.
+- [x] `aggregate_records` and `query_records` fail when a kept bill has no amount, and when one has no
+      status, over REST, MCP and A2A.
+- [x] For each rule, switching it off makes a test fail.
+
+**Outcome.** Built 2026-12-27. Pull request #243 (branch `m11.7-kept-records`, from master at c806713). Commits, in order: b4ed983 (this plan and ADR 0008), 9625033 (code, tests and docs), bd5df78 (two tests made to fail when their rule is off), 56f6082 (`dimctl validate` and the studio), and then this Outcome. The ready gate at 56f6082, with Postgres 16 and without `-milestone`: READY (2300 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:*
+- **One place keeps the settings.** `internal/factory/records.go` read them from the file once, at startup, which is issue #242. Now each route's settings are set when it is built, wherever it comes from, and are held by route version.
+- **The check on canonical records** is `internal/factory/records_check.go`. It runs when a route is built, and in `dimd validate`, `dimctl validate`, the studio, the agent's validation and a management API write.
+- **Reads look for a missing required field** in the latest version of every kept record of the name asked for, with a path built from the schema (`internal/recordquery/required.go`). The path is a parameter, not SQL text.
+
+*Which test covers what:*
+- Issue #242 on the running daemon: `TestARouteAddedThroughTheAPIKeepsItsRecordsAcrossARestart` in `internal/daemon`. It adds a route through the management API, sends it the captured bills, and gets 2,550.00 on six bills over REST, MCP and A2A. After a restart it sends one more, and gets 3,350.00 on seven. It also checks the retention policy and hashed subject in the lineage store, before and after.
+- Changes at run time: `TestWhatIsKeptChangesWithARunningRoute`, for a file route and an API route: a changed and a removed `records` block, `retention_policy` and `subject_id_expr`, a reload, and a refused route from the API, a reload, the database and the file.
+- A change is stored: `TestVersionCoversWhatIsKeptAndHowItIsChecked` and `TestAChangeToWhatIsKeptIsStored`.
+- Lineage settings that cannot be honoured: `TestLineageSettingsTheInstanceCannotHonourAreRefused`, `TestLineageSettingsAreCheckedAtLoad`, and for the log `TestSettingsThatKeepNothingAreLogged`.
+- The strict check: `TestCanonicalRecordsMustBeCheckedStrictly`, `TestRegistrySchemaUnderACanonicalNameIsCompared`, `TestUncheckedCanonicalRecordsAreRefusedAtTheWrite` and `TestValidateChecksWhatARouteKeeps`.
+- What is kept, and under which route: `TestAFailedMessageIsNotKeptAsARecord`, `TestRecordsBelongToTheRouteThatProcessedTheMessage` and `TestMessagesKeepTheSettingsOfTheirRouteVersion`.
+- A missing amount and a missing status, over REST, MCP and A2A: `TestARecordMissingARequiredFieldFailsTheRequest`, with `TestMissingNamesTheRequiredField`.
+
+*Switched off, one at a time:* 53 changes, and a named test failed for every one. In the full run before that, two of the daemon cases ended with an error but no named test. They were caught by name in three runs after it; the cause was found after the first review (below). The two live daemon tests passed 18 of 18 runs, six at a time, with the race detector.
+
+*Found while building, and fixed here because item 1 or 2 needs it:*
+- A route's version hash left out its contracts, contract steps and lineage settings. A write that changed only those was answered with success and dropped.
+- Routes in the database started only at the first poll, after the sources. After a restart, the first messages for them were lost to the route.
+- A failed message was kept as a record when the error path targets a sink the route also delivers to. It would have put an unchecked bill under `bill.v1`.
+- After a `route` step, records and lineage were looked up under the target's name, not the route that ran.
+- A `retention_days` above 106,751 overflowed. The schema now refuses it.
+
+*Existing routes and records:* ADR 0008 has the whole answer. In short: a file route that keeps canonical records unchecked stops `dimd` from starting, with the reason; one in the database is not started, and logged; a reload keeps the old route running. Records already kept are not touched, and one that is missing a required field makes reads of its name fail until it is replaced, expires or is deleted.
+
+*Known gaps:*
+- Reads look for missing required fields and for nulls, not for every way a record can break its contract. A wrong value in a field, such as an unknown status, is still only noticed as before M11.7. New records are checked in full before they are kept.
+- One old bad record fails every request for its name.
+- A lineage policy that an expression gives is known only per message, so a name that is not configured still falls back to `default`, with a warning (decision 0005).
+- A file with lineage settings, or a `records` block, on an instance that keeps neither still runs, with a warning in the log.
+- A schema in a registry is compared when a route is written through the management API and when it starts, but not when a file is validated. `dimd` then refuses to start on the file.
+- The settings of a route's earlier versions stay in memory until the daemon stops.
+- A count over 20,000 copies of one captured bill took about 0.3 seconds, with this check included. Larger tables were not measured.
+
+*After the first review* (`design/reviews/2026-12-27-M11.7.md`, Not ready at 3113746, two issues), the owner agreed to fix both here, with the notes:
+- **Issue 1, the start order.** `TestARouteAddedThroughTheAPIKeepsItsRecordsAcrossARestart` now makes the read of the routes take a second after the restart, so a route that starts after the sources misses the first bill every time.
+- **Issue 2, the warning at start.** `TestTheDaemonWarnsAtStartOfSettingsThatKeepNothing` runs the daemon with neither store.
+- **Notes 1 and 2:** `abac` after the contract step is in `TestCanonicalRecordsMustBeCheckedStrictly`, and an unknown kind of step in `TestAnUnknownStepKindMayChangeTheRecord`. **Note 3** is corrected in Known gaps.
+- **The live test was unreliable on this machine.** Its helper could pick the same port twice, and then stopped the daemon so early that the test program ended without naming a failure. That is what the two unnamed endings were. It now takes different ports outside the system's own range: 360 starts passed, three at a time, where at least 10 of about 360 had failed.
+
+Only tests changed, in 97af839 and d4243b1. With the switch-offs from before, 60 changes were made one at a time, among them the reviewer's four, and a named test failed for every one. The ready gate at d4243b1, without `-milestone`: READY (2302 tests passed, 28 allowed skips, 45 packages expected). Not verified again: that is for a fresh session.
+
+*After the second review* (same file, Not ready at 3156f39, one issue), the owner agreed to fix it and its notes 1 to 4 here. Both reviews had found rules that were tested, but not their connection to the daemon, so every connection this milestone added was listed and switched off too:
+- **Issue 1, lineage off.** `TestAnInstanceWithoutLineageRefusesItsSettings` runs the daemon with a database and no lineage, and each of the three settings is refused over the API with 422.
+- **Notes 3 and 4, missing warnings. This changes the code:** the warning about settings that keep nothing is now logged whenever a version of a route starts, so also after a reload and for a route from the database. Before, it was logged for the file's routes at startup only.
+- **Note 2:** `TestTheDaemonWarnsOfSettingsThatKeepNothing` (which replaces the test named above) runs with only one of the stores off, so swapped inputs fail it. **Note 1:** a different `title`, `description`, `$comment` or `x-` key is in `TestCanonicalRecordsMustBeCheckedStrictly`.
+- **Found by listing the connections:** a route whose lineage settings cannot work was not refused at a reload on an instance with neither store; it is now, in `TestABuildRefusesLineageSettingsThatCannotWork`. No test failed when the database was applied before the file at start; `TestAChangedFileAppliesAtStartWithoutThePoll` does.
+
+The code is in 414e7d8 and the commits before it, and 3f5feb1 makes the new live tests wait for the daemon, not only for its port. 79 changes were switched off one at a time at 3f5feb1, and a named test failed for every one. The ready gate there, without `-milestone`: READY (2307 tests passed, 28 allowed skips, 45 packages expected). The new live tests were also repeated under load: with eight copies at once, one start failed because its port was in use, and with two copies none did. What held that port was not found; the other copies are the likely cause. Not verified again: that is for a fresh session.
+
+*After the third review* (same file): Ready at bd6673c, with all six acceptance lines proven, so their boxes are ticked. Three conditions that no test covers are in its notes; the reviewer does not count them as rules of this milestone.
+
+*Left over, not fixed (outside this milestone):*
+- The version hash also leaves out function, split, aggregate, claim check and claim resolve steps, the `authorize` decision point, `domain` and `openlineage`. A management API write that changes only one of those is answered with success and dropped: issue #244.
+- `openlineage` on a route added through the management API is ignored when no route in the file exports.
+- When the only route of a source is disabled, its messages go to the default route.
+- The `wiretap` step copies nothing, because no sink is connected to it (found by the third review): issue #245.
+
+---
+
 ### M11.3 Invoice v2, credit notes and Xero
 
 **Depends on:** M11.1 and M11.2.
@@ -407,3 +513,4 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | M11.4: a record that was updated or delivered twice counts once, at its latest version. Agreed by the owner. | dim keeps each version it delivers, so a plain sum counts an updated bill twice. |
 | 2026-12-26 | Added M11.6, Items (QuickBooks Online), after M11.4, planned only. It takes over the item left over from M11.2. Agreed by the owner. | A bill's item line names only its item, so a consumer needs the item's accounts to work out where the purchase was posted. |
 | 2026-12-27 | M11.4: the router puts the route's version on every message, for every source. It is outside the records read API, and fixed in the same pull request. Agreed by the owner. | Review issue 2: sources left the version empty, so kept records and lineage did not say which version of a route made them. |
+| 2026-12-27 | Added M11.7, Kept records can be trusted, before M11.6 and M11.3. Agreed by the owner. | Issue #242, found while verifying M11.4: a route added through the management API keeps no records, with no sign of it. The same review found that a route can keep records under a canonical name unchecked, and that a record missing a field is left out of a filtered total. |
