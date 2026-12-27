@@ -148,10 +148,22 @@ the account's identity.
 
 ### `item.v1`
 
-Planned as M11.6. A product or service the business buys or sells. Fields: `source`, `name`, `full_name`,
+A product or service the business buys or sells (M11.6). Fields: `source`, `name`, `full_name`,
 `active`, `parent` (`{system, id}` or null, for sub-items), `source_type` (the app's own item type, copied
 verbatim), and `expense_account`, `income_account` and `asset_account` (`{system, id, name}`, each null
 when the app sends none). Prices, costs and quantities are left out.
+
+`name` is the item's own name. `full_name` is its path from its top parent, as the app writes it
+(QuickBooks `FullyQualifiedName`, such as "pumps:Pump"). For an item with no parent the two are the same.
+
+Match items by id, never by name. A name changes when an item is moved under a parent or made inactive: a
+bill line captured before Pump was moved still says "Pump", and the item's `full_name` is now "pumps:Pump".
+QuickBooks also adds " (deleted)" to `name` and `full_name` when an item is made inactive. dim copies both
+as sent, and never strips or reads that ending: `active` is what says whether the item is in use.
+
+QuickBooks returns categories as items. dim keeps them, with `source_type` "Category" and all three accounts
+null, so that a sub-item's parent can be found. A category can't be bought or sold, so a consumer that lists
+items should leave them out.
 
 A bill line's `account` stays null for an item line. dim never fills it in from the item. A consumer that
 works out a purchase's account uses the item's asset account if it has one, otherwise its expense account,
@@ -177,11 +189,11 @@ published files like the existing ones.
 | `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to` and of type `VendorCredit` as `credits_applied`; refused unless the first less the second is `TotalAmt`. `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
-| `item.v1` | `Item`, inactive ones included (M11.6). `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
+| `item.v1` | `Item`, inactive ones and categories included. `FullyQualifiedName` as `full_name`. `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
 
 A QuickBooks reference that is sent without an id (a line's account, class, location or item, or an
-account's parent) fails the contract. Null means that the app sent no reference, never that it sent one
+account's parent, or an item's parent or accounts) fails the contract. Null means that the app sent no reference, never that it sent one
 that cannot be identified.
 
 The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two

@@ -440,20 +440,24 @@ The fixes are in 841ed17. 24 more changes were switched off one at a time, and a
 `active`, `parent`, the app's own item type copied verbatim (`source_type`), and its expense, income and
 asset accounts as references, each null when QuickBooks sends none. Prices, costs and quantities are left
 out. A QuickBooks Online `Item` template, whose query asks for inactive items too. A bill line's `account`
-stays null for item lines: dim never fills it in.
+stays null for item lines: dim never fills it in. QuickBooks returns categories as items: they are kept,
+with `source_type` "Category" and all three accounts null. Names are copied as sent, including the
+"(deleted)" that QuickBooks adds to an inactive item's name.
 
 **Design note:** `item.v1` in `design/canonical-ap-records.md`, which says how a consumer works out a
-purchase's account.
+purchase's account, that a category can't be bought, and that items are matched by id, never by name.
 
 **Acceptance criteria:**
 - Golden tests cover a stock item, a service with an expense account, a service without one, a non-stock
-  item, an inactive item and a sub-item.
+  item, an inactive item, a sub-item and a category.
 - A test joins bill lines to items: Computer repair (19) gives Purchases (78), and Pump (11) and Rock
-  Fountain (5) give Inventory Asset (81).
+  Fountain (5) give Inventory Asset (81). Pump joins by id: the bill line calls it "Pump", and the item's
+  full name is now "pumps:Pump".
+- A test proves that every parent in the capture points to a kept item.
 
-**Before building:** `item.json`, the capture of 2026-12-26, has stock items and services with and without
-an expense account, but no non-stock item, no inactive item and no sub-item. Those three need a new
-capture that asks for inactive items.
+**Capture:** `item-2.json`, taken 2026-12-27 with inactive items included. It has a non-stock item (20), an
+inactive item (21), and a sub-item (11) whose parent is a category (22). The capture of 2026-12-26 had
+none of these.
 
 ---
 
@@ -515,3 +519,6 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-27 | M11.4: the router puts the route's version on every message, for every source. It is outside the records read API, and fixed in the same pull request. Agreed by the owner. | Review issue 2: sources left the version empty, so kept records and lineage did not say which version of a route made them. |
 | 2026-12-27 | Added M11.7, Kept records can be trusted, before M11.6 and M11.3. Agreed by the owner. | Issue #242, found while verifying M11.4: a route added through the management API keeps no records, with no sign of it. The same review found that a route can keep records under a canonical name unchecked, and that a record missing a field is left out of a filtered total. |
 | 2026-12-27 | Issue #244, outside any milestone, on its own branch and pull request: the route version covers every setting, and a management API write takes effect or is refused with the reason. Every route gets one new version: a file route at the next start, a route written through the API at its next write. Decision 0009. Agreed by the owner. | Found while building M11.7: the version hash left settings out, so a write that changed only one of those was answered with success and dropped. |
+| 2026-12-27 | M11.6: the categories that QuickBooks returns as items are kept, with `source_type` "Category" and all three accounts null. The docs say that a category can't be bought, so a consumer listing items should leave them out. Agreed by the owner. | A sub-item's parent can be a category, as Pump's (11) is. Without the category, the parent could not be found. |
+| 2026-12-27 | M11.6: an item's `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive item's name. The docs say to match items by id, never by name. Agreed by the owner. | The same rule as for accounts (M11.2). Names change when an item is made inactive or moved under a parent. |
+| 2026-12-27 | M11.6: tests prove that every parent in the capture points to a kept item, and that Pump (11) still joins to its bill lines by id now that its full name is "pumps:Pump". Agreed by the owner. | The bill was captured before Pump was moved under a category, so its line still says "Pump". |
