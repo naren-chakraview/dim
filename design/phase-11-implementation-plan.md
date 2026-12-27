@@ -320,6 +320,8 @@ every response, row and time limits with `truncated`, and `as_of` refused until 
 - **The six gaps (note C):** `TestAReadSeesTheRecordsAtOneMoment`, `TestPartsAreCapped`, `TestCursorValuesAreChecked`, `TestAPageHas100RecordsUnlessTheRequestOrTheCapSaysOtherwise` and `TestDefaultReadLimits`.
 - **Also:** `TestTheRoleIsCheckedBeforeTheDatabaseIsUsed`, with a database configured; and a cursor with a zero byte is now refused as a wrong cursor (note D). Note A is in Known gaps.
 
+The fixes are in 841ed17. 24 more changes were switched off one at a time, and a test failed for every one. The ready gate at 841ed17, without `-milestone`: the first run was NOT READY, with three tests of `internal/daemon` and `internal/factory` failing while other programs held most of the machine's local ports. Run again with its own network ports, on the same commit: READY (2216 tests passed, 28 allowed skips, 45 packages expected). Not verified again: that is for a fresh session.
+
 *Left over:* none new. Items are M11.6.
 
 ---
