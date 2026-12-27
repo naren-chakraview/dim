@@ -297,7 +297,7 @@ routes and to records already kept.
 - What is kept, and under which route: `TestAFailedMessageIsNotKeptAsARecord`, `TestRecordsBelongToTheRouteThatProcessedTheMessage` and `TestMessagesKeepTheSettingsOfTheirRouteVersion`.
 - A missing amount and a missing status, over REST, MCP and A2A: `TestARecordMissingARequiredFieldFailsTheRequest`, with `TestMissingNamesTheRequiredField`.
 
-*Switched off, one at a time:* 53 changes, and a named test failed for every one. In the full run before that, two of the daemon cases ended with an error but no named test. They were caught by name in three runs after it, and the cause of the unnamed endings was not found. The two live daemon tests passed 18 of 18 runs, six at a time, with the race detector.
+*Switched off, one at a time:* 53 changes, and a named test failed for every one. In the full run before that, two of the daemon cases ended with an error but no named test. They were caught by name in three runs after it; the cause was found after the first review (below). The two live daemon tests passed 18 of 18 runs, six at a time, with the race detector.
 
 *Found while building, and fixed here because item 1 or 2 needs it:*
 - A route's version hash left out its contracts, contract steps and lineage settings. A write that changed only those was answered with success and dropped.
@@ -313,9 +313,17 @@ routes and to records already kept.
 - One old bad record fails every request for its name.
 - A lineage policy that an expression gives is known only per message, so a name that is not configured still falls back to `default`, with a warning (decision 0005).
 - A file with lineage settings, or a `records` block, on an instance that keeps neither still runs, with a warning in the log.
-- A schema in a registry is compared when the route starts, not when a file is validated or a route is written. The daemon then logs the refusal and does not run the route.
+- A schema in a registry is compared when a route is written through the management API and when it starts, but not when a file is validated. `dimd` then refuses to start on the file.
 - The settings of a route's earlier versions stay in memory until the daemon stops.
 - A count over 20,000 copies of one captured bill took about 0.3 seconds, with this check included. Larger tables were not measured.
+
+*After the first review* (`design/reviews/2026-12-27-M11.7.md`, Not ready at 3113746, two issues), the owner agreed to fix both here, with the notes:
+- **Issue 1, the start order.** `TestARouteAddedThroughTheAPIKeepsItsRecordsAcrossARestart` now makes the read of the routes take a second after the restart, so a route that starts after the sources misses the first bill every time.
+- **Issue 2, the warning at start.** `TestTheDaemonWarnsAtStartOfSettingsThatKeepNothing` runs the daemon with neither store.
+- **Notes 1 and 2:** `abac` after the contract step is in `TestCanonicalRecordsMustBeCheckedStrictly`, and an unknown kind of step in `TestAnUnknownStepKindMayChangeTheRecord`. **Note 3** is corrected in Known gaps.
+- **The live test was unreliable on this machine.** Its helper could pick the same port twice, and then stopped the daemon so early that the test program ended without naming a failure. That is what the two unnamed endings were. It now takes different ports outside the system's own range: 360 starts passed, three at a time, where at least 10 of about 360 had failed.
+
+Only tests changed, in 97af839 and d4243b1. With the switch-offs from before, 60 changes were made one at a time, among them the reviewer's four, and a named test failed for every one. The ready gate at d4243b1, without `-milestone`: READY (2302 tests passed, 28 allowed skips, 45 packages expected). Not verified again: that is for a fresh session.
 
 *Left over, not fixed (outside this milestone):*
 - The version hash also leaves out function, split, aggregate, claim check and claim resolve steps, the `authorize` decision point, `domain` and `openlineage`. A management API write that changes only one of those is answered with success and dropped.
