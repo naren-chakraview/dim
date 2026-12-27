@@ -65,7 +65,7 @@ func TestManagementUsesTheConfiguredReadLimits(t *testing.T) {
 		t.Setenv(name, value)
 	}
 	// The limit is refused before the database is used, so the store needs no connection.
-	srv, err := startManagement(context.Background(), &pgstore.Store{})
+	srv, err := startManagement(context.Background(), &pgstore.Store{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

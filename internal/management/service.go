@@ -35,6 +35,20 @@ type Service struct {
 	limits ReadLimits
 	// lineage has the retention policies this instance configures, "default" included. nil: it keeps no lineage.
 	lineage map[string]bool
+	// canRun asks the running instance about a route. nil: there is none to ask.
+	canRun RouteCheck
+}
+
+// RouteCheck refuses a route that the running instance could not run as it is written, with the reason in a
+// *ValidationError. Otherwise it calls store, before the running routes can change, and gives what the writer
+// should know.
+type RouteCheck func(ctx context.Context, name string, spec config.RouteSpec, store func() error) (warnings []string, err error)
+
+// WithRouteCheck returns a copy of the service that asks check before it stores a route.
+func (s *Service) WithRouteCheck(check RouteCheck) *Service {
+	c := *s
+	c.canRun = check
+	return &c
 }
 
 // NewService returns a Service over an open instance database. It holds no roles: reads are
@@ -100,10 +114,24 @@ func ValidateRoute(name string, doc []byte) (config.RouteSpec, []string, error) 
 	if !ok {
 		return config.RouteSpec{}, nil, &ValidationError{Msg: fmt.Sprintf("the document does not define route %q", name)}
 	}
+	// A file with a key that dim does not read runs without it. Here the writer would be told that it is set.
+	if err := config.RefuseUnreadKeys(doc); err != nil {
+		return config.RouteSpec{}, nil, &ValidationError{Msg: err.Error()}
+	}
+	written := make([]string, len(spec.Contracts))
+	for i, c := range spec.Contracts {
+		written[i] = c.ContractVersion
+	}
 	// The file path builds each route at startup and refuses a step that does not build. The API
 	// runs the same build, so a route refused at startup is refused here.
 	if err := factory.ValidateRouteSteps(&config.RouteConfig{Routes: map[string]config.RouteSpec{name: spec}}); err != nil {
 		return config.RouteSpec{}, nil, &ValidationError{Msg: err.Error()}
+	}
+	// The build worked out each contract's version. An exported route has it, so the same value is fine.
+	for i, c := range spec.Contracts {
+		if written[i] != "" && written[i] != c.ContractVersion {
+			return config.RouteSpec{}, nil, &ValidationError{Msg: fmt.Sprintf("route %q: contract %q: contract_version is worked out by dim, and is %q here; remove it", name, c.ID, c.ContractVersion)}
+		}
 	}
 	return spec, warnings, nil
 }
@@ -132,8 +160,17 @@ func (s *Service) PutRoute(ctx context.Context, name string, doc []byte) (pgstor
 			return pgstore.RouteRecord{}, nil, fmt.Errorf("check function pins: %w", err)
 		}
 	}
-	rec, err := s.store.PutRoute(ctx, name, spec)
-	return rec, warnings, err
+	var rec pgstore.RouteRecord
+	store := func() (err error) {
+		rec, err = s.store.PutRoute(ctx, name, spec)
+		return err
+	}
+	if s.canRun == nil {
+		err := store()
+		return rec, warnings, err
+	}
+	more, err := s.canRun(ctx, name, spec, store)
+	return rec, append(warnings, more...), err
 }
 
 // DisableRoute marks a route disabled. A file load does not re-enable it.

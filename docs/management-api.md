@@ -144,9 +144,21 @@ What a route keeps is checked too:
   instance keeps no lineage (`DIM_LINEAGE_PATH`), and so is a `retention_policy` that is not in
   `DIM_LINEAGE_RETENTION_POLICIES`. A file with such settings runs, with a warning in the log.
 
-A route document cannot define sinks, so a `sinks:` name the instance does not run is not refused at
-the write. It is refused when the route starts, as an `error_path` target is, and the refusal says the
-sink needs a restart.
+A write is stored and takes effect, or is refused with the reason. So these are refused too:
+
+- a key that dim does not read, at any depth in the route, with its place (`error_path.retires`). A file with
+  such a key below the top level of a route loads without it;
+- a `contract_version` other than the one dim works out. An exported route contains the right one;
+- a source, a sink, an `error_path` target or an `on_export_failure` sink that the instance is not running. A
+  source or sink added to the config needs a restart first;
+- a change of `from`, `domain`, `sinks` or `error_path` target on a running route. Disable the route, and write
+  it again once it has stopped. For a route of the file, change the file and restart instead: a disabled route
+  starts again only through the API;
+- with `DIM_ROUTE_POLL_INTERVAL=0`, a route that the file defines: the file would replace it.
+
+A change of any other setting is a new version. See `docs/decisions/0009-route-version-covers-every-setting.md`.
+
+A write that arrives while the daemon starts waits until the routes run.
 
 A refused document is not written, and the stored version stays as it was.
 
@@ -161,5 +173,7 @@ A changed `records` block, `retention_policy`, `retention_policy_expr` or `subje
 messages that the new version of the route processes. Records and lineage already kept stay as they are, with
 the expiry they were given.
 
-A route that needs a restart is refused, and the refusal is logged once: a new source, a new error
-sink, or a changed `error_path` on a running route.
+With the check off, a write is stored and runs from the next SIGHUP or start. The answer says so in `warnings`.
+
+The same rules hold when the daemon reads a route from the database or the file. A route it cannot run, or a
+change that a running route cannot take, is refused, and the refusal is logged once.

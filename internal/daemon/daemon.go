@@ -103,7 +103,8 @@ func ServeWithDedup(configPath string, cfg *config.RouteConfig, dedup cluster.De
 		return fmt.Errorf("observability config validation failed: %w", err)
 	}
 
-	mgmtServer, err := startManagement(context.Background(), store)
+	running := &runningRoutes{ready: make(chan struct{})}
+	mgmtServer, err := startManagement(context.Background(), store, running.check)
 	if err != nil {
 		return err
 	}
@@ -154,6 +155,7 @@ func ServeWithDedup(configPath string, cfg *config.RouteConfig, dedup cluster.De
 		Store:      store,
 		Ops:        checker,
 		Dedup:      dedup,
+		running:    running,
 	})
 
 	if metricsServer != nil {
@@ -192,6 +194,9 @@ type Options struct {
 	Ops *ops.Checker
 	// Dedup, if set, is the cluster dedup store: route steps deduplicate across instances through it.
 	Dedup cluster.DedupStore
+
+	// running, when set, is given the running routes, for the management API to ask about.
+	running *runningRoutes
 }
 
 // shutdownDrainTimeout bounds how long shutdown waits for accepted messages to be written.
@@ -286,7 +291,9 @@ func Run(opts Options) error {
 		cancels: make(map[*engine.Executor]context.CancelFunc),
 		pinSigs: pinSigs,
 		lineage: lin.store != nil,
+		pollOff: pollInterval <= 0,
 	}
+	state.setFileRoutes(opts.Config)
 	for name, gm := range pipe.Gens {
 		state.warnNotKept(name, opts.Config.Routes[name])
 		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)
@@ -295,6 +302,9 @@ func Run(opts Options) error {
 	// is missing gives that route's messages to no one.
 	if opts.Store != nil {
 		state.pollDatabase(ctx)
+	}
+	if opts.running != nil {
+		opts.running.set(state)
 	}
 
 	// Adapters block in Start while they serve (an HTTP source serves until its

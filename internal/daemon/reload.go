@@ -14,6 +14,7 @@ import (
 	"github.com/naren-chakraview/dim/internal/config"
 	"github.com/naren-chakraview/dim/internal/engine"
 	"github.com/naren-chakraview/dim/internal/factory"
+	"github.com/naren-chakraview/dim/internal/management"
 	"github.com/naren-chakraview/dim/internal/observability/viewer"
 	"github.com/naren-chakraview/dim/internal/pgstore"
 )
@@ -44,6 +45,83 @@ type reloadState struct {
 	// database resolving a different pin rebuilds the route (R6).
 	pinSigs map[string]string
 	lineage bool // whether this instance keeps lineage
+	pollOff bool // whether the repeated check of the database is off
+	// fromFile is the routes that the file had when it was last read.
+	fromFile map[string]bool
+}
+
+// setFileRoutes notes which routes the file has. Callers hold mu, or run before anything else does.
+func (s *reloadState) setFileRoutes(cfg *config.RouteConfig) {
+	s.fromFile = make(map[string]bool, len(cfg.Routes))
+	for name := range cfg.Routes {
+		s.fromFile[name] = true
+	}
+}
+
+// needsRestart names a changed setting that a running route cannot take, or gives "". Its source and sinks
+// are bound to its channels when it starts, and their secrets are read in its domain.
+func needsRestart(old, new config.RouteSpec) string {
+	switch {
+	case old.From != new.From:
+		return "from"
+	case old.Domain != new.Domain:
+		return "domain"
+	case (old.ErrorPath == nil) != (new.ErrorPath == nil) || old.ErrorPath != nil && old.ErrorPath.Target != new.ErrorPath.Target:
+		return "error_path"
+	case !sameSinks(old.Sinks, new.Sinks):
+		return "sinks"
+	}
+	return ""
+}
+
+// checkWrite answers for a route that the management API is asked to store: refused when this instance could
+// not run it, so that a write that is answered with success is one that takes effect. It holds mu until the
+// route is stored: a poll in between could start another version, which cannot change into this one.
+func (s *reloadState) checkWrite(name string, spec config.RouteSpec, store func() error) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	refuse := func(format string, args ...any) error {
+		return &management.ValidationError{Msg: fmt.Sprintf("route %q: ", name) + fmt.Sprintf(format, args...)}
+	}
+	if s.pollOff && s.fromFile[name] {
+		return nil, refuse("it is in the file, and with %s=0 the file is read again before the database is; change it in the file", RoutePollIntervalEnv)
+	}
+	if err := s.pipe.CheckRoute(spec); err != nil {
+		return nil, refuse("%v", err)
+	}
+	if old, running := s.cfg.Routes[name]; running {
+		if key := needsRestart(old, spec); key != "" {
+			return nil, refuse("%s changed, which a running route cannot take: disable the route, and write it again once it has stopped", key)
+		}
+	}
+	if err := store(); err != nil {
+		return nil, err
+	}
+	if s.pollOff {
+		return []string{fmt.Sprintf("the route is stored, and runs from the next SIGHUP or start: %s is 0", RoutePollIntervalEnv)}, nil
+	}
+	return nil, nil
+}
+
+// runningRoutes lets the management API, which starts before the routes do, ask about them.
+type runningRoutes struct {
+	ready chan struct{} // closed once state is set
+	state *reloadState
+}
+
+func (r *runningRoutes) set(state *reloadState) {
+	r.state = state
+	close(r.ready)
+}
+
+// check is a management.RouteCheck. A write that arrives while the routes start waits for them.
+func (r *runningRoutes) check(ctx context.Context, name string, spec config.RouteSpec, store func() error) ([]string, error) {
+	select {
+	case <-r.ready:
+		return r.state.checkWrite(name, spec, store)
+	case <-ctx.Done():
+		return nil, fmt.Errorf("the routes are still starting: %w", ctx.Err())
+	}
 }
 
 // warnNotKept logs the settings of a route that this instance does not honour. It is called when a version of
@@ -141,6 +219,7 @@ func (s *reloadState) reload(ctx context.Context, configPath string) {
 		return
 	}
 	log.Printf("[INFO] hot reload triggered, checking %d route(s)", len(newCfg.Routes))
+	s.setFileRoutes(newCfg)
 
 	if s.store != nil {
 		names := sortedRouteNames(newCfg.Routes)
@@ -302,21 +381,16 @@ func sameSinks(a, b []string) bool {
 	return true
 }
 
-// takeOver replaces a running route's executor with one built from spec. The sinks are bound to the
-// running channels, so an error_path change cannot take effect on a live route: it is refused.
+// takeOver replaces a running route's executor with one built from spec. A change that a running route cannot
+// take (needsRestart) is refused.
 func (s *reloadState) takeOver(ctx context.Context, name string, spec config.RouteSpec) error {
 	gm := s.generation(name)
 	if gm == nil {
 		return fmt.Errorf("route %q is not running", name)
 	}
 	oldRoute := s.cfg.Routes[name]
-	if (oldRoute.ErrorPath == nil) != (spec.ErrorPath == nil) ||
-		(spec.ErrorPath != nil && oldRoute.ErrorPath.Target != spec.ErrorPath.Target) {
-		return fmt.Errorf("error_path changed: requires restart")
-	}
-	// A route's sinks are bound to its channels when it starts, so a change to them needs a restart too.
-	if !sameSinks(oldRoute.Sinks, spec.Sinks) {
-		return fmt.Errorf("sinks changed: requires restart")
+	if key := needsRestart(oldRoute, spec); key != "" {
+		return fmt.Errorf("%s changed: requires restart", key)
 	}
 	previous := gm.GetActiveGeneration()
 	newExecutor, err := s.pipe.BuildExecutor(ctx, name, spec, previous.Executor.GetOutputChannel(), previous.Executor.GetErrorChannel())

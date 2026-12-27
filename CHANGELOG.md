@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A route's version covers every setting
+
+- **Every route gets a new version hash on upgrade.** A file route is recorded as one new version at the first start, with the same definition. A route written through the management API keeps its version until its next write. See `docs/decisions/0009-route-version-covers-every-setting.md` (#244)
+- A management API write that changed only a function, split, aggregate, claim check or claim resolve step, the `authorize` decision point, `domain` or `openlineage` was answered with success and dropped. It is now stored and applied. **Write such changes again after upgrading** (#244)
+- The management API refuses a route that the instance could not run as written: unknown keys at any depth, a source or sink that is not running, and a change of `from`, `domain`, `sinks` or `error_path` target on a running route (#244)
+- A reload refuses a changed `from` or `domain` on a running route. Before, it was logged as applied and had no effect (#244)
+- A route added or changed at run time exports to OpenLineage also when no route of the file does (#244)
+- `desc` on a step is kept, so an exported route has it (#244)
+
 ### Kept records can be trusted (M11.7)
 
 - **May stop a route on upgrade:** a route that keeps records under a canonical name (such as `bill.v1`) must check them strictly against the shipped schema first, or it is refused. Run `dimd validate <file>` with the new version before upgrading. See `docs/decisions/0008-kept-records-are-checked.md` (#242)

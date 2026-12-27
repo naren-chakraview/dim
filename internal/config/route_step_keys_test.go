@@ -66,8 +66,8 @@ var stepSchemaTypes = map[string]string{
 	"aggregate_step":     "aggregate",
 }
 
-// The keys each step's typed struct reads (its yaml tags) must be exactly the keys its schema allows,
-// apart from desc, which is documentation. A key added to one side only fails here.
+// The keys each step's typed struct reads (its yaml tags) must be exactly the keys its schema allows.
+// A key added to one side only fails here.
 func TestStepSchemasMatchTheKeysTheStructsRead(t *testing.T) {
 	raw, err := os.ReadFile("../../schemas/route.schema.json")
 	if err != nil {
@@ -109,9 +109,7 @@ func TestStepSchemasMatchTheKeysTheStructsRead(t *testing.T) {
 			}
 			allowed := map[string]bool{}
 			for k := range inner.Properties {
-				if k != "desc" {
-					allowed[k] = true
-				}
+				allowed[k] = true
 			}
 			read := map[string]bool{}
 			typ := structs[key]

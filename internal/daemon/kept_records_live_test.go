@@ -131,9 +131,21 @@ func billRoute(t *testing.T, change func(r doc)) doc {
 
 func (in *instance) document(routes doc) []byte {
 	in.t.Helper()
+	http := doc{"type": "http", "auth": "none", "url": "http://localhost/ingest"}
+	sources := doc{"in": http}
+	sinks := doc{"output": doc{"type": "file", "path": in.out}, "errors": doc{"type": "file", "path": in.errs}}
+	// A document may name what this instance does not run, and then defines it for itself.
+	for _, r := range routes {
+		if from, _ := r.(doc)["from"].(string); from != "in" {
+			sources[from] = doc{"type": "csv", "path": filepath.Join(in.dir, from)}
+		}
+	}
+	if text := fmt.Sprint(routes); strings.Contains(text, "archive") {
+		sinks["archive"] = doc{"type": "file", "path": in.out + ".archive"}
+	}
 	b, err := yaml.Marshal(doc{"version": 1,
-		"sources": doc{"in": doc{"type": "http", "auth": "none", "url": "http://localhost/ingest"}},
-		"sinks":   doc{"output": doc{"type": "file", "path": in.out}, "errors": doc{"type": "file", "path": in.errs}},
+		"sources": sources,
+		"sinks":   sinks,
 		"routes":  routes})
 	if err != nil {
 		in.t.Fatal(err)

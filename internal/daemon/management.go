@@ -31,8 +31,8 @@ const (
 )
 
 // startManagement starts the management API when configured. It returns nil, nil when the API is
-// not configured. The returned server is shut down by the caller.
-func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, error) {
+// not configured. The returned server is shut down by the caller. canRun is asked about each route that is written.
+func startManagement(ctx context.Context, store *pgstore.Store, canRun management.RouteCheck) (*http.Server, error) {
 	addr := os.Getenv(ManagementAddrEnv)
 	if addr == "" {
 		return nil, nil
@@ -60,7 +60,7 @@ func startManagement(ctx context.Context, store *pgstore.Store) (*http.Server, e
 	if err != nil {
 		return nil, err
 	}
-	svc := management.NewService(store).WithRoles(managementRoles()).WithReadLimits(limits)
+	svc := management.NewService(store).WithRoles(managementRoles()).WithReadLimits(limits).WithRouteCheck(canRun)
 	lineage, err := lineageSettingsFromEnv(os.Getenv)
 	if err != nil {
 		return nil, err

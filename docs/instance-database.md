@@ -16,7 +16,7 @@ dimd start route.yaml
 | Table | Holds |
 | --- | --- |
 | `connections` | Named external systems. Settings hold non-secret values only; a secret is a `${SECRET:...}` reference. Written by the management API (Phase 8, M8.2). |
-| `routes` | Each route's versions. A version is recorded when a route's canonical hash changes, so a route that changes and changes back gets a new version. |
+| `routes` | Each route's versions. A version is recorded when a route's hash changes. The hash covers every setting of the route (`docs/decisions/0009-route-version-covers-every-setting.md`). So a route that changes and changes back gets a new version. |
 | `route_status` | Each route's current version, and whether it is `active` or `stopped` in its file. |
 | `source_checkpoints`, `source_seen` | A pull source's cursor and the records it has emitted. This replaces the SQLite checkpoint file. |
 | `records` | Messages delivered to a route's sinks, kept for routes with a `records` block, for their retention window. Read by the management API's record tools (`records:read` role). |
@@ -41,8 +41,9 @@ With a database, `dimd` checks it at start, before its sources run, and then eve
 `DIM_ROUTE_POLL_INTERVAL` (default `2s`; `0` disables the repeated check). A route written through the management API is started, changed, or stopped at the
 next check. No restart and no SIGHUP are needed.
 
-- A route whose source or error sink is not already running needs a restart. It is refused and
-  logged, not half-started.
+- A route whose source or sinks are not already running needs a restart. It is refused and
+  logged, not half-started. So is a change of `from`, `domain`, `sinks` or `error_path` target on a running
+  route. The management API refuses such a write before it is stored.
 - A route that keeps records under a canonical name without checking them strictly is refused, and logged, also
   when it was written before that rule. See `docs/decisions/0008-kept-records-are-checked.md`.
 - The YAML file still works. It is read at startup and on SIGHUP, and its routes are recorded as

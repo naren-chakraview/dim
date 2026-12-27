@@ -11,7 +11,7 @@ import (
 // The management API is off unless configured.
 func TestManagementIsOffUnlessConfigured(t *testing.T) {
 	t.Setenv(ManagementAddrEnv, "")
-	srv, err := startManagement(context.Background(), nil)
+	srv, err := startManagement(context.Background(), nil, nil)
 	if srv != nil || err != nil {
 		t.Fatalf("unconfigured management = %v, %v; want nothing", srv, err)
 	}
@@ -36,7 +36,7 @@ func TestManagementRefusesToStartWithoutItsPieces(t *testing.T) {
 			t.Setenv(ManagementAddrEnv, "127.0.0.1:0")
 			t.Setenv(ManagementTokenSecretEnv, tc.tokenSec)
 			t.Setenv(ManagementDomainEnv, tc.domain)
-			srv, err := startManagement(context.Background(), tc.store)
+			srv, err := startManagement(context.Background(), tc.store, nil)
 			if srv != nil {
 				t.Fatal("a server started with a missing piece")
 			}
