@@ -1,0 +1,34 @@
+{
+  "Name": "Rock Fountain",
+  "Description": "Rock Fountain",
+  "Active": true,
+  "FullyQualifiedName": "Rock Fountain",
+  "Taxable": true,
+  "UnitPrice": 275,
+  "Type": "Inventory",
+  "IncomeAccountRef": {
+    "value": "79",
+    "name": "Sales of Product Income"
+  },
+  "PurchaseDesc": "Rock Fountain",
+  "PurchaseCost": 125,
+  "ExpenseAccountRef": {
+    "value": "80",
+    "name": "Cost of Goods Sold"
+  },
+  "AssetAccountRef": {
+    "value": "81",
+    "name": "Inventory Asset"
+  },
+  "TrackQtyOnHand": true,
+  "QtyOnHand": 2,
+  "InvStartDate": "2026-11-29",
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "5",
+  "SyncToken": "2",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:42:19-08:00",
+    "LastUpdatedTime": "2026-11-29T13:16:17-08:00"
+  }
+}

@@ -162,8 +162,8 @@ QuickBooks also adds " (deleted)" to `name` and `full_name` when an item is made
 as sent, and never strips or reads that ending: `active` is what says whether the item is in use.
 
 QuickBooks returns categories as items. dim keeps them, with `source_type` "Category" and all three accounts
-null, so that a sub-item's parent can be found. A category can't be bought or sold, so a consumer that lists
-items should leave them out.
+null, so that a sub-item's parent can be found. A category can't be bought, so a consumer that lists items
+should leave them out.
 
 A bill line's `account` stays null for an item line. dim never fills it in from the item. A consumer that
 works out a purchase's account uses the item's asset account if it has one, otherwise its expense account,
@@ -192,9 +192,9 @@ published files like the existing ones.
 | `item.v1` | `Item`, inactive ones and categories included. `FullyQualifiedName` as `full_name`. `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
 
-A QuickBooks reference that is sent without an id (a line's account, class, location or item, or an
-account's parent, or an item's parent or accounts) fails the contract. Null means that the app sent no reference, never that it sent one
-that cannot be identified.
+A QuickBooks reference that is sent without an id (a line's account, class, location or item, an
+account's parent, or an item's parent or accounts) fails the contract. Null means that the app sent no
+reference, never that it sent one that cannot be identified.
 
 The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
 decimals (ISO 4217: yen, Kuwaiti dinar and others) instead of giving a wrong amount.

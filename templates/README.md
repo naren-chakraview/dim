@@ -21,22 +21,22 @@ Golden tests live beside each vendor in `<vendor>/testdata/`: `<resource>.input.
 vendor record, `<resource>.golden.json` is the expected canonical output. A template with several
 cases has `<resource>.<case>.input.json` and `<resource>.<case>.golden.json`, listed in `goldenCases`.
 `dimctl validate <template>` checks that `canonical` names a schema and that the mapping compiles.
-The tests are in `internal/templates/templates_test.go`, `payables_test.go` and `currency_test.go`; published vendor examples are mapped in
+The tests are in `internal/templates/templates_test.go`, `payables_test.go`, `items_test.go` and `currency_test.go`; published vendor examples are mapped in
 `internal/templates/published_test.go`.
 
 ## Coverage
 
 | Vendor | Resources |
 | --- | --- |
-| QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment |
+| QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment, item |
 | Xero | invoice, payment, customer (Xero Contact) |
 | Stripe | invoice, payment (charge) |
 
-Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`.
+Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`, `item`.
 
 ## Not yet done
 
-- **Real payloads.** The QuickBooks bill, vendor credit, vendor and bill payment inputs are scrubbed sandbox
+- **Real payloads.** The QuickBooks bill, vendor credit, vendor, bill payment and item inputs are scrubbed sandbox
   captures (see `quickbooks-online/testdata/README.md`). The other golden inputs are synthetic. Published vendor
   examples are now tested too, in `testdata/published/` (labelled unverified; see the README there).
   Covered: Xero invoice, payment, contact; QuickBooks invoice, payment, customer (Intuit's rendered docs

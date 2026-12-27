@@ -1,0 +1,22 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "20"
+  },
+  "name": "gooble",
+  "full_name": "gooble",
+  "active": true,
+  "parent": null,
+  "source_type": "NonInventory",
+  "expense_account": {
+    "system": "quickbooks-online",
+    "id": "78",
+    "name": "Purchases"
+  },
+  "income_account": {
+    "system": "quickbooks-online",
+    "id": "1",
+    "name": "Services"
+  },
+  "asset_account": null
+}

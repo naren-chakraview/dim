@@ -1,0 +1,18 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "19"
+  },
+  "name": "Computer repair",
+  "full_name": "Computer repair",
+  "active": true,
+  "parent": null,
+  "source_type": "Service",
+  "expense_account": {
+    "system": "quickbooks-online",
+    "id": "78",
+    "name": "Purchases"
+  },
+  "income_account": null,
+  "asset_account": null
+}
