@@ -88,12 +88,12 @@ func newKeeper(ctx context.Context, cfg *config.RouteConfig) (*keeper, error) {
 
 // set makes spec the route's current settings. Call it before a message can reach that version of the route.
 func (k *keeper) set(name string, spec config.RouteSpec) error {
-	if k == nil {
-		return nil
-	}
 	lr, err := newLineageRoute(name, spec)
 	if err != nil {
 		return err
+	}
+	if k == nil {
+		return nil
 	}
 	s := keeping{lineage: lr}
 	if spec.Records != nil {

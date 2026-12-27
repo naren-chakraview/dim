@@ -264,8 +264,6 @@ func Run(opts Options) error {
 	}
 	log.Printf("[INFO] configured %d route(s)", len(pipe.Gens))
 
-	warnNotKept(opts.Config, opts.Store != nil, lin.store != nil)
-
 	for name, gm := range pipe.Gens {
 		gen := gm.GetActiveGeneration()
 		if gen == nil {
@@ -287,8 +285,10 @@ func Run(opts Options) error {
 		exits:   make(chan exitResult, 256),
 		cancels: make(map[*engine.Executor]context.CancelFunc),
 		pinSigs: pinSigs,
+		lineage: lin.store != nil,
 	}
 	for name, gm := range pipe.Gens {
+		state.warnNotKept(name, opts.Config.Routes[name])
 		state.startExecutor(ctx, name, gm.GetActiveGeneration().Executor)
 	}
 	// The routes in the database start before any source does. A source that is read while one of its routes
@@ -396,20 +396,6 @@ wait:
 	}
 	log.Printf("[INFO] shutdown complete")
 	return runErr
-}
-
-// warnNotKept logs the settings of a file's routes that this instance does not honour. The management API
-// refuses the same settings; a file can be written for more than one instance.
-func warnNotKept(cfg *config.RouteConfig, records, lineage bool) {
-	for _, name := range sortedRouteNames(cfg.Routes) {
-		spec := cfg.Routes[name]
-		if spec.Records != nil && !records {
-			log.Printf("[WARN] route %q has a records block, but no records are kept: set %s", name, DatabaseURLEnv)
-		}
-		if (spec.RetentionPolicy != "" || spec.RetentionPolicyExpr != "" || spec.SubjectIDExpr != "") && !lineage {
-			log.Printf("[WARN] route %q has lineage settings, but no lineage is kept: set %s", name, LineagePathEnv)
-		}
-	}
 }
 
 // exitResult reports that a route's executor returned.

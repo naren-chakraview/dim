@@ -1,12 +1,8 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
-	"log"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -109,26 +105,23 @@ func TestMissingKeySecretStopsStartup(t *testing.T) {
 	}
 }
 
-// A file may hold settings that this instance does not honour. The log says so, for each route.
-func TestSettingsThatKeepNothingAreLogged(t *testing.T) {
-	var out bytes.Buffer
-	log.SetOutput(&out)
-	defer log.SetOutput(os.Stderr)
-	cfg := &config.RouteConfig{Routes: map[string]config.RouteSpec{
-		"a": {Records: &config.RecordsSpec{RetentionDays: 1}}, "b": {RetentionPolicy: "pci"},
-		"c": {RetentionPolicyExpr: `"pci"`}, "d": {SubjectIDExpr: "body.x"}, "plain": {},
-	}}
-	warnNotKept(cfg, true, true)
-	if out.Len() != 0 {
-		t.Errorf("logged with both stores on: %s", &out)
+// Each setting that keeps nothing is logged, and only for the store that is off.
+func TestEachSettingThatKeepsNothingIsLogged(t *testing.T) {
+	out := captureLog(t)
+	routes := map[string]config.RouteSpec{
+		"policy": {RetentionPolicy: "pci"}, "expression": {RetentionPolicyExpr: `"pci"`}, "subject": {SubjectIDExpr: "body.x"},
 	}
-	warnNotKept(cfg, false, false)
-	for route, setting := range map[string]string{"a": DatabaseURLEnv, "b": LineagePathEnv, "c": LineagePathEnv, "d": LineagePathEnv} {
-		if !regexp.MustCompile(`route "` + route + `" .*` + setting).Match(out.Bytes()) {
-			t.Errorf("no warning for route %s that names %s: %s", route, setting, &out)
+	for name, spec := range routes {
+		(&reloadState{lineage: true}).warnNotKept(name, spec)
+	}
+	(&reloadState{}).warnNotKept("plain", config.RouteSpec{})
+	if out.String() != "" {
+		t.Errorf("logged with nothing to say: %s", out)
+	}
+	for name, spec := range routes {
+		(&reloadState{}).warnNotKept(name, spec)
+		if !strings.Contains(out.String(), noLineageWarning(name)) {
+			t.Errorf("no warning for %s: %s", name, out)
 		}
-	}
-	if strings.Contains(out.String(), "plain") {
-		t.Error("warned about a route with no such settings")
 	}
 }

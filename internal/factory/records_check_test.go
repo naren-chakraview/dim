@@ -72,7 +72,9 @@ func TestCanonicalRecordsMustBeCheckedStrictly(t *testing.T) {
 		}, ""},
 		"checked again after a change": {func(s *config.RouteSpec) { s.Steps = append(s.Steps, translateStep, checkStep) }, ""},
 		"descriptions may differ": {func(s *config.RouteSpec) {
-			s.Contracts[0].Schema.(map[string]interface{})["description"] = "ours"
+			for _, note := range []string{"title", "description", "$comment", "x-ours"} {
+				s.Contracts[0].Schema.(map[string]interface{})[note] = "ours"
+			}
 			props := s.Contracts[0].Schema.(map[string]interface{})["properties"].(map[string]interface{})
 			delete(props["status"].(map[string]interface{}), "description")
 			delete(props["number"].(map[string]interface{}), "x-en16931")
@@ -331,5 +333,29 @@ func TestMessagesKeepTheSettingsOfTheirRouteVersion(t *testing.T) {
 func TestAnUnknownStepKindMayChangeTheRecord(t *testing.T) {
 	if got := mayChangeRecord(config.StepSpec{}); got != "unknown" {
 		t.Errorf("got %q, want it to count as a change", got)
+	}
+}
+
+// A route is refused when it is built with lineage settings that cannot work, whether it is new or changed,
+// and whether the instance has the stores or not.
+func TestABuildRefusesLineageSettingsThatCannotWork(t *testing.T) {
+	for name, ctx := range map[string]context.Context{"stores": keepingContext(&kept{}), "no stores": context.Background()} {
+		t.Setenv("DIM_HTTP_PORT", "0")
+		cfg := &config.RouteConfig{
+			Sources: map[string]config.SourceSpec{"in": {Type: "http", Auth: "none"}},
+			Sinks:   map[string]config.SinkSpec{"output": {Type: "file", Path: t.TempDir() + "/out.jsonl"}},
+			Routes:  map[string]config.RouteSpec{"base": {From: "in", Auth: "none"}},
+		}
+		p, err := BuildRuntimePipeline(ctx, cfg, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bad := config.RouteSpec{From: "in", Auth: "none", SubjectIDExpr: "body.("}
+		if _, err := p.AddRoute(ctx, "new", bad); err == nil || !strings.Contains(err.Error(), "subject_id_expr") {
+			t.Errorf("%s: a new route: %v, want a refusal", name, err)
+		}
+		if _, err := p.BuildExecutor(ctx, "base", bad, engine.NewChannel("out", 1), nil); err == nil || !strings.Contains(err.Error(), "subject_id_expr") {
+			t.Errorf("%s: a changed route: %v, want a refusal", name, err)
+		}
 	}
 }

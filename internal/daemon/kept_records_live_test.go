@@ -389,26 +389,119 @@ func (l *lockedBuffer) String() string {
 	return l.b.String()
 }
 
-// An instance with neither store runs a file with such settings, and says at start that it keeps nothing.
-func TestTheDaemonWarnsAtStartOfSettingsThatKeepNothing(t *testing.T) {
-	in := newInstance(t, "")
-	for _, off := range []string{DatabaseURLEnv, LineagePathEnv, ManagementAddrEnv} {
-		t.Setenv(off, "")
+// captureLog collects the log until the test ends.
+func captureLog(t *testing.T) *lockedBuffer {
+	out := &lockedBuffer{}
+	log.SetOutput(out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	return out
+}
+
+func noRecordsWarning(route string) string {
+	return `[WARN] route "` + route + `" has a records block, but no records are kept: set ` + DatabaseURLEnv
+}
+
+func noLineageWarning(route string) string {
+	return `[WARN] route "` + route + `" has lineage settings, but no lineage is kept: set ` + LineagePathEnv
+}
+
+func (in *instance) reload(routes doc) {
+	in.t.Helper()
+	in.writeFile(routes)
+	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
+		in.t.Fatal(err)
 	}
-	in.writeFile(doc{"file-bills": billRoute(t, func(r doc) { r["retention_policy"] = "pci" })})
-	var out lockedBuffer
-	log.SetOutput(&out)
-	defer log.SetOutput(os.Stderr)
+}
+
+// An instance runs a file with settings that keep nothing there, and says so for the store that is off:
+// when it starts, and when a reload brings such a setting.
+func TestTheDaemonWarnsOfSettingsThatKeepNothing(t *testing.T) {
+	for _, lineageOn := range []bool{false, true} {
+		t.Run(fmt.Sprintf("no database, lineage %v", lineageOn), func(t *testing.T) {
+			in := newInstance(t, "")
+			t.Setenv(DatabaseURLEnv, "")
+			t.Setenv(ManagementAddrEnv, "")
+			if !lineageOn {
+				t.Setenv(LineagePathEnv, "")
+			}
+			plain := func(r doc) { delete(r, "records") }
+			both := func(r doc) { r["retention_policy"] = "pci" }
+			in.writeFile(doc{"at-start": billRoute(t, both), "later": billRoute(t, plain)})
+			out := captureLog(t)
+			in.start()
+			if !strings.Contains(out.String(), noRecordsWarning("at-start")) {
+				t.Error("no warning at start that no records are kept")
+			}
+			if strings.Contains(out.String(), noLineageWarning("at-start")) == lineageOn {
+				t.Errorf("the lineage warning at start is wrong with lineage %v", lineageOn)
+			}
+			if strings.Contains(out.String(), `route "later" has`) {
+				t.Error("warned about a route with no such settings")
+			}
+			in.reload(doc{"at-start": billRoute(t, both), "later": billRoute(t, both)})
+			waitFor(t, 10*time.Second, "the reload to warn", func() bool { return strings.Contains(out.String(), noRecordsWarning("later")) })
+			in.stop()
+			if strings.Contains(out.String(), noLineageWarning("later")) == lineageOn {
+				t.Errorf("the lineage warning after a reload is wrong with lineage %v", lineageOn)
+			}
+			if n := strings.Count(out.String(), noRecordsWarning("at-start")); n != 1 {
+				t.Errorf("warned %d times about an unchanged route, want once", n)
+			}
+		})
+	}
+}
+
+// Lineage is off on an instance that has a database. The API refuses lineage settings, and a route that has
+// them already, from the database or a reloaded file, runs with a warning.
+func TestAnInstanceWithoutLineageRefusesItsSettings(t *testing.T) {
+	in := newInstance(t, "100ms")
+	in.writeFile(doc{"file-bills": billRoute(t, nil)})
 	in.start()
+	in.putRoute("api-bills", billRoute(t, func(r doc) { r["retention_policy"] = "pci" }))
 	in.stop()
-	for _, want := range []string{
-		`[WARN] route "file-bills" has a records block, but no records are kept: set ` + DatabaseURLEnv,
-		`[WARN] route "file-bills" has lineage settings, but no lineage is kept: set ` + LineagePathEnv,
-	} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("the log has no %q:\n%s", want, out.String())
+
+	t.Setenv(LineagePathEnv, "")
+	out := captureLog(t)
+	in.start()
+	if !strings.Contains(out.String(), noLineageWarning("api-bills")) {
+		t.Error("no warning for the route from the database")
+	}
+	for key, value := range map[string]string{"retention_policy": "default", "retention_policy_expr": `"default"`, "subject_id_expr": "body.vendor.id"} {
+		route := billRoute(t, func(r doc) { r[key] = value })
+		code, b := in.request("PUT", "/v1/routes/new-bills", in.document(doc{"new-bills": route}))
+		if code != 422 || !strings.Contains(string(b), key) || !strings.Contains(string(b), LineagePathEnv) {
+			t.Errorf("%s with no lineage: %d %s, want 422 that names it and %s", key, code, b, LineagePathEnv)
 		}
 	}
+	in.reload(doc{"file-bills": billRoute(t, func(r doc) { r["subject_id_expr"] = "body.vendor.id" })})
+	waitFor(t, 10*time.Second, "the reload to warn", func() bool { return strings.Contains(out.String(), noLineageWarning("file-bills")) })
+	in.stop()
+	if strings.Contains(out.String(), "no records are kept") {
+		t.Error("warned that no records are kept, on an instance with a database")
+	}
+	if n := strings.Count(out.String(), noLineageWarning("api-bills")); n != 1 {
+		t.Errorf("warned %d times about one version of a route, want once", n)
+	}
+}
+
+// The file wins at start, also with the repeated check of the database off.
+func TestAChangedFileAppliesAtStartWithoutThePoll(t *testing.T) {
+	in := newInstance(t, "0")
+	in.writeFile(doc{"file-bills": billRoute(t, nil)})
+	in.start()
+	in.stop()
+	in.writeFile(doc{"file-bills": billRoute(t, func(r doc) { r["records"] = doc{"retention_days": 45} })})
+	in.start()
+	id := in.send("file-bills", goldenBill(t, "bill.dim-1"))
+	waitFor(t, 10*time.Second, "the bill to be kept", func() bool { return in.keptCount(id) == 1 })
+	var days int
+	if err := in.db.QueryRow(`SELECT EXTRACT(day FROM expires_at - ingested_at)::int FROM records WHERE record_id = $1`, id).Scan(&days); err != nil {
+		t.Fatal(err)
+	}
+	if days != 45 {
+		t.Errorf("kept for %d days, want the 45 of the file", days)
+	}
+	in.stop()
 }
 
 func (in *instance) wantLineage(st *lineage.Store, when, route, id, policy, subject string) {
