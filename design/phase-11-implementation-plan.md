@@ -270,16 +270,16 @@ routes and to records already kept.
 - [x] The management guide, the language reference and the read design say all of this.
 
 **Acceptance criteria:**
-- [ ] On a running daemon, a route added through the management API keeps its records, and after a restart
+- [x] On a running daemon, a route added through the management API keeps its records, and after a restart
       `aggregate_records` gives the right total over REST, MCP and A2A.
-- [ ] A changed or removed `records` block, `retention_policy` or `subject_id_expr` applies at run time,
+- [x] A changed or removed `records` block, `retention_policy` or `subject_id_expr` applies at run time,
       without a restart.
-- [ ] A lineage setting that the instance cannot honour is refused at the write.
-- [ ] A route that keeps records under a canonical name without a strict check against that contract is
+- [x] A lineage setting that the instance cannot honour is refused at the write.
+- [x] A route that keeps records under a canonical name without a strict check against that contract is
       refused, with the reason, from a file and through the management API.
-- [ ] `aggregate_records` and `query_records` fail when a kept bill has no amount, and when one has no
+- [x] `aggregate_records` and `query_records` fail when a kept bill has no amount, and when one has no
       status, over REST, MCP and A2A.
-- [ ] For each rule, switching it off makes a test fail.
+- [x] For each rule, switching it off makes a test fail.
 
 **Outcome.** Built 2026-12-27. Pull request #243 (branch `m11.7-kept-records`, from master at c806713). Commits, in order: b4ed983 (this plan and ADR 0008), 9625033 (code, tests and docs), bd5df78 (two tests made to fail when their rule is off), 56f6082 (`dimctl validate` and the studio), and then this Outcome. The ready gate at 56f6082, with Postgres 16 and without `-milestone`: READY (2300 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
 
@@ -333,10 +333,13 @@ Only tests changed, in 97af839 and d4243b1. With the switch-offs from before, 60
 
 The code is in 414e7d8 and the commits before it, and 3f5feb1 makes the new live tests wait for the daemon, not only for its port. 79 changes were switched off one at a time at 3f5feb1, and a named test failed for every one. The ready gate there, without `-milestone`: READY (2307 tests passed, 28 allowed skips, 45 packages expected). The new live tests were also repeated under load: with eight copies at once, one start failed because its port was in use, and with two copies none did. What held that port was not found; the other copies are the likely cause. Not verified again: that is for a fresh session.
 
+*After the third review* (same file): Ready at bd6673c, with all six acceptance lines proven, so their boxes are ticked. Three conditions that no test covers are in its notes; the reviewer does not count them as rules of this milestone.
+
 *Left over, not fixed (outside this milestone):*
-- The version hash also leaves out function, split, aggregate, claim check and claim resolve steps, the `authorize` decision point, `domain` and `openlineage`. A management API write that changes only one of those is answered with success and dropped.
+- The version hash also leaves out function, split, aggregate, claim check and claim resolve steps, the `authorize` decision point, `domain` and `openlineage`. A management API write that changes only one of those is answered with success and dropped: issue #244.
 - `openlineage` on a route added through the management API is ignored when no route in the file exports.
 - When the only route of a source is disabled, its messages go to the default route.
+- The `wiretap` step copies nothing, because no sink is connected to it (found by the third review): issue #245.
 
 ---
 
