@@ -7,7 +7,9 @@
 # A vendor credit is a bill.v1 of type credit_note, with positive amounts. QuickBooks gives it no due
 # date, terms or purchase order, and does not say which bill it corrects. "Paid" is how much of the
 # credit is used. Without a Balance that is unknown, and the record fails the contract.
-# A line's account, class, location and item are null until M11.2 fills them.
+# A line's account name is what QuickBooks sends, the account's full path. An item line names only its
+# item, so its account is null, never a guess. The header's DepartmentRef is every line's location. A
+# reference that is there but has no id fails the contract.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
@@ -25,6 +27,11 @@ auth:
     connection: quickbooks-online
     credential: "${SECRET:dim-instance-credential}"
 mapping: |
+  (
+  $reference := function($ref) {
+    $exists($ref) ? {"system": "quickbooks-online", "id": $ref.value, "name": $ref.name ? $ref.name : null} : null
+  };
+  $location := $reference(body.DepartmentRef);
   body.{
     "source": {"system": "quickbooks-online", "id": Id},
     "type": "credit_note",
@@ -47,10 +54,10 @@ mapping: |
       "quantity": $exists(ItemBasedExpenseLineDetail.Qty) ? ItemBasedExpenseLineDetail.Qty : null,
       "unit_amount_minor": $exists(ItemBasedExpenseLineDetail.UnitPrice) ? $round(ItemBasedExpenseLineDetail.UnitPrice * 100) : null,
       "amount_minor": $round(Amount * 100),
-      "account": null,
-      "class": null,
-      "location": null,
-      "item": null
+      "account": $reference(AccountBasedExpenseLineDetail.AccountRef),
+      "class": $reference(DetailType = "ItemBasedExpenseLineDetail" ? ItemBasedExpenseLineDetail.ClassRef : AccountBasedExpenseLineDetail.ClassRef),
+      "location": $location,
+      "item": $reference(ItemBasedExpenseLineDetail.ItemRef)
     }],
     "subtotal_minor": $round($sum(Line[DetailType = "AccountBasedExpenseLineDetail" or DetailType = "ItemBasedExpenseLineDetail"].Amount) * 100),
     "tax_minor": $exists(TxnTaxDetail.TotalTax) ? $round(TxnTaxDetail.TotalTax * 100) : 0,
@@ -58,3 +65,4 @@ mapping: |
     "amount_paid_minor": $round((TotalAmt - Balance) * 100),
     "amount_due_minor": $round(Balance * 100)
   }
+  )

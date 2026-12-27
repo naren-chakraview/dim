@@ -1,0 +1,24 @@
+{
+  "Name": "Accounting",
+  "SubAccount": true,
+  "ParentRef": {
+    "value": "12"
+  },
+  "FullyQualifiedName": "Legal & Professional Fees:Accounting",
+  "Active": true,
+  "Classification": "Expense",
+  "AccountType": "Expense",
+  "AccountSubType": "LegalProfessionalFees",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "69",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:25:02-08:00",
+    "LastUpdatedTime": "2026-11-26T10:25:02-08:00"
+  }
+}

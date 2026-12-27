@@ -1,0 +1,24 @@
+{
+  "Name": "Installation",
+  "SubAccount": true,
+  "ParentRef": {
+    "value": "51"
+  },
+  "FullyQualifiedName": "Landscaping Services:Labor:Installation",
+  "Active": true,
+  "Classification": "Revenue",
+  "AccountType": "Income",
+  "AccountSubType": "OtherPrimaryIncome",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "52",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:09:35-08:00",
+    "LastUpdatedTime": "2026-11-26T10:09:35-08:00"
+  }
+}

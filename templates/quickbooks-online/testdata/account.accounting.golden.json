@@ -1,0 +1,17 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "69"
+  },
+  "name": "Accounting",
+  "full_name": "Legal & Professional Fees:Accounting",
+  "number": null,
+  "active": true,
+  "currency": "USD",
+  "parent": {
+    "system": "quickbooks-online",
+    "id": "12"
+  },
+  "source_type": "Expense",
+  "source_subtype": "LegalProfessionalFees"
+}

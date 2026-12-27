@@ -1,0 +1,14 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "18"
+  },
+  "name": "Repair & Maintenance (deleted)",
+  "full_name": "Repair & Maintenance (deleted)",
+  "number": null,
+  "active": false,
+  "currency": "USD",
+  "parent": null,
+  "source_type": "Expense",
+  "source_subtype": "RepairMaintenance"
+}

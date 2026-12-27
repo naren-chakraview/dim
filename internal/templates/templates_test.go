@@ -21,7 +21,7 @@ const (
 )
 
 // required is the coverage the M7.4 acceptance criteria name: QuickBooks Online and Xero
-// (invoices, payments, customers) and Stripe (payments, invoices), and the payables M11.1 adds.
+// (invoices, payments, customers) and Stripe (payments, invoices), the payables M11.1 adds, and the accounts M11.2 adds.
 var required = []string{
 	"quickbooks-online/invoice",
 	"quickbooks-online/payment",
@@ -30,6 +30,7 @@ var required = []string{
 	"quickbooks-online/vendor_credit",
 	"quickbooks-online/vendor",
 	"quickbooks-online/bill_payment",
+	"quickbooks-online/account",
 	"xero/invoice",
 	"xero/payment",
 	"xero/customer",
@@ -41,10 +42,12 @@ var required = []string{
 // and <resource>.<case>.golden.json. A template not listed has one pair, <resource>.input.json and
 // <resource>.golden.json.
 var goldenCases = map[string][]string{
-	"quickbooks-online/bill":          {"dim-1", "dim-2", "dim-3", "dim-4", "dim-6", "dim-7"},
+	"quickbooks-online/bill":          {"dim-1", "dim-2", "dim-3", "dim-4", "dim-6", "dim-7", "sub-account", "items-only"},
 	"quickbooks-online/vendor_credit": {"dim-5"},
 	"quickbooks-online/vendor":        {"computers-by-jenni", "bobs-burger-joint"},
 	"quickbooks-online/bill_payment":  {"two-bills", "credit-card", "check", "vendor-credit"},
+	"quickbooks-online/account": {"office-expenses", "accounting", "installation-income", "installation-expense",
+		"prepaid-expenses-inactive", "repair-maintenance-inactive"},
 }
 
 type template = Template

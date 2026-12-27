@@ -50,7 +50,7 @@ These apply to `invoice.v2` and to `bill.v1`, which is born with them.
 | `order_reference` | `{system, id, name}` or null | BT-13 | The purchase order the document is billed against. `id` is the app's id for the order; `name` is the order number people use, or null when the document does not carry it. The id is never presented as the order number |
 | `contract_reference` | string or null | BT-12 | The contract it is billed against |
 | `preceding_reference` | string or null | BT-25 | On a credit note, the invoice or bill it corrects |
-| `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to |
+| `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to. `name` is what the app sends: for QuickBooks the full path, so it matches the account's `full_name`, not its `name`. Null on a QuickBooks item line, which names only the item; the account is never guessed |
 | `lines[].class` | `{system, id, name}` or null | none | QuickBooks class or department; Xero tracking category |
 | `lines[].location` | `{system, id, name}` or null | none | QuickBooks location; Xero second tracking category |
 | `lines[].item` | `{system, id, name}` or null | BT-153 | The product or service, when the app has one |
@@ -122,10 +122,22 @@ because many vendors in small businesses' books have neither.
 
 ### `account.v1`
 
-One entry in the chart of accounts. Fields: `source`, `name`, `number` (string or null), `active`,
-`currency` (string or null), `parent` (`{system, id}` or null, for sub-accounts), and `source_type` and
-`source_subtype`: the app's own classification, copied verbatim (QuickBooks `AccountType` and
-`AccountSubType`; Xero `Type` and `Class`).
+One entry in the chart of accounts. Fields: `source`, `name`, `full_name`, `number` (string or null),
+`active`, `currency` (string or null), `parent` (`{system, id}` or null, for sub-accounts), and
+`source_type` and `source_subtype` (string or null): the app's own classification, copied verbatim
+(QuickBooks `AccountType` and `AccountSubType`; Xero `Type` and `Class`).
+
+`name` is the account's own name. `full_name` is its path from its top parent, as the app writes it
+(QuickBooks `FullyQualifiedName`, such as "Job Expenses:Cost of Labor:Installation"). For an account
+with no parent the two are the same.
+
+Consumers match accounts by id, not by name, because names repeat and change. Two accounts in the
+sandbox are both named "Installation", under different parents. QuickBooks also adds " (deleted)" to
+`name` and `full_name` when an account is made inactive. dim copies both as sent, and never strips or
+reads that ending: `active` is what says whether the account is in use.
+
+`currency` is null when the app sends none. It is not guessed, as the bill templates' USD stub does, and
+no currency is refused, because an account holds no amounts.
 
 dim does not translate `source_type` into a common list. The harness keeps a per-connector mapping
 from these values to its standard concepts, and the owner corrects single accounts there. A common
@@ -147,11 +159,15 @@ published files like the existing ones.
 
 | Canonical | QuickBooks Online | Xero |
 | --- | --- | --- |
-| `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class). `DepartmentRef` as location. `payment_terms` is null, because `SalesTermRef` on a bill has only the term's id. `LinkedTxn` of type `PurchaseOrder` as `order_reference`: `id` is the linked order's id, `name` is null. `number` is null when `DocNumber` is missing | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
+| `bill.v1` | `Bill`, and `VendorCredit` as `type: credit_note`. Lines from `AccountBasedExpenseLineDetail` (account, class) and `ItemBasedExpenseLineDetail` (item, class, and a null account). The header's `DepartmentRef` as every line's location. `payment_terms` is null, because `SalesTermRef` on a bill has only the term's id. `LinkedTxn` of type `PurchaseOrder` as `order_reference`: `id` is the linked order's id, `name` is null. `number` is null when `DocNumber` is missing | `Invoices` with `Type = ACCPAY`, and `CreditNotes` with `Type = ACCPAYCREDIT`. Tracking categories as class and location. `Reference` as `number` when `InvoiceNumber` is empty |
 | `bill_payment.v1` | `BillPayment`, `Line[].LinkedTxn` of type `Bill` as `applied_to` and of type `VendorCredit` as `credits_applied`; refused unless the first less the second is `TotalAmt`. `CheckPayment.BankAccountRef` or `CreditCardPayment.CCAccountRef` as `from_account` | `Payments` against `ACCPAY` invoices |
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
-| `account.v1` | `Account` | `Accounts` |
+| `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
 | `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+
+A QuickBooks reference that is sent without an id (a line's account, class, location or item, or an
+account's parent) fails the contract. Null means that the app sent no reference, never that it sent one
+that cannot be identified.
 
 The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
 decimals (ISO 4217: yen, Kuwaiti dinar and others) instead of giving a wrong amount.

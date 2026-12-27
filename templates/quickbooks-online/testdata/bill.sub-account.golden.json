@@ -1,0 +1,42 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "108"
+  },
+  "type": "invoice",
+  "number": null,
+  "status": "open",
+  "issue_date": "2026-11-29",
+  "due_date": "2026-11-29",
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "49",
+    "name": "Robertson & Associates"
+  },
+  "lines": [
+    {
+      "description": null,
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 31500,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "69",
+        "name": "Legal & Professional Fees:Accounting"
+      },
+      "class": null,
+      "location": null,
+      "item": null
+    }
+  ],
+  "subtotal_minor": 31500,
+  "tax_minor": 0,
+  "total_minor": 31500,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 31500
+}

@@ -1,0 +1,14 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "3"
+  },
+  "name": "Prepaid Expenses (deleted)",
+  "full_name": "Prepaid Expenses (deleted)",
+  "number": null,
+  "active": false,
+  "currency": "USD",
+  "parent": null,
+  "source_type": "Other Current Asset",
+  "source_subtype": "PrepaidExpenses"
+}

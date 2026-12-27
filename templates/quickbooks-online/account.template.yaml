@@ -1,0 +1,35 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# The query asks for inactive accounts too: QuickBooks leaves them out otherwise, and an account made
+# inactive would stay active here. QuickBooks adds " (deleted)" to an inactive account's names. They are
+# copied as sent, and only Active says whether the account is in use.
+# AccountType and AccountSubType are copied as they are; what they mean is the harness's to say.
+# Balances are left out. A missing currency is null, not the USD stub the bill template uses.
+template: 1
+vendor: quickbooks-online
+resource: account
+canonical: account.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20Account%20where%20Active%20in%20(true,false)
+  records_path: QueryResponse.Account
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "name": Name,
+    "full_name": FullyQualifiedName,
+    "number": AcctNum ? AcctNum : null,
+    "active": Active,
+    "currency": CurrencyRef.value ? CurrencyRef.value : null,
+    "parent": $exists(ParentRef) ? {"system": "quickbooks-online", "id": ParentRef.value} : null,
+    "source_type": AccountType,
+    "source_subtype": AccountSubType ? AccountSubType : null
+  }

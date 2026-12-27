@@ -200,6 +200,41 @@ verbatim, `parent` for sub-accounts, and no balances. QuickBooks Online `Account
   value dim has never seen before.
 - Bill golden files include lines with an account and class, an item line, and a line with neither.
 
+**Outcome.** Built 2026-12-26. Pull request #240 (branch `m11.2-accounts`, from master at 6c9c57d). Commits, in order: c85dfe6 (Plan changes and design), 5cd5b34 (schema, templates, fixtures and tests), and then this Outcome. The ready gate at 5cd5b34, with Postgres 16 and without `-milestone`: READY (1946 tests passed, 28 allowed skips, 44 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `account.v1`; the QuickBooks Online `account` template, which asks for inactive accounts too; and `account`, `class`, `location` and `item` on the lines of the `bill` and `vendor_credit` templates. `bill.v1` is unchanged. In the existing bill and vendor credit golden files only those four fields changed.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers a sub-account (69), two accounts two levels below their top parent (52 and 60), inactive accounts (3 and 18), an account with a number (15) and accounts without, bill lines with an account and a class (DIM-1), item lines (DIM-3 and bill 126), lines with neither an account nor a class (bill 126), and bills with no location (108 and 126). In `accounts_test.go`:
+- `TestAccountWithNoSubtypeReproducesItsGolden` covers an account with no subtype. Every captured account has one, so it is taken away from account 69 and the result compared with that account's golden file.
+- `TestAccountTypesPassThroughUnchanged` covers `AccountType` and `AccountSubType`, with values dim has never seen.
+- `TestAccountsWithOneNameStayDistinct` covers the two accounts named "Installation", and `TestInactiveAccountNamesAreCopiedAsSent` the " (deleted)" ending.
+- `TestBillLineAccountsMatchTheirAccounts` joins bill lines to accounts 15 and 69, by id and by `full_name`.
+- `TestLineReferences` and `TestReferencesWithoutAnIdAreRefused` cover what is missing from a line, on bills and vendor credits.
+- `TestAccountBalancesAreLeftOut`, `TestAccountCurrencyIsTheAppsOrNull` and `TestAccountsMissingWhatTheyMustHaveAreRefused` cover the rest of the account.
+
+`TestPayablesContracts` covers the schema, `TestPayablesSources` the query, and `TestPayablesPassTheRouteContractStep` the translate and contract steps.
+
+*Switched off, one at a time:* 161 changes, 71 to `account.v1` and 90 to the account template and the new parts of the two bill templates. A test failed for every one.
+
+*Changed from the plan, and why:*
+- **The three changes of 2026-12-26** in Plan changes: `full_name`, a null account on item lines, and names copied as sent.
+- **A reference with no id is refused.** When QuickBooks sends a reference without an id, the record fails the contract. Null would say there is no account, class, location, item or parent. A reference that is not there is null.
+- **An account's missing currency is null**, not the USD stub, and no currency is refused, because an account holds no amounts.
+- **Two of the sandbox's own sample bills were added** (108 and 126), because no DIM- bill lacks a location or has an item line with no class. The coordinates in their addresses are replaced too, which M11.1 did not need.
+- **No published sample for `Account`.** The sandbox captures cover it.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*After the review* (`design/reviews/2026-12-26-M11.2.md`, Ready at ef5b0c4), the owner asked for its notes A and B to be closed with tests: `TestItemLineDoesNotTakeAnotherLinesAccount`, and a subtype with spaces around it in `TestAccountTypesPassThroughUnchanged`. Each fails when the change the review describes is made. The 161 changes above did not include those two. The owner also confirmed the refusal of a reference with no id and the null currency (note E), now in Plan changes and the design note. No schema or template changed.
+
+*Known gaps:*
+- Spending by account misses a bill's item lines, whose `account` is null, until items can be looked up.
+- Inactive vendors probably get the same " (deleted)" ending on their names. No capture shows one yet.
+- An account line that QuickBooks sends without an `AccountRef` is delivered with a null account, like an item line. No capture shows one.
+- As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
+
+*Left over, for a later milestone:*
+- Look up items, to give item lines their account.
+
 ---
 
 ### M11.3 Invoice v2, credit notes and Xero
@@ -285,3 +320,8 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-26 | Added outside any milestone (branch `review-recheck-rule`): `REVIEW.md` and the `verify-milestone` skill say what to do when something changes after a Ready verdict. If only tests or documents changed, or master was merged in, a fresh session re-checks what changed, confirms that no test was loosened, runs the ready gate and updates the `Verified at` commit. If master brought in code, schemas or templates the milestone uses, or the milestone's own changed, the full verification is repeated. The ready gate is unchanged. Agreed by the owner. | After a merge of master that changed one unrelated test file (PR #235), every acceptance line of M11.1 was verified again, because no rule said that less was enough. |
 | 2026-12-25 | M11.1: a QuickBooks bill payment is refused unless its `applied_to` amounts less its `credits_applied` amounts equal the money paid. Asked for by the owner, who also confirmed the currency refusal and `credits_applied`. | Second review, note 1: a line linked to a journal entry, to a card credit or to nothing was left out without a sign, and the record then said more was settled than was paid. |
 | 2026-12-26 | Agreed by the owner and done, outside any milestone (branch `currency-older-templates`; proposed 2026-12-25): the M7.4 QuickBooks and Xero invoice and payment templates refuse a currency whose minor unit is not two decimals, by the same list as the M11.1 templates. A test fails if any template's list differs from the others. The Stripe templates are unchanged. | They multiplied by 100 in the same way, so yen amounts were 100 times too large there too. Stripe already reports yen in whole yen and its templates do not multiply, so yen is right there. Found while checking, not changed: Stripe reports ISK and UGX with two extra zeros and MGA with no decimals, unlike ISO 4217, so those amounts come out 100 times too large (ISK, UGX) or too small (MGA). |
+| 2026-12-26 | M11.2: `account.v1` also has `full_name`, from QuickBooks `FullyQualifiedName`. `name` stays the account's own name. A bill line's `account.name` is what QuickBooks sends, which is the full path. Agreed by the owner. | A bill line names its account by the full path, so without `full_name` the two records would not show the same name. |
+| 2026-12-26 | M11.2: an item line on a bill has a null `account`. It is never guessed. Agreed by the owner. | QuickBooks names only the item on such a line. Spending by account misses these lines until items can be looked up. |
+| 2026-12-26 | M11.2: `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive account's name. dim never strips or reads that ending: `active` is what says it. Consumers match accounts by id, not by name. Agreed by the owner. | Names repeat (two accounts are named "Installation") and change when an account is made inactive. |
+| 2026-12-26 | M11.2: a reference that QuickBooks sends without an id (a line's account, class, location or item, or an account's parent) is refused, not read as null. A reference that is not sent is null. Confirmed by the owner after the review. | Null would say that there is none, when there is one that cannot be identified. |
+| 2026-12-26 | M11.2: an account's `currency` is null when QuickBooks sends none, not the USD stub, and no currency is refused. Confirmed by the owner after the review. | An account holds no amounts, so nothing needs the guess, and there is nothing to multiply by 100. |

@@ -24,9 +24,17 @@
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 37500,
-      "account": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "13",
+        "name": "Meals and Entertainment"
+      },
       "class": null,
-      "location": null,
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     }
   ],

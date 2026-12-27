@@ -1,0 +1,83 @@
+{
+  "DueDate": "2026-11-29",
+  "VendorAddr": {
+    "Id": "40",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "Balance": 205,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "126",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-29T13:10:36-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-11-29T13:10:36-08:00"
+  },
+  "TxnDate": "2026-11-29",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Fountain Pump",
+      "Amount": 80,
+      "LinkedTxn": [],
+      "DetailType": "ItemBasedExpenseLineDetail",
+      "ItemBasedExpenseLineDetail": {
+        "BillableStatus": "NotBillable",
+        "ItemRef": {
+          "value": "11",
+          "name": "Pump"
+        },
+        "UnitPrice": 10,
+        "Qty": 8,
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Description": "Rock Fountain",
+      "Amount": 125,
+      "LinkedTxn": [],
+      "DetailType": "ItemBasedExpenseLineDetail",
+      "ItemBasedExpenseLineDetail": {
+        "BillableStatus": "NotBillable",
+        "ItemRef": {
+          "value": "5",
+          "name": "Rock Fountain"
+        },
+        "UnitPrice": 125,
+        "Qty": 1,
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "46",
+    "name": "Norton Lumber and Building Materials"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 205
+}

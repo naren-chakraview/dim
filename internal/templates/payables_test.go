@@ -458,14 +458,16 @@ func TestPayablesPassTheRouteContractStep(t *testing.T) {
 	}
 }
 
-// TestPayablesSources pins what each template reads. QuickBooks leaves inactive vendors out of a
-// query that does not ask for them, so without the filter a vendor made inactive would stay active.
+// TestPayablesSources pins what each template reads. QuickBooks leaves inactive vendors and
+// accounts out of a query that does not ask for them, so without the filter one made inactive would
+// stay active.
 func TestPayablesSources(t *testing.T) {
 	want := map[string][2]string{
 		"bill":          {"QueryResponse.Bill", "select%20*%20from%20Bill"},
 		"vendor_credit": {"QueryResponse.VendorCredit", "select%20*%20from%20VendorCredit"},
 		"vendor":        {"QueryResponse.Vendor", "select%20*%20from%20Vendor%20where%20Active%20in%20(true,false)"},
 		"bill_payment":  {"QueryResponse.BillPayment", "select%20*%20from%20BillPayment"},
+		"account":       {"QueryResponse.Account", "select%20*%20from%20Account%20where%20Active%20in%20(true,false)"},
 	}
 	for resource, w := range want {
 		src := loadTemplate(t, "quickbooks-online/"+resource).Source
@@ -493,6 +495,10 @@ func contractRecord(t *testing.T, canonical string) object {
 	case "vendor.v1":
 		m := readObject(t, "vendor.computers-by-jenni.golden.json")
 		m["default_payment_terms"] = "Net 30"
+		return m
+	case "account.v1":
+		m := readObject(t, "account.accounting.golden.json")
+		m["number"] = "6110"
 		return m
 	default:
 		m := readObject(t, "bill_payment.two-bills.golden.json")
@@ -559,6 +565,17 @@ var contractRules = map[string]struct {
 		strings:  []string{"source.system", "source.id", "name", "email", "phone", "default_payment_terms"},
 		booleans: []string{"active"},
 		nullable: []string{"email", "phone", "default_payment_terms"},
+	},
+	"account.v1": {
+		objects: map[string][]string{
+			"":       {"source", "name", "full_name", "number", "active", "currency", "parent", "source_type", "source_subtype"},
+			"source": {"system", "id"},
+			"parent": {"system", "id"},
+		},
+		strings: []string{"source.system", "source.id", "name", "full_name", "number", "parent.system", "parent.id",
+			"source_type", "source_subtype"},
+		booleans: []string{"active"},
+		nullable: []string{"number", "currency", "parent", "source_subtype"},
 	},
 	"bill_payment.v1": {
 		objects: map[string][]string{

@@ -1,0 +1,59 @@
+{
+  "DueDate": "2026-11-29",
+  "VendorAddr": {
+    "Id": "43",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "Balance": 315,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "108",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-29T12:36:59-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-11-29T12:36:59-08:00"
+  },
+  "TxnDate": "2026-11-29",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Amount": 315,
+      "LinkedTxn": [],
+      "DetailType": "AccountBasedExpenseLineDetail",
+      "AccountBasedExpenseLineDetail": {
+        "AccountRef": {
+          "value": "69",
+          "name": "Legal & Professional Fees:Accounting"
+        },
+        "BillableStatus": "NotBillable",
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    }
+  ],
+  "VendorRef": {
+    "value": "49",
+    "name": "Robertson & Associates"
+  },
+  "APAccountRef": {
+    "value": "33",
+    "name": "Accounts Payable (A/P)"
+  },
+  "TotalAmt": 315
+}

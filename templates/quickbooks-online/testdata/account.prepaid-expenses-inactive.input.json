@@ -1,0 +1,21 @@
+{
+  "Name": "Prepaid Expenses (deleted)",
+  "SubAccount": false,
+  "FullyQualifiedName": "Prepaid Expenses (deleted)",
+  "Active": false,
+  "Classification": "Asset",
+  "AccountType": "Other Current Asset",
+  "AccountSubType": "PrepaidExpenses",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "3",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-11-21T14:42:07-08:00",
+    "LastUpdatedTime": "2026-12-26T21:01:12-08:00"
+  }
+}
