@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -48,14 +50,23 @@ type instance struct {
 	out, errs, lineagePath string
 }
 
-func freePort(t *testing.T) int {
+// freePorts gives n different free ports. They are below the ports that the system hands out by itself: with
+// few of those, one asked for and released is soon given to something else, such as the next caller.
+func freePorts(t *testing.T, n int) []int {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	var ports []int
+	for try := 0; len(ports) < n; try++ {
+		if try == 1000 {
+			t.Fatal("no free ports")
+		}
+		l, err := net.Listen("tcp", fmt.Sprintf(":%d", 20000+rand.IntN(12000)))
+		if err != nil {
+			continue
+		}
+		defer l.Close() // all are held until the last is found, so that they differ
+		ports = append(ports, l.Addr().(*net.TCPAddr).Port)
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	return ports
 }
 
 // newInstance sets up an instance with a database schema of its own. poll is how often the daemon looks for
@@ -76,15 +87,15 @@ func newInstance(t *testing.T, poll string) *instance {
 		_, _ = io.WriteString(w, `{"data":{"data":{"value":"`+keptToken+`"}}}`)
 	}))
 	t.Cleanup(vault.Close)
-	dir := t.TempDir()
-	in := &instance{t: t, dir: dir, cfgPath: filepath.Join(dir, "routes.yaml"), port: freePort(t), db: db,
+	dir, ports := t.TempDir(), freePorts(t, 4)
+	addr := func(i int) string { return fmt.Sprintf("127.0.0.1:%d", ports[i]) }
+	in := &instance{t: t, dir: dir, cfgPath: filepath.Join(dir, "routes.yaml"), port: ports[0], db: db,
 		out: filepath.Join(dir, "out.jsonl"), errs: filepath.Join(dir, "errors.jsonl"), lineagePath: filepath.Join(dir, "lineage.db")}
-	addr := func() string { return fmt.Sprintf("127.0.0.1:%d", freePort(t)) }
-	api := addr()
+	api := addr(1)
 	in.api = "http://" + api
 	for name, value := range map[string]string{
 		DatabaseURLEnv: dsn, functions.TrustEnv: "none", RoutePollIntervalEnv: poll,
-		"DIM_HTTP_PORT": strconv.Itoa(in.port), OpsAddrEnv: addr(), ViewerAddrEnv: addr(),
+		"DIM_HTTP_PORT": strconv.Itoa(in.port), OpsAddrEnv: addr(2), ViewerAddrEnv: addr(3),
 		secrets.EnvProvider: "vault", secrets.EnvVaultAddr: vault.URL, secrets.EnvVaultToken: "vault-token",
 		ManagementAddrEnv: api, ManagementTokenSecretEnv: "mgmt-token", ManagementDomainEnv: "acme",
 		ManagementRolesEnv: management.RecordsReadRole,
@@ -150,6 +161,7 @@ func (in *instance) start() {
 	waitFor(in.t, 20*time.Second, "the sources to listen", func() bool {
 		select {
 		case err := <-done:
+			in.running = false
 			in.t.Fatalf("the daemon did not start: %v", err)
 		default:
 		}
@@ -164,16 +176,26 @@ func (in *instance) start() {
 func (in *instance) stop() {
 	in.t.Helper()
 	in.running = false
-	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-		in.t.Fatal(err)
-	}
-	select {
-	case err := <-in.done:
-		if err != nil {
-			in.t.Fatalf("the daemon returned %v", err)
+	// The daemon may not be listening for signals yet: a test that fails early stops it early. Without this,
+	// the signal would end the whole test program, and the failure would not be shown.
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGTERM)
+	defer signal.Stop(caught)
+	deadline := time.After(30 * time.Second)
+	for {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			in.t.Fatal(err)
 		}
-	case <-time.After(30 * time.Second):
-		in.t.Fatal("the daemon did not stop")
+		select {
+		case err := <-in.done:
+			if err != nil {
+				in.t.Fatalf("the daemon returned %v", err)
+			}
+			return
+		case <-time.After(time.Second): // send it again
+		case <-deadline:
+			in.t.Fatal("the daemon did not stop")
+		}
 	}
 }
 
