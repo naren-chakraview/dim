@@ -405,13 +405,10 @@ func BuildRuntimePipeline(ctx context.Context, cfg *config.RouteConfig, tracingP
 	for _, s := range namedSinks(cfg.Routes) {
 		errorChs[s] = sinkChs[s]
 	}
-	// OpenLineage: one router for the build, reachable from the sinks' delivery hooks. Routes that export
-	// nothing never reach it.
-	var olRouter *openLineageRouter
-	if anyOpenLineage(cfg) {
-		olRouter = newOpenLineageRouter(ctx, sinkChs)
-		ctx = WithOpenLineage(ctx, olRouter)
-	}
+	// OpenLineage: one router for the build, reachable from the sinks' delivery hooks. It is there even when
+	// no route exports yet, because a route that does can be added, or changed to, at run time.
+	olRouter := newOpenLineageRouter(ctx, sinkChs)
+	ctx = WithOpenLineage(ctx, olRouter)
 
 	keeper, err := newKeeper(ctx, cfg)
 	if err != nil {

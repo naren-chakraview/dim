@@ -85,16 +85,6 @@ func newOpenLineageRouter(lifetime context.Context, sinkChs map[string]*engine.C
 	}
 }
 
-// anyOpenLineage reports whether a route in cfg exports.
-func anyOpenLineage(cfg *config.RouteConfig) bool {
-	for _, spec := range cfg.Routes {
-		if spec.OpenLineage != nil && spec.OpenLineage.Enabled {
-			return true
-		}
-	}
-	return false
-}
-
 // configure brings a route's export in line with its spec. An unchanged openlineage block keeps the
 // running emitter; a changed one replaces it, flushing the old one first. A route with no enabled block
 // has no export. The nil router does nothing, so builds without OpenLineage pass through.

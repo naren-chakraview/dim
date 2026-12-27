@@ -56,7 +56,7 @@ type RouteSpec struct {
 	RetentionPolicyExpr string `yaml:"retention_policy_expr,omitempty" json:"retention_policy_expr,omitempty"`
 	SubjectIDExpr       string `yaml:"subject_id_expr,omitempty" json:"subject_id_expr,omitempty"`
 
-	// RouteVersion is the deterministic hash of this resolved route configuration.
+	// RouteVersion is the deterministic hash of this resolved route configuration (see version.go).
 	// Computed automatically during route loading after fragment resolution.
 	// Used for lineage tracking to detect when route definitions change.
 	// Format: SHA256 hash as lowercase hex string (64 characters).
@@ -93,7 +93,7 @@ type StepSpec struct {
 	Aggregate    *AggregateStepSpec `yaml:"aggregate,omitempty" json:"aggregate,omitempty"`
 
 	// Extra fields for extensibility
-	Extra map[string]interface{} `yaml:",inline" json:"-"`
+	Extra map[string]interface{} `yaml:",inline" json:"extra,omitempty"`
 }
 
 // SplitStepSpec emits one message per element of the array Expr produces, in array order. Each
@@ -103,6 +103,7 @@ type SplitStepSpec struct {
 	Expr       string `yaml:"expr" json:"expr"`
 	OutputExpr string `yaml:"output_expr,omitempty" json:"output_expr,omitempty"`
 	OnNonArray string `yaml:"on_non_array,omitempty" json:"on_non_array,omitempty"`
+	Desc       string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // AggregateStepSpec holds messages per correlation key until the group completes, then emits one
@@ -117,6 +118,7 @@ type AggregateStepSpec struct {
 	MaxMessages        int    `yaml:"max_messages,omitempty" json:"max_messages,omitempty"`
 	OutputExpr         string `yaml:"output_expr,omitempty" json:"output_expr,omitempty"`
 	OnNullCorrelation  string `yaml:"on_null_correlation,omitempty" json:"on_null_correlation,omitempty"`
+	Desc               string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // FunctionStepSpec runs a registry function on the message. Name is resolved through this route's
@@ -126,12 +128,14 @@ type FunctionStepSpec struct {
 	Name        string `yaml:"name" json:"name"`
 	Input       string `yaml:"input,omitempty" json:"input,omitempty"`
 	GrantHeader string `yaml:"grant_header,omitempty" json:"grant_header,omitempty"`
+	Desc        string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // ContractStepSpec defines a contract validation step
 type ContractStepSpec struct {
 	ID     string `yaml:"id" json:"id"`                             // contract ID to validate against
 	Strict bool   `yaml:"strict,omitempty" json:"strict,omitempty"` // fail pipeline on violation? (default: false)
+	Desc   string `yaml:"desc,omitempty" json:"desc,omitempty"`     // a note for people; dim does not read it
 }
 
 // ClaimCheckSpec defines a claim-check step (M3.2)
@@ -140,22 +144,26 @@ type ClaimCheckSpec struct {
 	RemovePayload   bool   `yaml:"remove_payload,omitempty" json:"remove_payload,omitempty"`       // Remove original (default: true)
 	TicketFieldPath string `yaml:"ticket_field_path,omitempty" json:"ticket_field_path,omitempty"` // Where to store ticket (default: "_claim_check")
 	ContentType     string `yaml:"content_type,omitempty" json:"content_type,omitempty"`           // MIME type hint
+	Desc            string `yaml:"desc,omitempty" json:"desc,omitempty"`                           // a note for people; dim does not read it
 }
 
 // ClaimResolveSpec defines a claim-resolve step (M3.2)
 type ClaimResolveSpec struct {
 	TicketFieldPath  string `yaml:"ticket_field_path,omitempty" json:"ticket_field_path,omitempty"`   // Where ticket is (default: "_claim_check")
 	PayloadFieldPath string `yaml:"payload_field_path,omitempty" json:"payload_field_path,omitempty"` // Where to restore payload (default: "body")
+	Desc             string `yaml:"desc,omitempty" json:"desc,omitempty"`                             // a note for people; dim does not read it
 }
 
 // FilterSpec defines a filter step (boolean predicate)
 type FilterSpec struct {
 	Expr string `yaml:"expr" json:"expr"`
+	Desc string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // TranslateSpec defines a translate step (JSONata transformation)
 type TranslateSpec struct {
 	Expr string `yaml:"expr" json:"expr"`
+	Desc string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // RouteStepSpec defines a content-based router step
@@ -163,6 +171,7 @@ type RouteStepSpec struct {
 	Expr    string               `yaml:"expr" json:"expr"` // evaluates to route name
 	Cases   map[string]RouteCase `yaml:"cases,omitempty" json:"cases,omitempty"`
 	Default string               `yaml:"default,omitempty" json:"default,omitempty"` // default route
+	Desc    string               `yaml:"desc,omitempty" json:"desc,omitempty"`       // a note for people; dim does not read it
 }
 
 // RouteCase represents a single case in a router
@@ -172,12 +181,14 @@ type RouteCase struct {
 
 // WiretapSpec defines a wiretap step (duplicate to secondary sink)
 type WiretapSpec struct {
-	Sink string `yaml:"sink" json:"sink"` // sink to duplicate to
+	Sink string `yaml:"sink" json:"sink"`                     // sink to duplicate to
+	Desc string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // IdempotentSpec defines an idempotent deduplication step
 type IdempotentSpec struct {
-	KeyExpr string `yaml:"key_expr" json:"key_expr"` // JSONata to extract dedup key
+	KeyExpr string `yaml:"key_expr" json:"key_expr"`             // JSONata to extract dedup key
+	Desc    string `yaml:"desc,omitempty" json:"desc,omitempty"` // a note for people; dim does not read it
 }
 
 // AuthorizeSpec defines an authorization step
@@ -186,13 +197,14 @@ type AuthorizeSpec struct {
 	RequireRoles []string   `yaml:"require_roles,omitempty" json:"require_roles,omitempty"` // for RBAC mode
 	Expr         string     `yaml:"expr,omitempty" json:"expr,omitempty"`                   // for ABAC mode
 	PDP          *PDPConfig `yaml:"pdp,omitempty" json:"pdp,omitempty"`                     // for PBAC mode (M1.2)
+	Desc         string     `yaml:"desc,omitempty" json:"desc,omitempty"`                   // a note for people; dim does not read it
 }
 
 // PDPConfig defines the Policy Decision Point configuration for PBAC mode (M1.2)
 type PDPConfig struct {
 	Endpoint string                 `yaml:"endpoint" json:"endpoint"`                   // PDP service endpoint (e.g., http://localhost:8181)
 	Timeout  int                    `yaml:"timeout,omitempty" json:"timeout,omitempty"` // timeout in milliseconds (default: 5000)
-	Extra    map[string]interface{} `yaml:",inline" json:"-"`                           // extensibility for custom PDP implementations
+	Extra    map[string]interface{} `yaml:",inline" json:"extra,omitempty"`             // extensibility for custom PDP implementations
 }
 
 // RegistryRefSpec defines a reference to a schema in a registry (R18.3)
@@ -218,7 +230,7 @@ type ContractSpec struct {
 	Registry        *RegistryRefSpec       `yaml:"registry" json:"registry,omitempty"`       // registry-backed contract reference (R18.3)
 	ContractVersion string                 `yaml:"contract_version" json:"contract_version"` // resolved version tag (R18.3): "sha256:..." for inline, "apicurio:group:subject:version" for registry
 	Strict          bool                   `yaml:"strict,omitempty" json:"strict,omitempty"` // fail pipeline on violation? (default: false)
-	Extra           map[string]interface{} `yaml:",inline" json:"-"`                         // extensibility
+	Extra           map[string]interface{} `yaml:",inline" json:"extra,omitempty"`           // extensibility
 }
 
 // ObservabilityConfig defines observability settings for metrics and tracing

@@ -22,7 +22,7 @@ type Pipeline struct {
 	Sources []SourceAdapter
 	Sinks   []SinkAdapter
 
-	// openLineage exports route runs; nil when no route exports.
+	// openLineage exports the runs of the routes that ask for it.
 	openLineage *openLineageRouter
 
 	// keeper keeps records and lineage; nil when the build has neither store.
@@ -55,29 +55,16 @@ func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteS
 	if p.Router.Generation(name) != nil {
 		return nil, fmt.Errorf("route %q is already running", name)
 	}
+	if err := p.checkConnected(spec); err != nil {
+		return nil, err
+	}
 	source := ""
 	if spec.From != "" && p.Router.HasSource(spec.From) {
 		source = spec.From
 	}
-	if p.sourcesDefined && source == "" {
-		return nil, fmt.Errorf("reads from source %q, which is not running: a source added to the config needs a restart", spec.From)
-	}
 	var errCh *engine.Channel
 	if spec.ErrorPath != nil {
-		ch, ok := p.errorChs[spec.ErrorPath.Target]
-		if !ok {
-			return nil, fmt.Errorf("error_path targets sink %q, which is not running: a sink added to the config needs a restart", spec.ErrorPath.Target)
-		}
-		errCh = ch
-	}
-	// A route delivers to the sinks it names, or to output. Both must be running now.
-	if len(spec.Sinks) == 0 && !p.outputBuilt {
-		return nil, fmt.Errorf("delivers to sink %q, which is not running: a sink added to the config needs a restart", outputSinkName)
-	}
-	for _, s := range spec.Sinks {
-		if _, ok := p.sinkChs[s]; !ok {
-			return nil, fmt.Errorf("sends to sink %q, which is not running: a sink added to the config needs a restart", s)
-		}
+		errCh = p.errorChs[spec.ErrorPath.Target]
 	}
 	out := routeOutput(p.lifetime, spec, p.outputCh, p.sinkChs)
 	gm, err := newRouteGeneration(ctx, name, spec, out, errCh, p.tracing, p.tenants, p.functions)
@@ -95,6 +82,47 @@ func (p *Pipeline) AddRoute(ctx context.Context, name string, spec config.RouteS
 	}
 	p.openLineage.configure(name, spec)
 	return gm.GetActiveGeneration().Executor, nil
+}
+
+// checkConnected refuses a route that names a source or a sink that is not running.
+func (p *Pipeline) checkConnected(spec config.RouteSpec) error {
+	if p.sourcesDefined && !(spec.From != "" && p.Router.HasSource(spec.From)) {
+		return fmt.Errorf("reads from source %q, which is not running: a source added to the config needs a restart", spec.From)
+	}
+	if spec.ErrorPath != nil {
+		if _, ok := p.errorChs[spec.ErrorPath.Target]; !ok {
+			return fmt.Errorf("error_path targets sink %q, which is not running: a sink added to the config needs a restart", spec.ErrorPath.Target)
+		}
+	}
+	// A route delivers to the sinks it names, or to output.
+	if len(spec.Sinks) == 0 && !p.sinkRuns(outputSinkName) {
+		return fmt.Errorf("delivers to sink %q, which is not running: a sink added to the config needs a restart", outputSinkName)
+	}
+	for _, s := range spec.Sinks {
+		if !p.sinkRuns(s) {
+			return fmt.Errorf("sends to sink %q, which is not running: a sink added to the config needs a restart", s)
+		}
+	}
+	return nil
+}
+
+// sinkRuns reports whether a sink that routes deliver to is running. The channel of the output sink is there
+// even when nothing reads it.
+func (p *Pipeline) sinkRuns(name string) bool {
+	return p.sinkChs[name] != nil && (name != outputSinkName || p.outputBuilt)
+}
+
+// CheckRoute refuses a route that this pipeline could not run as it is written. The management API asks
+// before it stores one. Unlike AddRoute it also wants the sink of on_export_failure: a stored route without
+// one runs, and logs each event that it cannot deliver.
+func (p *Pipeline) CheckRoute(spec config.RouteSpec) error {
+	if err := p.checkConnected(spec); err != nil {
+		return err
+	}
+	if ol := spec.OpenLineage; ol != nil && ol.Enabled && ol.OnExportFailure != "" && !p.sinkRuns(ol.OnExportFailure) {
+		return fmt.Errorf("openlineage on_export_failure names sink %q, which is not running: a sink added to the config needs a restart", ol.OnExportFailure)
+	}
+	return nil
 }
 
 // RemoveRoute stops a route receiving messages and returns its generation manager, for the caller to

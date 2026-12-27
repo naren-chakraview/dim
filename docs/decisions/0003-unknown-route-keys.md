@@ -120,7 +120,8 @@ the implementation, and each is listed so it can be changed:
   the route delivered to `output`. A config that relied on that silent behaviour changes. The
   `cluster` example's `sinks: [output]` already matches the default, so its behaviour is unchanged.
 - The route version hash includes `sinks` only when it is set. A route without `sinks` keeps the version
-  it had, so lineage does not change for existing routes.
+  it had, so lineage does not change for existing routes. (Superseded by
+  [0009](0009-route-version-covers-every-setting.md): the hash covers every setting, and all hashes changed once.)
 - The management API's route write response gains a `warnings` list, always present.
 
 ## Open questions

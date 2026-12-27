@@ -95,3 +95,28 @@ func TestDisableMissingRouteIsNotFound(t *testing.T) {
 		t.Fatalf("get err = %v, want ErrNotFound", err)
 	}
 }
+
+// Issue #244. A route stored by a dim whose hash left settings out: a write that takes such a setting away
+// gives the definition whose old hash is the stored one. It must still be stored.
+func TestARouteStoredUnderAnOldHashTakesAnyWrite(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	without := config.RouteSpec{From: "in", ErrorPath: &config.ErrorPathSpec{Target: "errors"},
+		Steps: []config.StepSpec{{Filter: &config.FilterSpec{Expr: "true"}}}}
+	const oldHash = "c6072d7b57b61b268af25a6a745a359999cf1c75f4195063c871dbb401c47dc5" // of both, before #244
+	with := without
+	with.Domain = "acme"
+	if _, err := s.PutRoute(ctx, "old", with); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE routes SET version_hash = $1 WHERE name = 'old'`, oldHash); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := s.PutRoute(ctx, "old", without); err != nil || r.Version != 2 || r.Definition.Domain != "" {
+		t.Fatalf("version %d, domain %q, err %v: the write was dropped", r.Version, r.Definition.Domain, err)
+	}
+	// One new version, not one per write.
+	if r, err := s.PutRoute(ctx, "old", without); err != nil || r.Version != 2 {
+		t.Fatalf("the same write again: version %d, err %v", r.Version, err)
+	}
+}

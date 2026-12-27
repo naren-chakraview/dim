@@ -51,4 +51,22 @@ func TestTakeoverRefusesAChangeOfSinks(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "sinks changed: requires restart") {
 		t.Fatalf("takeover with changed sinks: err = %v, want the restart refusal", err)
 	}
+
+	// A write through the management API is refused for the same change, and not stored. One that is
+	// accepted is stored before a poll can change the running routes.
+	stored := false
+	store := func() error {
+		stored = true
+		if state.mu.TryLock() {
+			state.mu.Unlock()
+			t.Error("a poll can run between the check of a write and its storing")
+		}
+		return nil
+	}
+	if _, err := state.checkWrite("r1", spec, store); err == nil || stored {
+		t.Errorf("a write with changed sinks: err = %v, stored = %v", err, stored)
+	}
+	if _, err := state.checkWrite("r1", cfg.Routes["r1"], store); err != nil || !stored {
+		t.Errorf("a write that the route can take: err = %v, stored = %v", err, stored)
+	}
 }
