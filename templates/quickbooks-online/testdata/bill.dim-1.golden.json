@@ -24,9 +24,21 @@
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 57500,
-      "account": null,
-      "class": null,
-      "location": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "15",
+        "name": "Office Expenses"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     },
     {
@@ -34,9 +46,21 @@
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 22500,
-      "account": null,
-      "class": null,
-      "location": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "7",
+        "name": "Advertising"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000003",
+        "name": "class-2"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     }
   ],

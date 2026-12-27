@@ -1,0 +1,14 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "15"
+  },
+  "name": "Office Expenses",
+  "full_name": "Office Expenses",
+  "number": "6100",
+  "active": true,
+  "currency": "USD",
+  "parent": null,
+  "source_type": "Expense",
+  "source_subtype": "OfficeGeneralAdministrativeExpenses"
+}

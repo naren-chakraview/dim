@@ -1,0 +1,17 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "60"
+  },
+  "name": "Installation",
+  "full_name": "Job Expenses:Cost of Labor:Installation",
+  "number": null,
+  "active": true,
+  "currency": "USD",
+  "parent": {
+    "system": "quickbooks-online",
+    "id": "59"
+  },
+  "source_type": "Expense",
+  "source_subtype": "OtherMiscellaneousServiceCost"
+}

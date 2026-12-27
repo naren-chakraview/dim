@@ -3,10 +3,11 @@
 Goldens are the expected canonical output, written by hand from each input's values. They are not
 copied from the mapping's output, so a mapping that drifts from the intended result fails.
 
-## Payables (M11.1): sandbox captures
+## Payables (M11.1) and accounts (M11.2): sandbox captures
 
-`bill.*`, `vendor_credit.*`, `vendor.*` and `bill_payment.*` inputs are single records from query
-responses of a QuickBooks Online sandbox company, captured 2026-12-25. Only the records the tests need are here.
+`bill.*`, `vendor_credit.*`, `vendor.*`, `bill_payment.*` and `account.*` inputs are single records from
+query responses of a QuickBooks Online sandbox company, captured 2026-12-25 (accounts 2026-12-26, with
+inactive ones). Only the records the tests need are here.
 
 | Input | What it shows |
 | --- | --- |
@@ -15,24 +16,32 @@ responses of a QuickBooks Online sandbox company, captured 2026-12-25. Only the 
 | `bill.dim-3` | A linked purchase order: an item line from the order and an account line |
 | `bill.dim-4` | No `DocNumber` (the sandbox memo, `PrivateNote`, says DIM-4) |
 | `bill.dim-6`, `bill.dim-7` | Paid, by one payment |
+| `bill.sub-account` | One of the sandbox's own sample bills (id 108): no location, no class, and a line posted to a sub-account, which it names by the full path |
+| `bill.items-only` | Another (id 126): no location, and two item lines with no class |
 | `vendor_credit.dim-5` | A vendor credit, none of it used |
 | `bill_payment.two-bills` | 135.00 by credit card, for DIM-6 (55.00) and DIM-7 (80.00) |
 | `bill_payment.credit-card` | 145.00 by credit card, for DIM-2 |
 | `bill_payment.check` | 250.00 by check. Not a payment of a DIM- bill: the only check payment of one also uses a credit, so this is one of the sandbox's own sample payments. The bill and vendor it names are not here |
 | `bill_payment.vendor-credit` | 150.00 of DIM-3 settled with 50.00 of credit DIM-5 and 100.00 by check. Captured after `bill.dim-3` and `vendor_credit.dim-5`, so their balances do not show it |
 | `vendor.computers-by-jenni`, `vendor.bobs-burger-joint` | The two vendors of the DIM- bills, one with contact details and one without |
+| `account.office-expenses` | Id 15, the only captured account with a number. `bill.dim-1` and `bill.dim-3` post to it |
+| `account.accounting` | Id 69, a sub-account with no number. `bill.sub-account` posts to it |
+| `account.installation-income`, `account.installation-expense` | Ids 52 and 60, both named "Installation", each two levels below its top parent |
+| `account.prepaid-expenses-inactive`, `account.repair-maintenance-inactive` | Ids 3 and 18, inactive, with the " (deleted)" that QuickBooks adds to their names |
+
+Balances are removed from the accounts (`CurrentBalance`, `CurrentBalanceWithSubAccounts`).
 
 Replaced, and nothing else:
 
 - every `MetaData.LastModifiedByRef.value`, with `0000000000000000`;
 - every `V4IDPseudonym`, with zeros;
 - contact details, with made-up ones: the contact person's name (`GivenName`, `FamilyName`, and the
-  same name in `VendorAddr`), the street, city and postal code in `VendorAddr` and `BillAddr`, the phone,
+  same name in `VendorAddr`), the street, city and postal code in `VendorAddr` and `BillAddr`, their `Lat` and `Long` (with zeros), the phone,
   mobile and fax numbers, and the email address.
 
 Company names, ids, amounts, dates and account names are as captured. No capture has a `TxnTaxDetail`, a
-currency other than USD, or an inactive vendor; `internal/templates/payables_test.go` derives those by
-changing one thing in a captured record.
+currency other than USD, an inactive vendor, or an account with no `AccountSubType`;
+`internal/templates/payables_test.go` and `accounts_test.go` derive those by changing a captured record.
 
 ## Invoice, payment and customer (M7.4): synthetic
 

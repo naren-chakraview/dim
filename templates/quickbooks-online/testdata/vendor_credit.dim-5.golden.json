@@ -24,9 +24,17 @@
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 5000,
-      "account": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "10",
+        "name": "Dues & Subscriptions"
+      },
       "class": null,
-      "location": null,
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     }
   ],

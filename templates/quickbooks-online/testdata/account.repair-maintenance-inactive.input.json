@@ -1,0 +1,21 @@
+{
+  "Name": "Repair & Maintenance (deleted)",
+  "SubAccount": false,
+  "FullyQualifiedName": "Repair & Maintenance (deleted)",
+  "Active": false,
+  "Classification": "Expense",
+  "AccountType": "Expense",
+  "AccountSubType": "RepairMaintenance",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "18",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-11-21T14:42:07-08:00",
+    "LastUpdatedTime": "2026-11-26T10:29:44-08:00"
+  }
+}

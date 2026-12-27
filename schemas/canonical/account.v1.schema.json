@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/account.v1.schema.json",
+  "title": "Account",
+  "description": "Standard entry in a chart of accounts, version 1. Match accounts by source.id, not by name: names repeat, and apps change them. Balances are not part of it.",
+  "type": "object",
+  "required": [
+    "source",
+    "name",
+    "full_name",
+    "number",
+    "active",
+    "currency",
+    "parent",
+    "source_type",
+    "source_subtype"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "name": {
+      "description": "The account's own name, as the app sends it. QuickBooks adds \" (deleted)\" when an account is made inactive; active is what says so.",
+      "type": "string",
+      "minLength": 1
+    },
+    "full_name": {
+      "description": "The account's path from its top parent, as the app sends it, such as \"Job Expenses:Permits\". The same as name for an account with no parent.",
+      "type": "string",
+      "minLength": 1
+    },
+    "number": {
+      "description": "The account number people use. Null when the account has none; never the app's own id, which is source.id.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "active": {
+      "description": "False when the app has the account marked inactive.",
+      "type": "boolean"
+    },
+    "currency": {
+      "description": "ISO 4217 currency code. Null when the app gives none.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "parent": {
+      "description": "The account directly above this one. Null for an account with no parent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/source"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_type": {
+      "description": "The app's own type for the account, copied as it is, such as QuickBooks AccountType. Not a common list.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source_subtype": {
+      "description": "The app's own finer type, copied as it is, such as QuickBooks AccountSubType. Null when the app gives none.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

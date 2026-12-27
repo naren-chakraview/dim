@@ -1,0 +1,24 @@
+{
+  "Name": "Installation",
+  "SubAccount": true,
+  "ParentRef": {
+    "value": "59"
+  },
+  "FullyQualifiedName": "Job Expenses:Cost of Labor:Installation",
+  "Active": true,
+  "Classification": "Expense",
+  "AccountType": "Expense",
+  "AccountSubType": "OtherMiscellaneousServiceCost",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "60",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:19:07-08:00",
+    "LastUpdatedTime": "2026-11-26T10:19:07-08:00"
+  }
+}

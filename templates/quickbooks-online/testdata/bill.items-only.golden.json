@@ -1,0 +1,56 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "126"
+  },
+  "type": "invoice",
+  "number": null,
+  "status": "open",
+  "issue_date": "2026-11-29",
+  "due_date": "2026-11-29",
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "vendor": {
+    "system": "quickbooks-online",
+    "id": "46",
+    "name": "Norton Lumber and Building Materials"
+  },
+  "lines": [
+    {
+      "description": "Fountain Pump",
+      "quantity": 8,
+      "unit_amount_minor": 1000,
+      "amount_minor": 8000,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "11",
+        "name": "Pump"
+      }
+    },
+    {
+      "description": "Rock Fountain",
+      "quantity": 1,
+      "unit_amount_minor": 12500,
+      "amount_minor": 12500,
+      "account": null,
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "5",
+        "name": "Rock Fountain"
+      }
+    }
+  ],
+  "subtotal_minor": 20500,
+  "tax_minor": 0,
+  "total_minor": 20500,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 20500
+}

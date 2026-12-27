@@ -29,18 +29,42 @@
       "unit_amount_minor": 40000,
       "amount_minor": 40000,
       "account": null,
-      "class": null,
-      "location": null,
-      "item": null
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
+      "item": {
+        "system": "quickbooks-online",
+        "id": "19",
+        "name": "Computer repair"
+      }
     },
     {
       "description": null,
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 30000,
-      "account": null,
-      "class": null,
-      "location": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "15",
+        "name": "Office Expenses"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     }
   ],

@@ -24,9 +24,21 @@
       "quantity": null,
       "unit_amount_minor": null,
       "amount_minor": 8000,
-      "account": null,
-      "class": null,
-      "location": null,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "23",
+        "name": "Travel Meals"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000003",
+        "name": "class-2"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
       "item": null
     }
   ],
