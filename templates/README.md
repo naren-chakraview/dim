@@ -29,7 +29,7 @@ The tests are in `internal/templates/templates_test.go`, `payables_test.go`, `it
 | Vendor | Resources |
 | --- | --- |
 | QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment, item |
-| Xero | invoice, payment, customer (Xero Contact) |
+| Xero | invoice (customer invoices only), payment (payments of customer invoices only), customer (Xero Contact) |
 | Stripe | invoice, payment (charge) |
 
 Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`, `item`.
