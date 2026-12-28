@@ -306,6 +306,7 @@ func TestEverySettingIsAppliedOrRefusedThroughTheAPI(t *testing.T) {
 // refused in the log.
 func TestAWriteTheInstanceCannotRunIsRefused(t *testing.T) {
 	in := newInstance(t, "20ms")
+	out := captureLog(t)
 	in.writeFile(in.twoSources())
 	in.start()
 	plain := func(change func(r doc)) doc {
@@ -332,13 +333,19 @@ func TestAWriteTheInstanceCannotRunIsRefused(t *testing.T) {
 	}
 
 	// The way to change what a running route cannot take: stop it first.
-	if a := in.tryPut("new", plain(func(doc) {})); a.code != 200 {
-		t.Fatal(a.Error)
+	first := in.tryPut("new", plain(func(doc) {}))
+	if first.code != 200 {
+		t.Fatal(first.Error)
 	}
 	moved := plain(func(r doc) {
 		r["from"], r["domain"], r["sinks"], r["error_path"] = "other", "acme", []string{"errors"}, doc{"target": "output"}
 	})
-	waitFor(t, 10*time.Second, "the route to run", func() bool { return strings.Contains(in.tryPut("new", moved).Error, "disable the route") })
+	// Wait for the log, not for the refusal: until the route runs, a write that moves it is accepted, and the
+	// route would then start as moved.
+	waitFor(t, 10*time.Second, "the route to run", out.has(fmt.Sprintf(`route "new" started (version %s)`, truncateVersion(first.Hash))))
+	if a := in.tryPut("new", moved); a.code != 422 || !strings.Contains(a.Error, "disable the route") {
+		t.Fatalf("moving a running route: %d %q, want a refusal that says to disable it", a.code, a.Error)
+	}
 	if code, b := in.request("POST", "/v1/routes/new/disable", nil); code != 200 {
 		t.Fatalf("disable: %d %s", code, b)
 	}
