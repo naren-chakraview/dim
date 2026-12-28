@@ -1,0 +1,23 @@
+{
+  "Name": "Design",
+  "Description": "Custom Design",
+  "Active": true,
+  "FullyQualifiedName": "Design",
+  "Taxable": false,
+  "UnitPrice": 75,
+  "Type": "Service",
+  "IncomeAccountRef": {
+    "value": "82",
+    "name": "Design income"
+  },
+  "PurchaseCost": 0,
+  "TrackQtyOnHand": false,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "4",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:41:38-08:00",
+    "LastUpdatedTime": "2026-11-26T10:41:38-08:00"
+  }
+}

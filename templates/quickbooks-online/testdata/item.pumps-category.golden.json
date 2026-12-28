@@ -1,0 +1,14 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "22"
+  },
+  "name": "pumps",
+  "full_name": "pumps",
+  "active": true,
+  "parent": null,
+  "source_type": "Category",
+  "expense_account": null,
+  "income_account": null,
+  "asset_account": null
+}

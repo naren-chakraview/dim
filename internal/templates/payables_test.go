@@ -458,8 +458,8 @@ func TestPayablesPassTheRouteContractStep(t *testing.T) {
 	}
 }
 
-// TestPayablesSources pins what each template reads. QuickBooks leaves inactive vendors and
-// accounts out of a query that does not ask for them, so without the filter one made inactive would
+// TestPayablesSources pins what each template reads. QuickBooks leaves inactive vendors,
+// accounts and items out of a query that does not ask for them, so without the filter one made inactive would
 // stay active.
 func TestPayablesSources(t *testing.T) {
 	want := map[string][2]string{
@@ -468,6 +468,7 @@ func TestPayablesSources(t *testing.T) {
 		"vendor":        {"QueryResponse.Vendor", "select%20*%20from%20Vendor%20where%20Active%20in%20(true,false)"},
 		"bill_payment":  {"QueryResponse.BillPayment", "select%20*%20from%20BillPayment"},
 		"account":       {"QueryResponse.Account", "select%20*%20from%20Account%20where%20Active%20in%20(true,false)"},
+		"item":          {"QueryResponse.Item", "select%20*%20from%20Item%20where%20Active%20in%20(true,false)"},
 	}
 	for resource, w := range want {
 		src := loadTemplate(t, "quickbooks-online/"+resource).Source
@@ -500,6 +501,8 @@ func contractRecord(t *testing.T, canonical string) object {
 		m := readObject(t, "account.accounting.golden.json")
 		m["number"] = "6110"
 		return m
+	case "item.v1":
+		return readObject(t, "item.pump.golden.json")
 	default:
 		m := readObject(t, "bill_payment.two-bills.golden.json")
 		credit := object{"system": "quickbooks-online", "id": "154"}
@@ -576,6 +579,24 @@ var contractRules = map[string]struct {
 			"source_type", "source_subtype"},
 		booleans: []string{"active"},
 		nullable: []string{"number", "currency", "parent", "source_subtype"},
+	},
+	"item.v1": {
+		objects: map[string][]string{
+			"": {"source", "name", "full_name", "active", "parent", "source_type",
+				"expense_account", "income_account", "asset_account"},
+			"source":          {"system", "id"},
+			"parent":          {"system", "id"},
+			"expense_account": {"system", "id", "name"},
+			"income_account":  {"system", "id", "name"},
+			"asset_account":   {"system", "id", "name"},
+		},
+		strings: []string{"source.system", "source.id", "name", "full_name", "parent.system", "parent.id", "source_type",
+			"expense_account.system", "expense_account.id", "expense_account.name",
+			"income_account.system", "income_account.id", "income_account.name",
+			"asset_account.system", "asset_account.id", "asset_account.name"},
+		booleans: []string{"active"},
+		nullable: []string{"parent", "expense_account", "income_account", "asset_account",
+			"expense_account.name", "income_account.name", "asset_account.name"},
 	},
 	"bill_payment.v1": {
 		objects: map[string][]string{
@@ -677,7 +698,7 @@ func TestPayablesContracts(t *testing.T) {
 				}
 				put(false, p, "bogus")
 			}
-			if canonical != "vendor.v1" {
+			if _, ok := contractRecord(t, canonical)["currency"]; ok {
 				for _, bad := range []interface{}{"usd", "USDX", "US", 840} {
 					put(false, "currency", bad)
 				}

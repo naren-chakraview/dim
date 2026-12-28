@@ -1,0 +1,18 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "4"
+  },
+  "name": "Design",
+  "full_name": "Design",
+  "active": true,
+  "parent": null,
+  "source_type": "Service",
+  "expense_account": null,
+  "income_account": {
+    "system": "quickbooks-online",
+    "id": "82",
+    "name": "Design income"
+  },
+  "asset_account": null
+}

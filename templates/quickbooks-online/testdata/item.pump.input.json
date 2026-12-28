@@ -1,0 +1,44 @@
+{
+  "Name": "Pump",
+  "Description": "Fountain Pump",
+  "Active": true,
+  "SubItem": true,
+  "ParentRef": {
+    "value": "22",
+    "name": "pumps"
+  },
+  "Level": 1,
+  "FullyQualifiedName": "pumps:Pump",
+  "Taxable": true,
+  "UnitPrice": 15,
+  "Type": "Inventory",
+  "IncomeAccountRef": {
+    "value": "79",
+    "name": "Sales of Product Income"
+  },
+  "PurchaseDesc": "Fountain Pump",
+  "PurchaseCost": 10,
+  "ExpenseAccountRef": {
+    "value": "80",
+    "name": "Cost of Goods Sold"
+  },
+  "AssetAccountRef": {
+    "value": "81",
+    "name": "Inventory Asset"
+  },
+  "TrackQtyOnHand": true,
+  "QtyOnHand": 25,
+  "InvStartDate": "2026-11-29",
+  "TaxClassificationRef": {
+    "value": "EUC-09020802-V1-00120000",
+    "name": "General taxable retail products - use this if nothing else fits"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "11",
+  "SyncToken": "4",
+  "MetaData": {
+    "CreateTime": "2026-11-26T10:46:45-08:00",
+    "LastUpdatedTime": "2026-12-27T13:25:48-08:00"
+  }
+}

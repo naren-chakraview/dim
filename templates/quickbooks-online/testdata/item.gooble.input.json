@@ -1,0 +1,31 @@
+{
+  "Name": "gooble",
+  "Active": true,
+  "FullyQualifiedName": "gooble",
+  "Taxable": true,
+  "UnitPrice": 0,
+  "Type": "NonInventory",
+  "IncomeAccountRef": {
+    "value": "1",
+    "name": "Services"
+  },
+  "PurchaseDesc": "gooble",
+  "PurchaseCost": 45,
+  "ExpenseAccountRef": {
+    "value": "78",
+    "name": "Purchases"
+  },
+  "TrackQtyOnHand": false,
+  "TaxClassificationRef": {
+    "value": "EUC-09020802-V1-00120000",
+    "name": "General taxable retail products - use this if nothing else fits"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "20",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-27T13:23:46-08:00",
+    "LastUpdatedTime": "2026-12-27T13:23:46-08:00"
+  }
+}

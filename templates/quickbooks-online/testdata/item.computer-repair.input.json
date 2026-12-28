@@ -1,0 +1,31 @@
+{
+  "Name": "Computer repair",
+  "Active": true,
+  "FullyQualifiedName": "Computer repair",
+  "Taxable": false,
+  "UnitPrice": 0,
+  "Type": "Service",
+  "PurchaseDesc": "Service my computers",
+  "PurchaseCost": 400,
+  "ExpenseAccountRef": {
+    "value": "78",
+    "name": "Purchases"
+  },
+  "PrefVendorRef": {
+    "value": "35",
+    "name": "Computers by Jenni"
+  },
+  "TrackQtyOnHand": false,
+  "TaxClassificationRef": {
+    "value": "EUC-99990202-V1-00020000",
+    "name": "Service marked taxable by its seller where seller accepts full responsibility"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "19",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-25T20:38:59-08:00",
+    "LastUpdatedTime": "2026-12-25T20:38:59-08:00"
+  }
+}

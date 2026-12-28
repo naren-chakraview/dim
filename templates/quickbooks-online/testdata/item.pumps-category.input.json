@@ -1,0 +1,14 @@
+{
+  "Name": "pumps",
+  "Active": true,
+  "FullyQualifiedName": "pumps",
+  "Type": "Category",
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "22",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-12-27T13:25:45-08:00",
+    "LastUpdatedTime": "2026-12-27T13:25:48-08:00"
+  }
+}

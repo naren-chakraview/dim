@@ -1,0 +1,42 @@
+# QuickBooks Online template. Source config is an outline: realm_id is set per tenant when the
+# route is created, and QBO query paging (STARTPOSITION/MAXRESULTS) is not one of the REST source's
+# pagination modes, so this template is not runnable as a route until paging is added.
+# Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
+# The query asks for inactive items too: QuickBooks leaves them out otherwise, and an item made
+# inactive would stay active here. QuickBooks adds " (deleted)" to an inactive item's names. They are
+# copied as sent, and only Active says whether the item is in use. Match items by id, never by name.
+# QuickBooks returns categories as items. They are kept, with Type "Category" and no accounts, so that a
+# sub-item's parent can be found. A category can't be bought, so leave them out of a list of items.
+# Type is copied as it is; what it means is the harness's to say. Prices, costs and quantities are left
+# out. A reference that is there but has no id fails the contract.
+template: 1
+vendor: quickbooks-online
+resource: item
+canonical: item.v1
+source:
+  type: rest
+  url: https://quickbooks.api.intuit.com/v3/company/{realm_id}/query?query=select%20*%20from%20Item%20where%20Active%20in%20(true,false)
+  records_path: QueryResponse.Item
+  id_field: Id
+  modified_field: MetaData.LastUpdatedTime
+auth:
+  broker:
+    connection: quickbooks-online
+    credential: "${SECRET:dim-instance-credential}"
+mapping: |
+  (
+  $reference := function($ref) {
+    $exists($ref) ? {"system": "quickbooks-online", "id": $ref.value, "name": $ref.name ? $ref.name : null} : null
+  };
+  body.{
+    "source": {"system": "quickbooks-online", "id": Id},
+    "name": Name,
+    "full_name": FullyQualifiedName,
+    "active": Active,
+    "parent": $exists(ParentRef) ? {"system": "quickbooks-online", "id": ParentRef.value} : null,
+    "source_type": Type,
+    "expense_account": $reference(ExpenseAccountRef),
+    "income_account": $reference(IncomeAccountRef),
+    "asset_account": $reference(AssetAccountRef)
+  }
+  )

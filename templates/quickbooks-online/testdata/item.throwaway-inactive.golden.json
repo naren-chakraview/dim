@@ -1,0 +1,26 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "21"
+  },
+  "name": "throwaway (deleted)",
+  "full_name": "throwaway (deleted)",
+  "active": false,
+  "parent": null,
+  "source_type": "Inventory",
+  "expense_account": {
+    "system": "quickbooks-online",
+    "id": "80",
+    "name": "Cost of Goods Sold"
+  },
+  "income_account": {
+    "system": "quickbooks-online",
+    "id": "79",
+    "name": "Sales of Product Income"
+  },
+  "asset_account": {
+    "system": "quickbooks-online",
+    "id": "81",
+    "name": "Inventory Asset"
+  }
+}

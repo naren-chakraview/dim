@@ -3,11 +3,11 @@
 Goldens are the expected canonical output, written by hand from each input's values. They are not
 copied from the mapping's output, so a mapping that drifts from the intended result fails.
 
-## Payables (M11.1) and accounts (M11.2): sandbox captures
+## Payables (M11.1), accounts (M11.2) and items (M11.6): sandbox captures
 
-`bill.*`, `vendor_credit.*`, `vendor.*`, `bill_payment.*` and `account.*` inputs are single records from
-query responses of a QuickBooks Online sandbox company, captured 2026-12-25 (accounts 2026-12-26, with
-inactive ones). Only the records the tests need are here.
+`bill.*`, `vendor_credit.*`, `vendor.*`, `bill_payment.*`, `account.*` and `item.*` inputs are single
+records from query responses of a QuickBooks Online sandbox company, captured 2026-12-25 (accounts
+2026-12-26 and items 2026-12-27, both with inactive ones). Only the records the tests need are here.
 
 | Input | What it shows |
 | --- | --- |
@@ -28,10 +28,20 @@ inactive ones). Only the records the tests need are here.
 | `account.accounting` | Id 69, a sub-account with no number. `bill.sub-account` posts to it |
 | `account.installation-income`, `account.installation-expense` | Ids 52 and 60, both named "Installation", each two levels below its top parent |
 | `account.prepaid-expenses-inactive`, `account.repair-maintenance-inactive` | Ids 3 and 18, inactive, with the " (deleted)" that QuickBooks adds to their names |
+| `item.capture` | The whole query response, all 22 items, so that a test can look for every parent. The `item.*` inputs below are records from it |
+| `item.rock-fountain` | Id 5, a stock item with all three accounts. `bill.items-only` buys it |
+| `item.computer-repair` | Id 19, a service with an expense account and no income account. `bill.dim-3` buys it |
+| `item.design` | Id 4, a service with no expense account |
+| `item.gooble` | Id 20, a non-stock item |
+| `item.throwaway-inactive` | Id 21, inactive, with the " (deleted)" that QuickBooks adds to its names |
+| `item.pump` | Id 11, a stock item under the category "pumps". `bill.items-only` buys it, and was captured before the move, so it says "Pump" |
+| `item.pumps-category` | Id 22, a category, which QuickBooks returns as an item. It has no accounts |
 
 Balances are removed from the accounts (`CurrentBalance`, `CurrentBalanceWithSubAccounts`).
 
-Replaced, and nothing else:
+Nothing in the items is replaced: they hold no contact details, user ids, company id or tokens.
+
+Replaced in the other captures, and nothing else:
 
 - every `MetaData.LastModifiedByRef.value`, with `0000000000000000`;
 - every `V4IDPseudonym`, with zeros;

@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/item.v1.schema.json",
+  "title": "Item",
+  "description": "Standard product or service a business buys or sells, version 1. Match items by source.id, never by name: names change when an item is moved or made inactive. QuickBooks categories are kept as items, with source_type \"Category\" and no accounts, so that a parent can be found. A category can't be bought, so leave them out of a list of items. Prices, costs and quantities are not part of it.",
+  "type": "object",
+  "required": [
+    "source",
+    "name",
+    "full_name",
+    "active",
+    "parent",
+    "source_type",
+    "expense_account",
+    "income_account",
+    "asset_account"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "name": {
+      "description": "The item's own name, as the app sends it. QuickBooks adds \" (deleted)\" when an item is made inactive; active is what says so.",
+      "type": "string",
+      "minLength": 1
+    },
+    "full_name": {
+      "description": "The item's path from its top parent, as the app sends it, such as \"pumps:Pump\". The same as name for an item with no parent.",
+      "type": "string",
+      "minLength": 1
+    },
+    "active": {
+      "description": "False when the app has the item marked inactive.",
+      "type": "boolean"
+    },
+    "parent": {
+      "description": "The item directly above this one, which in QuickBooks can be a category. Null for an item with no parent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/source"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_type": {
+      "description": "The app's own type for the item, copied as it is, such as QuickBooks Type. Not a common list.",
+      "type": "string",
+      "minLength": 1
+    },
+    "expense_account": {
+      "description": "The account the item's cost is posted to. For a stock item that is when it is sold, not when it is bought. Null when the app gives none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "income_account": {
+      "description": "The account the item's sales are posted to. Null when the app gives none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "asset_account": {
+      "description": "The account a stock item's value is held in, which is where buying it is posted. Null when the app gives none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "A record in an app: the system, that system's id for it, and its name as the app sends it. The name is null when the app gives only the id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

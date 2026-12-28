@@ -440,20 +440,50 @@ The fixes are in 841ed17. 24 more changes were switched off one at a time, and a
 `active`, `parent`, the app's own item type copied verbatim (`source_type`), and its expense, income and
 asset accounts as references, each null when QuickBooks sends none. Prices, costs and quantities are left
 out. A QuickBooks Online `Item` template, whose query asks for inactive items too. A bill line's `account`
-stays null for item lines: dim never fills it in.
+stays null for item lines: dim never fills it in. QuickBooks returns categories as items: they are kept,
+with `source_type` "Category" and all three accounts null. Names are copied as sent, including the
+"(deleted)" that QuickBooks adds to an inactive item's name.
 
 **Design note:** `item.v1` in `design/canonical-ap-records.md`, which says how a consumer works out a
-purchase's account.
+purchase's account, that a category can't be bought, and that items are matched by id, never by name.
 
 **Acceptance criteria:**
 - Golden tests cover a stock item, a service with an expense account, a service without one, a non-stock
-  item, an inactive item and a sub-item.
+  item, an inactive item, a sub-item and a category.
 - A test joins bill lines to items: Computer repair (19) gives Purchases (78), and Pump (11) and Rock
-  Fountain (5) give Inventory Asset (81).
+  Fountain (5) give Inventory Asset (81). Pump joins by id: the bill line calls it "Pump", and the item's
+  full name is now "pumps:Pump".
+- A test proves that every parent in the capture points to a kept item.
 
-**Before building:** `item.json`, the capture of 2026-12-26, has stock items and services with and without
-an expense account, but no non-stock item, no inactive item and no sub-item. Those three need a new
-capture that asks for inactive items.
+**Capture:** `item-2.json`, taken 2026-12-27 with inactive items included. It has a non-stock item (20), an
+inactive item (21), and a sub-item (11) whose parent is a category (22). The capture of 2026-12-26 had
+none of these.
+
+**Outcome.** Built 2026-12-27. Pull request #249 (branch `m11.6-items`, from master at 10d5f8f). Commits, in order: 4b22a22 (Plan changes and design), 728d4ea (schema, template, fixtures and tests), and then this Outcome. The ready gate at 728d4ea, with Postgres 16 and without `-milestone`: READY (2334 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `item.v1`, and the QuickBooks Online `item` template, which asks for inactive items too. The bill templates are unchanged, so an item line's `account` is still null.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers a stock item (5), a service with an expense account (19), a service without one (4), a non-stock item (20), an inactive item (21), a sub-item (11) and a category (22). In `items_test.go`:
+- `TestEveryCapturedParentIsAKeptItem` maps all 22 items of the capture and finds each parent among them. The capture has one: Pump's, the category "pumps".
+- `TestBillLinesJoinToItemsById` joins every item line of the committed bills to its item, and works out the account as the design note says: 19 gives Purchases (78), and 11 and 5 give Inventory Asset (81). The bill says "Pump", and the item's full name is "pumps:Pump".
+- `TestItemNamesAreCopiedAsSent`, `TestItemTypesPassThroughUnchanged`, `TestItemReferences` and `TestItemsMissingWhatTheyMustHaveAreRefused` cover what no capture shows.
+
+`TestPayablesContracts` covers the schema, `TestPayablesSources` the query, and `TestPayablesPassTheRouteContractStep` the translate and contract steps.
+
+*Switched off, one at a time:* 87 changes to the template and the schema. A test failed for 86. The other, an expense account filled in from the asset account, had no test; `TestItemReferences` now fails for it.
+
+*Changed from the plan, and why:*
+- **The three changes of 2026-12-27** in Plan changes: categories, names as sent, and the two joins.
+- **The whole capture is committed**, as `item.capture.json`, because a test of every parent needs every item. It holds no contact details, user ids, company id or tokens, so nothing in it is replaced.
+- **An account or parent with no id is refused**, by the rule of M11.2.
+- **No published sample for `Item`.** The sandbox capture covers it.
+- **No task checkboxes.** The section has no task list, and its acceptance criteria have no boxes, so nothing was ticked.
+
+*Known gaps:*
+- The capture has one level of parents, and no bundle (QuickBooks type "Group").
+- As in M11.1, the source block is an outline and would not load as a route: QuickBooks query paging is missing.
+
+*Left over:* none.
 
 ---
 
@@ -516,3 +546,6 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-27 | Added M11.7, Kept records can be trusted, before M11.6 and M11.3. Agreed by the owner. | Issue #242, found while verifying M11.4: a route added through the management API keeps no records, with no sign of it. The same review found that a route can keep records under a canonical name unchecked, and that a record missing a field is left out of a filtered total. |
 | 2026-12-28 | Outside any milestone, on its own branch and pull request (`live-test-waits`): two live daemon tests wait for what they read. Only tests change. Agreed by the owner. | Each failed once in CI on the pull request of M11.6, which changes nothing they use. `TestAWriteTheInstanceCannotRunIsRefused` wrote a changed route to find out whether the route ran yet, and a write that came too early was accepted and became the route. `TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange` read a message's record once the message was delivered, but the record is stored after that. |
 | 2026-12-27 | Issue #244, outside any milestone, on its own branch and pull request: the route version covers every setting, and a management API write takes effect or is refused with the reason. Every route gets one new version: a file route at the next start, a route written through the API at its next write. Decision 0009. Agreed by the owner. | Found while building M11.7: the version hash left settings out, so a write that changed only one of those was answered with success and dropped. |
+| 2026-12-27 | M11.6: the categories that QuickBooks returns as items are kept, with `source_type` "Category" and all three accounts null. The docs say that a category can't be bought, so a consumer listing items should leave them out. Agreed by the owner. | A sub-item's parent can be a category, as Pump's (11) is. Without the category, the parent could not be found. |
+| 2026-12-27 | M11.6: an item's `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive item's name. The docs say to match items by id, never by name. Agreed by the owner. | The same rule as for accounts (M11.2). Names change when an item is made inactive or moved under a parent. |
+| 2026-12-27 | M11.6: tests prove that every parent in the capture points to a kept item, and that Pump (11) still joins to its bill lines by id now that its full name is "pumps:Pump". Agreed by the owner. | The bill was captured before Pump was moved under a category, so its line still says "Pump". |

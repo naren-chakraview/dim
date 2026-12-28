@@ -1,0 +1,36 @@
+{
+  "Name": "throwaway (deleted)",
+  "Active": false,
+  "FullyQualifiedName": "throwaway (deleted)",
+  "Taxable": true,
+  "UnitPrice": 0,
+  "Type": "Inventory",
+  "IncomeAccountRef": {
+    "value": "79",
+    "name": "Sales of Product Income"
+  },
+  "PurchaseCost": 0,
+  "ExpenseAccountRef": {
+    "value": "80",
+    "name": "Cost of Goods Sold"
+  },
+  "AssetAccountRef": {
+    "value": "81",
+    "name": "Inventory Asset"
+  },
+  "TrackQtyOnHand": true,
+  "QtyOnHand": 0,
+  "InvStartDate": "2026-12-27",
+  "TaxClassificationRef": {
+    "value": "EUC-09020802-V1-00120000",
+    "name": "General taxable retail products - use this if nothing else fits"
+  },
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "21",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-12-27T13:24:28-08:00",
+    "LastUpdatedTime": "2026-12-27T13:24:47-08:00"
+  }
+}
