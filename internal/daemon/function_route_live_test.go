@@ -296,6 +296,8 @@ func TestFunctionRouteRunsThroughTheDaemonAndFollowsAPinChange(t *testing.T) {
 	})
 	onOld := 0
 	for _, n := range burst {
+		// A message's record is stored after the message reaches the sink.
+		waitFor(t, 10*time.Second, n+"'s record", func() bool { return recorded(n) })
 		switch recordHash(n) {
 		case v1:
 			onOld++
