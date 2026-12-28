@@ -43,12 +43,12 @@ mapping: |
       "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
     ] ? null : CurrencyCode,
     "customer": {"system": "xero", "id": Contact.ContactID, "name": Contact.Name},
-    "lines": $count(LineItems) ? LineItems.{
+    "lines": [LineItems.{
       "description": Description,
       "quantity": Quantity,
       "unit_amount_minor": $round(UnitAmount * 100),
       "amount_minor": $round(LineAmount * 100)
-    } : [],
+    }],
     "subtotal_minor": $round(SubTotal * 100),
     "tax_minor": $round(TotalTax * 100),
     "total_minor": $round(Total * 100),

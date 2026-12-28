@@ -7,6 +7,8 @@
 # fallback is the only "USD" in this file; replace it when the lookup exists.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
+# With no lines that are read here, the subtotal is 0 only if the total is. Otherwise the money is on lines
+# that are not read, so the subtotal is null and the contract refuses the record.
 template: 1
 vendor: quickbooks-online
 resource: invoice
@@ -34,13 +36,13 @@ mapping: |
       "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW"
     ] ? null : (CurrencyRef.value ? CurrencyRef.value : "USD"),
     "customer": {"system": "quickbooks-online", "id": CustomerRef.value, "name": CustomerRef.name},
-    "lines": Line[DetailType = "SalesItemLineDetail"].{
+    "lines": [Line[DetailType = "SalesItemLineDetail"].{
       "description": Description,
       "quantity": SalesItemLineDetail.Qty,
       "unit_amount_minor": $round(SalesItemLineDetail.UnitPrice * 100),
       "amount_minor": $round(Amount * 100)
-    },
-    "subtotal_minor": $round($sum(Line[DetailType = "SalesItemLineDetail"].Amount) * 100),
+    }],
+    "subtotal_minor": $exists(Line[DetailType = "SalesItemLineDetail"]) ? $round($sum(Line[DetailType = "SalesItemLineDetail"].Amount) * 100) : (TotalAmt = 0 ? 0 : null),
     "tax_minor": $round(TxnTaxDetail.TotalTax * 100),
     "total_minor": $round(TotalAmt * 100),
     "amount_paid_minor": $round((TotalAmt - Balance) * 100),
