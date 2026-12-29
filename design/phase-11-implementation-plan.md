@@ -612,6 +612,8 @@ business-group id (`BT-n` or `BG-n`), no id appears twice in one schema, and the
 - The test runs in CI and fails on a malformed or duplicated tag.
 - `docs/schemas` lists each canonical record with its fields and tags, generated from the schemas.
 
+**Outcome.** Built 2026-12-29. Branch `m11.5-tag-conformance`. Commits: 0b8ad22 (test), aece4f9 (generator and docs), 1706cb3 (fix review issues). `go build ./...`, `go vet ./...`, and `go test -race ./schemas/` pass. Not verified: that is for a fresh session.
+
 ---
 
 ## Later, as harness workflows need them
