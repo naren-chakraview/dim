@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### A message can no longer stop the instance through an expression
 
 - The expression library panics on some input. That ended the whole instance. It is now an error of that message, which goes to the route's error path; an `authorize` step refuses the message
+- An `aggregate` step whose `output_expr` gives anything but an object also ended the instance. The group now goes to the error path
 
 ### A route's version covers every setting
 

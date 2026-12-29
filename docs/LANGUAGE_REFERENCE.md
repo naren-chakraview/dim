@@ -593,7 +593,7 @@ Hold messages that share a correlation key until the group completes, then emit 
     completion_strategy: count     # count or time_window
     count: 10                      # count: complete at this many messages
     timeout_ms: 30000              # count: REQUIRED, complete a group that never fills (at least 100)
-    output_expr: "{...}"           # Optional: transform the group's output body
+    output_expr: "{...}"           # Optional: transform the group's output body. Must give an object
     on_null_correlation: error_path
 ```
 

@@ -285,7 +285,11 @@ func (as *AggregateStep) buildAggregateOutput(ctx context.Context, group *Aggreg
 		if err != nil {
 			return nil, fmt.Errorf("output_expr transformation failed: %w", err)
 		}
-		output = transformed.(map[string]interface{})
+		object, ok := transformed.(map[string]interface{})
+		if !ok {
+			return nil, fmt.Errorf("output_expr must give an object, got %T", transformed)
+		}
+		output = object
 	}
 
 	// Create output message with lineage to all inputs
