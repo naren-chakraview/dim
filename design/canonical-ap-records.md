@@ -50,7 +50,7 @@ These apply to `invoice.v2` and to `bill.v1`, which is born with them.
 | `order_reference` | `{system, id, name}` or null | BT-13 | The purchase order the document is billed against. `id` is the app's id for the order; `name` is the order number people use, or null when the document does not carry it. The id is never presented as the order number |
 | `contract_reference` | string or null | BT-12 | The contract it is billed against |
 | `preceding_reference` | string or null | BT-25 | On a credit note, the invoice or bill it corrects |
-| `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to. `name` is what the app sends: for QuickBooks the full path, so it matches the account's `full_name`, not its `name`. Null on a QuickBooks item line, which names only the item; the account is never guessed |
+| `lines[].account` | `{system, id, name}` or null | BT-133 | The ledger account the line is posted to. `name` is what the app sends: for QuickBooks the full path, so it matches the account's `full_name`, not its `name`. Null on an item line of a QuickBooks bill, which names only the item; the account is never guessed. A sales line of a QuickBooks invoice carries its own account |
 | `lines[].class` | `{system, id, name}` or null | none | QuickBooks class or department; Xero tracking category |
 | `lines[].location` | `{system, id, name}` or null | none | QuickBooks location; Xero second tracking category |
 | `lines[].item` | `{system, id, name}` or null | BT-153 | The product or service, when the app has one |
@@ -65,7 +65,58 @@ Money stays integer minor units, as in v1.
 `invoice.v2` is a new file, not an edit of `invoice.v1`: the schemas reject unknown properties, so
 adding fields breaks v1 validation. `invoice.v1` and its templates stay until no route names them.
 
+`invoice.v2` also has `discount_minor` (BT-107), which `bill.v1` does not. See `invoice.v2` below.
+
 ## New records
+
+### `invoice.v2`
+
+An invoice sent to a customer, or a credit note given to one (M11.3). The fields of `bill.v1`, with
+`customer` in place of `vendor`, and `discount_minor`.
+
+**Amounts.** `subtotal_minor` less `discount_minor` plus `tax_minor` is `total_minor`. `discount_minor` is
+the discount on the whole document, and is 0 when there is none. All amounts are positive for both types;
+`type` says which way they count.
+
+**Amount paid means settled, not money received.** `amount_paid_minor` is the total less what is still due,
+however it was settled. It includes credits: 54.00 of the 254.00 paid on invoice 1038 is a credit memo. It
+includes a deposit taken on the invoice itself: the 40.00 paid on 1039, for which QuickBooks has no payment
+record. So adding up the amounts paid does not give the money received, and joining payments to invoices
+does not explain every amount paid.
+
+**Credit notes.** `amount_paid_minor` is the part of the credit that is used and `amount_due_minor` the
+part that is left, and `status` follows them: "paid" means used up. A QuickBooks credit memo has no due
+date, and QuickBooks does not say which invoice it corrects, so `due_date` and `preceding_reference` are
+null.
+
+**Lines.** `quantity` and `unit_amount_minor` may be null: a billed expense has neither (invoice 1009).
+`lines` may be empty while the amounts are not 0: invoice 1013 bills a statement charge, which QuickBooks
+does not list as a line. So the line amounts add up to the subtotal unless there are no lines, and a
+consumer that adds up lines misses such an invoice.
+
+**A line's account** is the one the app says that line was posted to. For QuickBooks that is
+`ItemAccountRef` on the line. It is never looked up from the item: an item's account can change after the
+sale, and it differs from the line's on 10 of the 63 captured lines. When a line carries none, `account` is
+null.
+
+**The number** may be null, as on `bill.v1`, and is never the app's own id.
+
+JSON Schema cannot add up, so the template checks the amounts, as for `bill_payment.v1`. A record is
+refused, with a null `subtotal_minor`, when the subtotal less the discount plus the tax is not the total, or
+when there are lines and those that the mapping reads do not add up to the subtotal. That covers kinds of
+line the mapping does not read, such as a bundle (`GroupLineDetail`): without them, money would be missing
+with no sign of it.
+
+#### Known gap: credits on `payment.v1`
+
+When a customer's credit is used, QuickBooks makes a payment of $0 with two lines, one for the invoice it
+settles and one for the credit memo. `payment.v1` has no place for the credit, so the record says that
+nothing was received and that 54.00 was applied (payment 162). `amount_minor` is right: it is the money
+received. Adding up `applied_to` gives what was settled, and **overstates the money received**: by 154.00 in
+the capture, over payments 162 and 74. Consumers that want money received add up `amount_minor`.
+
+`payment.v1` stays as it is. A `payment.v2` that shows the credit is proposed in the Phase 11 plan, under
+"Later".
 
 ### `bill.v1`
 
@@ -190,13 +241,13 @@ published files like the existing ones.
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
 | `item.v1` | `Item`, inactive ones and categories included. `FullyQualifiedName` as `full_name`. `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
-| `invoice.v2` | As v1, plus `CreditMemo` as `type: credit_note`, lines' `ItemRef` and `ClassRef`, `SalesTermRef` | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+| `invoice.v2` | `Invoice`, and `CreditMemo` as `type: credit_note`. Lines from `SalesItemLineDetail`: `ItemAccountRef` as account, `ItemRef`, `ClassRef`. The header's `DepartmentRef` as every line's location. `SubTotalLineDetail` as the subtotal and `DiscountLineDetail` as the discount. `SalesTermRef.name` as `payment_terms`, null when only the id is sent. The purchase order and contract are null: QuickBooks has no field for the customer's | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
 
 A QuickBooks reference that is sent without an id (a line's account, class, location or item, an
 account's parent, or an item's parent or accounts) fails the contract. Null means that the app sent no
 reference, never that it sent one that cannot be identified.
 
-The payables templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
+The payables and `invoice.v2` templates multiply amounts by 100, so they refuse a currency whose minor unit is not two
 decimals (ISO 4217: yen, Kuwaiti dinar and others) instead of giving a wrong amount.
 
 The QuickBooks home-currency stub in the existing templates (a missing `CurrencyRef` maps to USD)

@@ -347,14 +347,43 @@ The code is in 414e7d8 and the commits before it, and 3f5feb1 makes the new live
 
 **Depends on:** M11.1 and M11.2.
 
-**Scope:** `invoice.v2.schema.json`, with the same shared changes as `bill.v1`. QuickBooks Online
-`invoice.v2` template including `CreditMemo`. `invoice.v1` and its templates stay until no route names
-them. The Xero templates are M11.8.
+**Scope:** `invoice.v2.schema.json`, with the same shared changes as `bill.v1`, and `discount_minor`. Two
+QuickBooks Online templates: `invoice_v2` for invoices and `credit_memo` for credit memos. `invoice.v1`,
+its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
+
+- **Account.** A sales line carries its own account (`ItemAccountRef`), and `lines[].account` is read from
+  it. The item's current account is never used: it differs on 10 of the 63 captured lines.
+- **Discount.** `discount_minor` is 0 when there is none. Subtotal less discount plus tax is the total.
+- **Quantity and price** may be null (invoice 1009).
+- **Subtotal** is QuickBooks' own subtotal row. Invoice 1013 has that row and no lines: it is kept, with an
+  empty list.
+- **Amount paid** means settled, not money received. It includes credits (1038) and deposits (1039). A
+  deposit has no payment record.
+- **Credit memos** are `type: credit_note` with positive amounts and no due date. The amount paid is the
+  part used and the amount due the part left. `preceding_reference` is null, because QuickBooks does not
+  say which invoice one corrects.
+- **Known gap, documented and not fixed here:** `payment.v1` can't show a credit, so adding up `applied_to`
+  overstates the money received. A `payment.v2` is proposed under "Later".
+
+**Design note:** `invoice.v2` in `design/canonical-ap-records.md`.
 
 **Acceptance criteria:**
-- Credit memos map to `type: credit_note` with positive amounts and `preceding_reference` where the
-  app links one.
+- All 33 invoices and 3 credit memos in the captures are accepted by `invoice.v2`, and each adds up:
+  subtotal less discount plus tax is the total, the lines add up to the subtotal (except 1013, which has
+  none), and paid plus due is the total.
+- Golden tests cover a discount (1012 and 1015), a line with no quantity or price (1009), an invoice with
+  no lines (1013), an invoice settled partly by a credit (1038), one with a deposit (1039), and a credit
+  memo unused (1041) and used (1040).
+- A test proves that every captured line's `account` is the line's own, and that it differs from the
+  item's current account on 10 of the 63 invoice lines.
+- Credit memos map to `type: credit_note` with positive amounts, a null `due_date` and a null
+  `preceding_reference`.
+- A test joins the captured payments to the invoices, and shows what is settled without money: the credits
+  on 1038 and 1025, and the deposit on 1039.
+- The schema and the docs say that the amount paid is what is settled, and describe the `payment.v1` gap.
 - Existing `invoice.v1` routes and tests are unchanged.
+
+**Capture:** `invoice.json`, `creditmemo.json` and `payment.json`, taken 2026-12-28.
 
 ---
 
@@ -519,6 +548,19 @@ harness's onboarding discovery), `product.v1` and stock levels (the overview's s
 `purchase_order.v1` (three-way reconciliation), and bank transactions shaped on ISO 20022 `camt.053`
 statement entries (reconciliation). Each gets its own design note before it becomes a milestone.
 
+**`payment.v2`** (proposed 2026-12-28, not built). When a customer's credit is used, QuickBooks makes a
+payment of $0 that settles an invoice, and `payment.v1` has no place for the credit. The proposal is
+`payment.v1` plus two fields:
+
+- `credits_applied`: the credit notes used in the payment, each with `credit` `{system, id}` and a positive
+  `amount_minor`, as on `bill_payment.v1`. Empty when none is.
+- `unapplied_minor`: money received and not yet set against anything (QuickBooks `UnappliedAmt`), 0 when
+  there is none. Unlike a bill payment, a customer's payment may be more than what is owed.
+
+`amount_minor` stays the money received. The `applied_to` amounts less the `credits_applied` amounts, plus
+`unapplied_minor`, are `amount_minor`, and a payment for which that does not hold is refused. A deposit
+taken on an invoice has no payment record, so `payment.v2` would not show it either.
+
 ## Retired
 
 - **M10.3, a home for meanings.** Decided 2026-12-24 in the harness (ADR 0016, CX-8): meanings live in
@@ -567,3 +609,10 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-28 | M11.3 is now `invoice.v2` for QuickBooks Online, with credit memos. The Xero templates it held move to a new milestone, M11.8, placed after it. Nothing is dropped. Agreed by the owner. | US businesses first: the QuickBooks part does not have to wait for the Xero templates. |
 | 2026-12-28 | Outside any milestone, on its own branch and pull request (`xero-sales-only`): the M7.4 Xero invoice and payment templates ask Xero only for customer invoices (`ACCREC`) and payments of them (`ACCRECPAYMENT`), and both mappings refuse any other type. Agreed by the owner. | Xero returns supplier bills from the same endpoint as customer invoices, and supplier payments with customer payments. The templates mapped them all as sales, so a bill looked like money owed to the business. |
 | 2026-12-28 | Outside any milestone, in the same pull request (`xero-sales-only`): the QuickBooks, Xero and Stripe invoice templates always give `lines` as a list, and every list in every template is tested with none, one and two entries where the app's record can hold them. A QuickBooks invoice, bill or vendor credit with no lines has a subtotal of 0 when its total is 0, and is refused otherwise. The lists were asked for by the owner. | With one line, the templates gave the line itself, and the contract refused the invoice. With none, the QuickBooks subtotal was missing, so the record was refused too. When the total is not 0, the money is on lines that the mapping does not read, and a record without them would be wrong. |
+| 2026-12-28 | M11.3: a sales line's `account` is the line's own (`ItemAccountRef`), never the item's current account. Agreed by the owner. | The item's account can change after the sale. It differs on 10 of the 63 captured invoice lines. |
+| 2026-12-28 | M11.3: `invoice.v2` has `discount_minor`, 0 when there is none. Subtotal less discount plus tax is the total. Agreed by the owner. | Invoices 1012 and 1015 have a discount, and without it their amounts do not add up. |
+| 2026-12-28 | M11.3: a line's `quantity` and `unit_amount_minor` may be null. Agreed by the owner. | Invoice 1009 bills an expense on to a customer, and its line has neither. |
+| 2026-12-28 | M11.3: an invoice with a subtotal and no lines is kept, with an empty list. The subtotal is QuickBooks' own subtotal row, not a sum of the lines. Agreed by the owner. | Invoice 1013 is one. It bills a statement charge, which QuickBooks links to and does not list as a line. |
+| 2026-12-28 | M11.3: the amount paid on `invoice.v2` is what is settled, not money received. The schema and the docs say so. Agreed by the owner. | It includes credits (invoice 1038) and deposits (1039), and a deposit has no payment record. |
+| 2026-12-28 | M11.3: a credit memo has positive amounts and no due date. The amount paid is the part used, and the amount due the part left. `preceding_reference` is null. Agreed by the owner. | QuickBooks does not say which invoice a credit memo corrects. |
+| 2026-12-28 | M11.3: documented as a known gap: `payment.v1` can't show a credit, so adding up `applied_to` overstates the money received. A `payment.v2` is proposed under "Later", and is not built. Agreed by the owner. | When a credit is used, QuickBooks makes a payment of $0 that settles an invoice (payments 162 and 74). |
