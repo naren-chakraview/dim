@@ -1,6 +1,8 @@
 package expr
 
 import (
+	"fmt"
+
 	"github.com/blues/jsonata-go"
 )
 
@@ -42,7 +44,14 @@ func (e *Evaluator) GetRegistry() *Registry {
 	return e.registry
 }
 
-// Eval evaluates the expression against input data
-func (e *Evaluator) Eval(input interface{}) (interface{}, error) {
+// Eval evaluates the expression against input data. The library panics on some input, such as a list inside
+// a list that is filtered by a field. The input comes from a sender, so a panic is an error of this message
+// and must not end the process.
+func (e *Evaluator) Eval(input interface{}) (result interface{}, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			result, err = nil, fmt.Errorf("the expression library panicked: %v", r)
+		}
+	}()
 	return e.expr.Eval(input)
 }
