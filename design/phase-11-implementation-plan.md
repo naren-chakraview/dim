@@ -424,7 +424,7 @@ its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
 ### M11.9 Kept records match the books: deletions and open records
 
 **Depends on:** M11.4 and M11.7. Placed before M11.8. Needed before a customer's beta: the harness's overview
-(its phase 24) reads totals from kept records.
+(its phase 25) reads totals from kept records.
 
 **Origin:** two known gaps of M11.4, raised by the harness's semantic layer design (section 11, items 7 and 8)
 on 2026-12-28. Agreed by the owner.
