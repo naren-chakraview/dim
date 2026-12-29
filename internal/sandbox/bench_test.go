@@ -26,11 +26,12 @@ func BenchmarkInstantiatePerCall(b *testing.B) {
 
 // TestInstantiateWithinBudget checks the median warm call against the budget the config names.
 // The median of many runs keeps one scheduling hiccup from failing the gate; the measured number
-// is logged so the record shows what was checked.
+// is logged so the record shows what was checked. The budget is instantiateBudget: 1 ms, or more when the
+// race detector is on.
 func TestInstantiateWithinBudget(t *testing.T) {
 	e, h := newEngine(t, Config{}, nil, "echo")
 	in := json.RawMessage(sampleInvoice)
-	budget := time.Millisecond
+	budget := instantiateBudget
 	if _, err := e.Invoke(context.Background(), Call{Domain: "d", ModuleHash: h["echo"], Input: in}); err != nil {
 		t.Fatal(err)
 	}
