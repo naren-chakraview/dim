@@ -1,0 +1,137 @@
+{
+  "AllowIPNPayment": false,
+  "AllowOnlinePayment": false,
+  "AllowOnlineCreditCardPayment": false,
+  "AllowOnlineACHPayment": false,
+  "AllowOnlinePayPalPayment": false,
+  "AllowOnlineAffirmPayment": false,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "39",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-27T11:16:52-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-11-27T11:16:52-08:00"
+  },
+  "CustomField": [],
+  "DocNumber": "1012",
+  "TxnDate": "2026-11-15",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Sprinkler Heads",
+      "Amount": 30,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "16",
+          "name": "Sprinkler Heads"
+        },
+        "UnitPrice": 2,
+        "Qty": 15,
+        "ItemAccountRef": {
+          "value": "50",
+          "name": "Landscaping Services:Job Materials:Sprinklers and Drip Systems"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Description": "Rock Fountain",
+      "Amount": 275,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "5",
+          "name": "Rock Fountain"
+        },
+        "UnitPrice": 275,
+        "Qty": 1,
+        "ItemAccountRef": {
+          "value": "48",
+          "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Amount": 305,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    },
+    {
+      "Amount": 30.5,
+      "DetailType": "DiscountLineDetail",
+      "DiscountLineDetail": {
+        "PercentBased": true,
+        "DiscountPercent": 10,
+        "DiscountAccountRef": {
+          "value": "86",
+          "name": "Discounts given"
+        }
+      }
+    }
+  ],
+  "TxnTaxDetail": {
+    "TotalTax": 0
+  },
+  "CustomerRef": {
+    "value": "23",
+    "name": "Barnett Design"
+  },
+  "CustomerMemo": {
+    "value": "Thank you for your business and have a great day!"
+  },
+  "BillAddr": {
+    "Id": "58",
+    "Line1": "Pat Example",
+    "Line2": "Barnett Design",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "ShipAddr": {
+    "Id": "24",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "FreeFormAddress": true,
+  "SalesTermRef": {
+    "value": "3",
+    "name": "Net 30"
+  },
+  "DueDate": "2026-12-15",
+  "TotalAmt": 274.5,
+  "ApplyTaxAfterDiscount": false,
+  "PrintStatus": "NeedToPrint",
+  "EmailStatus": "NeedToSend",
+  "BillEmail": {
+    "Address": "billing@example.com"
+  },
+  "Balance": 274.5,
+  "DeliveryInfo": {
+    "DeliveryType": "Email"
+  }
+}

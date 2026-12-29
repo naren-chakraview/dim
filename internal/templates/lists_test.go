@@ -51,7 +51,21 @@ func noMoneyWithoutLines(in object, n int) {
 	}
 }
 
+// setSalesLines gives a QuickBooks invoice or credit memo n lines and the subtotal row that QuickBooks adds.
+func setSalesLines(_ *testing.T, in object, n int) {
+	line := func(amount float64) object {
+		return object{"Amount": amount, "DetailType": "SalesItemLineDetail", "SalesItemLineDetail": object{}}
+	}
+	total := []float64{0, 10, 30}[n]
+	in["Line"] = append(someOf(line(10), line(20))(n), object{"Amount": total, "DetailType": "SubTotalLineDetail"})
+	in["TotalAmt"], in["Balance"], in["TxnTaxDetail"] = total, total, object{"TotalTax": 0.0}
+}
+
 var listCases = []listCase{
+	{"quickbooks-online/invoice_v2", "lines", "invoice_v2.deposit.input.json",
+		setSalesLines, "amount_minor", []interface{}{1000.0, 2000.0}, anyCount},
+	{"quickbooks-online/credit_memo", "lines", "credit_memo.unused.input.json",
+		setSalesLines, "amount_minor", []interface{}{1000.0, 2000.0}, anyCount},
 	{"quickbooks-online/invoice", "lines", "invoice.input.json",
 		func(t *testing.T, in object, n int) {
 			// The subtotal line that QuickBooks adds is not a line of the invoice, whatever else is there.
@@ -147,7 +161,7 @@ func TestListsAreListsWhateverTheirLength(t *testing.T) {
 	}
 }
 
-// TestMoneyWithoutLinesIsRefused: QuickBooks gives no subtotal, so it is added up from the lines. When none of
+// TestMoneyWithoutLinesIsRefused: these templates add the subtotal up from the lines. When none of
 // them is one that the mapping reads but the total is not 0, the record would leave the money out.
 func TestMoneyWithoutLinesIsRefused(t *testing.T) {
 	for template, input := range map[string]string{

@@ -1,0 +1,28 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "42"
+  },
+  "type": "invoice",
+  "number": "1013",
+  "status": "paid",
+  "issue_date": "2026-11-17",
+  "due_date": "2026-12-17",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "26",
+    "name": "Sam Example"
+  },
+  "lines": [],
+  "subtotal_minor": 7500,
+  "discount_minor": 0,
+  "tax_minor": 600,
+  "total_minor": 8100,
+  "amount_paid_minor": 8100,
+  "amount_due_minor": 0
+}

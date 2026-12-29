@@ -1,0 +1,81 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "158"
+  },
+  "type": "invoice",
+  "number": "1038",
+  "status": "partially_paid",
+  "issue_date": "2026-12-28",
+  "due_date": "2027-01-27",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "58",
+    "name": "DIM Customer A"
+  },
+  "lines": [
+    {
+      "description": "Concrete for fountain installation",
+      "quantity": 2,
+      "unit_amount_minor": 18000,
+      "amount_minor": 36000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "48",
+        "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
+      "item": {
+        "system": "quickbooks-online",
+        "id": "3",
+        "name": "Concrete"
+      }
+    },
+    {
+      "description": "Tree and Shrub Trimming",
+      "quantity": 4,
+      "unit_amount_minor": 3500,
+      "amount_minor": 14000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "45",
+        "name": "Landscaping Services"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
+      "item": {
+        "system": "quickbooks-online",
+        "id": "18",
+        "name": "Trimming"
+      }
+    }
+  ],
+  "subtotal_minor": 50000,
+  "discount_minor": 0,
+  "tax_minor": 4000,
+  "total_minor": 54000,
+  "amount_paid_minor": 25400,
+  "amount_due_minor": 28600
+}

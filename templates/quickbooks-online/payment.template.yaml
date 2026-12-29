@@ -7,6 +7,8 @@
 # fallback is the only "USD" in this file; replace it when the lookup exists.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
+# Known gap: when a credit is used, QuickBooks makes a payment of $0 that settles an invoice. payment.v1 has
+# no place for the credit, so adding up applied_to overstates the money received; amount_minor is right.
 template: 1
 vendor: quickbooks-online
 resource: payment

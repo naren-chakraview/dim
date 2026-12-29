@@ -241,7 +241,7 @@ published files like the existing ones.
 | `vendor.v1` | `Vendor` | `Contacts` with `IsSupplier = true` |
 | `account.v1` | `Account`, inactive ones included. `FullyQualifiedName` as `full_name` | `Accounts` |
 | `item.v1` | `Item`, inactive ones and categories included. `FullyQualifiedName` as `full_name`. `ExpenseAccountRef`, `IncomeAccountRef` and `AssetAccountRef` as the accounts | Not planned yet |
-| `invoice.v2` | `Invoice`, and `CreditMemo` as `type: credit_note`. Lines from `SalesItemLineDetail`: `ItemAccountRef` as account, `ItemRef`, `ClassRef`. The header's `DepartmentRef` as every line's location. `SubTotalLineDetail` as the subtotal and `DiscountLineDetail` as the discount. `SalesTermRef.name` as `payment_terms`, null when only the id is sent. The purchase order and contract are null: QuickBooks has no field for the customer's | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
+| `invoice.v2` | `Invoice`, and `CreditMemo` as `type: credit_note`. Lines from `SalesItemLineDetail`: `ItemAccountRef` as account, `ItemRef`, `ClassRef`. The header's `DepartmentRef` as every line's location. `SubTotalLineDetail` as the subtotal and `DiscountLineDetail` as the discount. `SalesTermRef.name` as `payment_terms`, null when only the id is sent. The purchase order and contract are null: QuickBooks has no standard field for the customer's | As v1, plus `ACCRECCREDIT` credit notes and tracking categories |
 
 A QuickBooks reference that is sent without an id (a line's account, class, location or item, an
 account's parent, or an item's parent or accounts) fails the contract. Null means that the app sent no

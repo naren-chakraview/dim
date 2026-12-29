@@ -53,9 +53,40 @@ Company names, ids, amounts, dates and account names are as captured. No capture
 currency other than USD, an inactive vendor, or an account with no `AccountSubType`;
 `internal/templates/payables_test.go` and `accounts_test.go` derive those by changing a captured record.
 
+## Invoices and credit memos (M11.3): sandbox captures
+
+Captured 2026-12-28 from the same company. The `*.capture.json` files are whole query responses, so that a
+test can check every record; the other inputs are records from them.
+
+| Input | What it shows |
+| --- | --- |
+| `invoice_v2.capture` | All 33 invoices, 63 lines |
+| `credit_memo.capture` | All 3 credit memos |
+| `payment.capture` | All 18 payments. 162 and 74 are payments of 0 that use a credit |
+| `invoice_v2.credit-applied` | 1038: 254.00 of 540.00 settled, 200.00 by a payment and 54.00 by credit memo 1040. A class and a location |
+| `invoice_v2.deposit` | 1039: a deposit of 40.00, with no payment record |
+| `invoice_v2.discount-10-percent`, `invoice_v2.discount-5-percent` | 1012 (30.50 off) and 1015 (50.25 off) |
+| `invoice_v2.no-quantity` | 1009: a billed expense, with no quantity or price |
+| `invoice_v2.no-lines` | 1013: a subtotal row and no lines. It bills a statement charge |
+| `credit_memo.unused`, `credit_memo.used` | 1041 and 1040, with a class, a location and tax |
+| `credit_memo.no-class` | 1026, used, with no class, location or tax |
+
+Replaced in these captures, and nothing else:
+
+- every `MetaData.LastModifiedByRef.value`, with `0000000000000000`;
+- in `BillAddr`, `ShipAddr` and `ShipFromAddr`: people's names, the street, city, state and postal code, and `Lat` and
+  `Long` (with zeros). Company names are kept;
+- every email address;
+- customer names that are a person's name (customers 10, 13, 17 and 26) or a street address (8 and 9), in
+  `CustomerRef`;
+- a person's first name in the `PrivateNote` of a payment.
+
+Customer names in these files therefore differ from the ones in the sandbox. Ids, amounts and dates are as
+captured.
+
 ## Invoice, payment and customer (M7.4): synthetic
 
-Inputs are synthetic records shaped after each vendor's documented API responses. Identifiers,
+The `invoice.input`, `payment.input` and `customer.input` files are synthetic records shaped after each vendor's documented API responses. Identifiers,
 names and contact details are invented and scrubbed. They are NOT captured from a live vendor
 sandbox: M7.4's acceptance criterion for golden files built from scrubbed real payloads is not
 met until sandbox captures are supplied and replace these inputs.

@@ -1,0 +1,145 @@
+{
+  "AllowIPNPayment": false,
+  "AllowOnlinePayment": true,
+  "AllowOnlineCreditCardPayment": true,
+  "AllowOnlineACHPayment": true,
+  "AllowOnlinePayPalPayment": false,
+  "AllowOnlineAffirmPayment": false,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "158",
+  "SyncToken": "2",
+  "MetaData": {
+    "CreateTime": "2026-12-28T13:34:49-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-12-28T13:42:52-08:00"
+  },
+  "CustomField": [],
+  "DocNumber": "1038",
+  "TxnDate": "2026-12-28",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [
+    {
+      "TxnId": "159",
+      "TxnType": "Payment"
+    },
+    {
+      "TxnId": "162",
+      "TxnType": "Payment"
+    }
+  ],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Concrete for fountain installation",
+      "Amount": 360,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "3",
+          "name": "Concrete"
+        },
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "UnitPrice": 180,
+        "Qty": 2,
+        "ItemAccountRef": {
+          "value": "48",
+          "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+        },
+        "TaxCodeRef": {
+          "value": "TAX"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Description": "Tree and Shrub Trimming",
+      "Amount": 140,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "18",
+          "name": "Trimming"
+        },
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "UnitPrice": 35,
+        "Qty": 4,
+        "ItemAccountRef": {
+          "value": "45",
+          "name": "Landscaping Services"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Amount": 500,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    }
+  ],
+  "TxnTaxDetail": {
+    "TxnTaxCodeRef": {
+      "value": "2"
+    },
+    "TotalTax": 40,
+    "TaxLine": [
+      {
+        "Amount": 40,
+        "DetailType": "TaxLineDetail",
+        "TaxLineDetail": {
+          "TaxRateRef": {
+            "value": "3"
+          },
+          "PercentBased": true,
+          "TaxPercent": 8,
+          "NetAmountTaxable": 500
+        }
+      }
+    ]
+  },
+  "CustomerRef": {
+    "value": "58",
+    "name": "DIM Customer A"
+  },
+  "CustomerMemo": {
+    "value": "Thank you for your business and have a great day!"
+  },
+  "BillAddr": {
+    "Id": "108"
+  },
+  "ShipAddr": {
+    "Id": "108"
+  },
+  "FreeFormAddress": true,
+  "SalesTermRef": {
+    "value": "3",
+    "name": "Net 30"
+  },
+  "DueDate": "2027-01-27",
+  "TotalAmt": 540,
+  "ApplyTaxAfterDiscount": false,
+  "PrintStatus": "NeedToPrint",
+  "EmailStatus": "NotSet",
+  "Balance": 286
+}

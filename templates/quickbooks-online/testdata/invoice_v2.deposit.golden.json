@@ -1,0 +1,55 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "160"
+  },
+  "type": "invoice",
+  "number": "1039",
+  "status": "partially_paid",
+  "issue_date": "2026-12-28",
+  "due_date": "2027-01-27",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "58",
+    "name": "DIM Customer A"
+  },
+  "lines": [
+    {
+      "description": "Sod",
+      "quantity": 1,
+      "unit_amount_minor": 10000,
+      "amount_minor": 10000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "49",
+        "name": "Landscaping Services:Job Materials:Plants and Soil"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000003",
+        "name": "class-2"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
+      "item": {
+        "system": "quickbooks-online",
+        "id": "14",
+        "name": "Sod"
+      }
+    }
+  ],
+  "subtotal_minor": 10000,
+  "discount_minor": 0,
+  "tax_minor": 800,
+  "total_minor": 10800,
+  "amount_paid_minor": 4000,
+  "amount_due_minor": 6800
+}

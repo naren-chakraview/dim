@@ -1,0 +1,1547 @@
+{
+  "QueryResponse": {
+    "Payment": [
+      {
+        "CustomerRef": {
+          "value": "58",
+          "name": "DIM Customer A"
+        },
+        "TotalAmt": 0,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "162",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-12-28T13:42:52-08:00",
+          "LastUpdatedTime": "2026-12-28T13:42:52-08:00"
+        },
+        "TxnDate": "2026-12-28",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "PrivateNote": "Created by QB Online to link credits to charges.",
+        "Line": [
+          {
+            "Amount": 54,
+            "LinkedTxn": [
+              {
+                "TxnId": "158",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "158"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "340.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1038"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          },
+          {
+            "Amount": 54,
+            "LinkedTxn": [
+              {
+                "TxnId": "161",
+                "TxnType": "CreditMemo"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "161"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "54.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1040"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "58",
+          "name": "DIM Customer A"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 200,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "159",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-12-28T13:36:19-08:00",
+          "LastUpdatedTime": "2026-12-28T13:36:19-08:00"
+        },
+        "TxnDate": "2026-12-28",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 200,
+            "LinkedTxn": [
+              {
+                "TxnId": "158",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "158"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "486.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1038"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "8",
+          "name": "Example Job A"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 387,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "128",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-29T13:13:33-08:00",
+          "LastUpdatedTime": "2026-11-29T13:13:33-08:00"
+        },
+        "TxnDate": "2026-11-29",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 387,
+            "LinkedTxn": [
+              {
+                "TxnId": "96",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "96"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "387.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1031"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "3",
+          "name": "Cool Cars"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 1675.52,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "120",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-29T12:59:21-08:00",
+          "LastUpdatedTime": "2026-11-29T12:59:21-08:00"
+        },
+        "TxnDate": "2026-11-29",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 1675.52,
+            "LinkedTxn": [
+              {
+                "TxnId": "12",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "12"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "1675.52"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1004"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "25",
+          "name": "Sushi by Katsuyuki"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 80,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "116",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-29T12:52:44-08:00",
+          "LastUpdatedTime": "2026-11-29T12:52:44-08:00"
+        },
+        "TxnDate": "2026-11-25",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "121",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 80,
+            "LinkedTxn": [
+              {
+                "TxnId": "63",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "63"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "80.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1017"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "1",
+          "name": "Amy's Bird Sanctuary"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "TotalAmt": 220,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "101",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T13:39:32-08:00",
+          "LastUpdatedTime": "2026-11-28T13:39:32-08:00"
+        },
+        "TxnDate": "2026-11-28",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "121",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 220,
+            "LinkedTxn": [
+              {
+                "TxnId": "67",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "67"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "459.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1021"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "26",
+          "name": "Sam Example"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 81,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "98",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T13:35:42-08:00",
+          "LastUpdatedTime": "2026-11-28T13:35:42-08:00"
+        },
+        "TxnDate": "2026-11-28",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "121",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 81,
+            "LinkedTxn": [
+              {
+                "TxnId": "42",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "42"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "81.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1013"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "8",
+          "name": "Example Job A"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 226.75,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "97",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T13:31:45-08:00",
+          "LastUpdatedTime": "2026-11-28T13:31:45-08:00"
+        },
+        "TxnDate": "2026-09-04",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "121",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 226.75,
+            "LinkedTxn": [
+              {
+                "TxnId": "95",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "95"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "226.75"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1030"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "5",
+          "name": "Dukes Basketball Camp"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "TotalAmt": 460.4,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "94",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T13:28:29-08:00",
+          "LastUpdatedTime": "2026-11-28T13:28:29-08:00"
+        },
+        "TxnDate": "2026-11-02",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "121",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 460.4,
+            "LinkedTxn": [
+              {
+                "TxnId": "93",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "93"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "460.40"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1029"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "1",
+          "name": "Amy's Bird Sanctuary"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "6552",
+        "TotalAmt": 108,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "31",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-11-27T11:06:09-08:00",
+          "LastUpdatedTime": "2026-11-28T13:25:20-08:00"
+        },
+        "TxnDate": "2026-11-27",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "102",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 108,
+            "LinkedTxn": [
+              {
+                "TxnId": "9",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "9"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "108.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1001"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "9",
+          "name": "Example Job B"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "TotalAmt": 50,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "33",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-11-27T11:07:19-08:00",
+          "LastUpdatedTime": "2026-11-28T13:24:04-08:00"
+        },
+        "TxnDate": "2026-11-27",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 50,
+            "LinkedTxn": [
+              {
+                "TxnId": "13",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "13"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "54.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1005"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "9",
+          "name": "Example Job B"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "5664",
+        "TotalAmt": 86.4,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "15",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-11-26T15:08:16-08:00",
+          "LastUpdatedTime": "2026-11-28T13:23:11-08:00"
+        },
+        "TxnDate": "2026-11-04",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 86.4,
+            "LinkedTxn": [
+              {
+                "TxnId": "14",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "14"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "86.40"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1006"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "2",
+          "name": "Bill's Windsurf Shop"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "1053",
+        "TotalAmt": 175,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "76",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T12:56:01-08:00",
+          "LastUpdatedTime": "2026-11-28T12:56:01-08:00"
+        },
+        "TxnDate": "2026-09-04",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 175,
+            "LinkedTxn": [
+              {
+                "TxnId": "10",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "10"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "175.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1002"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "1",
+          "name": "Amy's Bird Sanctuary"
+        },
+        "TotalAmt": 0,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "74",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-11-28T12:51:28-08:00",
+          "LastUpdatedTime": "2026-11-28T12:52:08-08:00"
+        },
+        "TxnDate": "2026-11-12",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "PrivateNote": "Created by QB Online to link credits to charges.",
+        "Line": [
+          {
+            "Amount": 100,
+            "LinkedTxn": [
+              {
+                "TxnId": "71",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "71"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "100.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1025"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          },
+          {
+            "Amount": 100,
+            "LinkedTxn": [
+              {
+                "TxnId": "73",
+                "TxnType": "CreditMemo"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "73"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "100.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1026"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "1",
+          "name": "Amy's Bird Sanctuary"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "TotalAmt": 105,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "72",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-28T12:50:23-08:00",
+          "LastUpdatedTime": "2026-11-28T12:50:23-08:00"
+        },
+        "TxnDate": "2026-11-06",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "PrivateNote": "The customer claims the pest control did not occur",
+        "Line": [
+          {
+            "Amount": 105,
+            "LinkedTxn": [
+              {
+                "TxnId": "71",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "71"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "105.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1025"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "3",
+          "name": "Cool Cars"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "1886",
+        "TotalAmt": 694,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "61",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-27T15:21:23-08:00",
+          "LastUpdatedTime": "2026-11-27T15:21:23-08:00"
+        },
+        "TxnDate": "2026-11-22",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 694,
+            "LinkedTxn": [
+              {
+                "TxnId": "12",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "12"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "694.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1004"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "26",
+          "name": "Sam Example"
+        },
+        "DepositToAccountRef": {
+          "value": "35"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "2064",
+        "TotalAmt": 103.55,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "40",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-27T11:17:33-08:00",
+          "LastUpdatedTime": "2026-11-27T11:17:33-08:00"
+        },
+        "TxnDate": "2026-11-27",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Amount": 103.55,
+            "LinkedTxn": [
+              {
+                "TxnId": "27",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "27"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "103.55"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1009"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "CustomerRef": {
+          "value": "13",
+          "name": "Lee Example"
+        },
+        "DepositToAccountRef": {
+          "value": "4"
+        },
+        "PaymentMethodRef": {
+          "value": "2"
+        },
+        "PaymentRefNum": "5421",
+        "TotalAmt": 300,
+        "UnappliedAmt": 0,
+        "ProcessPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "32",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-11-27T11:06:49-08:00",
+          "LastUpdatedTime": "2026-11-27T11:06:49-08:00"
+        },
+        "TxnDate": "2026-11-27",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [
+          {
+            "TxnId": "102",
+            "TxnType": "Deposit"
+          }
+        ],
+        "Line": [
+          {
+            "Amount": 300,
+            "LinkedTxn": [
+              {
+                "TxnId": "16",
+                "TxnType": "Invoice"
+              }
+            ],
+            "LineEx": {
+              "any": [
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnId",
+                    "Value": "16"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnOpenBalance",
+                    "Value": "750.00"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                },
+                {
+                  "name": "{http://schema.intuit.com/finance/v3}NameValue",
+                  "declaredType": "com.intuit.schema.finance.v3.NameValue",
+                  "scope": "javax.xml.bind.JAXBElement$GlobalScope",
+                  "value": {
+                    "Name": "txnReferenceNumber",
+                    "Value": "1007"
+                  },
+                  "nil": false,
+                  "typeSubstituted": false,
+                  "globalScope": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "startPosition": 1,
+    "maxResults": 18
+  },
+  "time": "2026-12-28T13:48:54.932-08:00"
+}
