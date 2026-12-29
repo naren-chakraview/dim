@@ -385,6 +385,37 @@ its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
 
 **Capture:** `invoice.json`, `creditmemo.json` and `payment.json`, taken 2026-12-28.
 
+**Outcome.** Built 2026-12-28. Pull request #253 (branch `m11.3-invoice-v2`, from master at 4ac0dcf). Commits, in order: 7eaae7b (Plan changes and design), 379af3b (schema, templates, fixtures and tests), and then this Outcome. The ready gate at 379af3b, with Postgres 16 and without `-milestone`: READY (2537 tests passed, 28 allowed skips, 45 packages expected). Not verified: that is for a fresh session.
+
+*What was built:* `invoice.v2`, and the QuickBooks Online `invoice_v2` and `credit_memo` templates. `invoice.v1`, its templates and `payment.v1` are unchanged. The QuickBooks `payment` template gained a comment about the known gap, and its mapping is the same.
+
+*Which test covers what:* in `internal/templates/`, `TestEveryMappingReproducesItsGolden` covers the eight documents that the acceptance criteria name, and credit memo 1026, which has no class, location or tax. In `invoices_v2_test.go`:
+- `TestEveryCapturedInvoiceAndCreditMemoAddsUp` maps all 33 invoices and 3 credit memos, and checks the sums. Only 1012 and 1015 have a discount, and only 1013 has no lines.
+- `TestSalesLineAccountsAreTheLinesOwn` covers all 63 lines, and the 10 on which the item's account differs.
+- `TestCreditMemosAreCreditNotes` covers the type, the positive amounts, the part used and left, and what is null.
+- `TestAmountPaidIsSettledNotReceived` joins the 18 payments to the invoices. Only the 40.00 deposit on 1039 has no payment. Payments 162 and 74 are 0 and settle 154.00, which is the credit used.
+- `TestInvoiceV2SaysWhatPaidMeans` covers the wording in the schema.
+- `TestSalesDerivedCases`, `TestSalesRefuseWhatTheyCannotMap` and `TestPublishedInvoiceMapsToV2` cover what no capture shows.
+
+`TestPayablesContracts` covers the schema, `TestPayablesSources` the queries, `TestListsAreListsWhateverTheirLength` the lines, and `TestPayablesPassTheRouteContractStep` the translate and contract steps.
+
+*Switched off, one at a time:* 286 changes, 171 to the schema and 115 to the two templates. A test failed for 284. The other two were one gap in both templates, a document with a discount and no lines; `TestSalesDerivedCases` now fails for them.
+
+*Changed from the plan, and why (for the owner to confirm):*
+- **A record that does not add up is refused**, as a bill payment is. Subtotal less discount plus tax must be the total, and when there are lines, those that the mapping reads must add up to the subtotal. Without this, an invoice with a bundle would be delivered with lines missing.
+- **`number` may be null**, as on `bill.v1`.
+- **`payment_terms` is the term's name.** An invoice carries it, unlike a bill.
+- **More was cleaned than the test data rules named:** customer names that are a person's name or a street address, and a first name in a payment's note.
+- **No task checkboxes.** The section has no task list, so nothing was ticked.
+
+*Known gaps:*
+- `payment.v1` can't show a credit, as above.
+- An invoice with a bundle (`GroupLineDetail`) is refused. So is one with more than one subtotal row, because the rows are added. No capture shows either.
+- A line of text with no amount is left out.
+- As in M11.1, the source blocks are outlines and would not load as routes: QuickBooks query paging is missing.
+
+*Left over:* `payment.v2`, proposed under "Later", for the owner to decide.
+
 ---
 
 ### M11.8 Xero templates
