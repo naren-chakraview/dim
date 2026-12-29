@@ -2,6 +2,8 @@ package steps
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,5 +138,51 @@ func TestGroupWithFailingOutputGoesToTheErrorPathWithItsMembers(t *testing.T) {
 	ids, ok := summary["member_correlation_ids"].([]string)
 	if !ok || len(ids) != 2 {
 		t.Errorf("member_correlation_ids = %v, want the two member IDs", summary["member_correlation_ids"])
+	}
+}
+
+// The members' data can decide what output_expr gives, so a group whose output is not an object is an error of
+// that group. The route keeps running: the next group is delivered.
+func TestAnOutputThatIsNotAnObjectGoesToTheErrorPath(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		count int // of messages that complete a group; a group of one with a count of 2 completes on its timeout
+	}{{"by count", 1}, {"by timeout", 2}} {
+		for kind, bad := range map[string]interface{}{"text": "x", "a number": 1.0, "a list": []interface{}{1.0, 2.0}, "null": "none"} {
+			t.Run(c.name+", "+kind, func(t *testing.T) {
+				agg, err := NewAggregateStep(&AggregateSpec{CorrelationKey: "order_id", CompletionStrategy: "count",
+					Count: c.count, TimeoutMs: 100, OutputExpr: `messages[0].body.v = "none" ? null : messages[0].body.v`})
+				if err != nil {
+					t.Fatal(err)
+				}
+				inCh, outCh, errCh := engine.NewChannel("in", 10), engine.NewChannel("out", 10), engine.NewChannel("err", 10)
+				e := engine.NewExecutorWithErrorChannel("agg-not-object", inCh, outCh, errCh, []engine.Step{agg})
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				go func() { _ = e.Run(ctx) }()
+
+				send := func(key string, v interface{}) {
+					if err := inCh.Send(ctx, engine.NewMessage(map[string]interface{}{"order_id": key, "v": v}, "r", "v1")); err != nil {
+						t.Fatal(err)
+					}
+				}
+				send("bad", bad)
+				failed, err := errCh.Recv(ctx)
+				if err != nil {
+					t.Fatalf("nothing on the error path: %v", err)
+				}
+				if text := fmt.Sprintf("%+v", failed.Body); !strings.Contains(text, "output_expr must give an object") {
+					t.Errorf("the error path has %s, want the reason", text)
+				}
+				send("good", map[string]interface{}{"id": "next"})
+				out, err := outCh.Recv(ctx)
+				if err != nil {
+					t.Fatalf("the next group was not delivered: %v", err)
+				}
+				if body, ok := out.Body.(map[string]interface{}); !ok || body["id"] != "next" {
+					t.Errorf("delivered %v, want the next group", out.Body)
+				}
+			})
+		}
 	}
 }
