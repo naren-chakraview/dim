@@ -612,7 +612,24 @@ business-group id (`BT-n` or `BG-n`), no id appears twice in one schema, and the
 - The test runs in CI and fails on a malformed or duplicated tag.
 - `docs/schemas` lists each canonical record with its fields and tags, generated from the schemas.
 
-**Outcome.** Built 2026-12-29. Branch `m11.5-tag-conformance`. Commits: 0b8ad22 (test), aece4f9 (generator and docs), 1706cb3 (fix review issues). `go build ./...`, `go vet ./...`, and `go test -race ./schemas/` pass. Not verified: that is for a fresh session.
+**Outcome.** Built 2026-12-29. Pull request #256 (branch `m11.5-tag-conformance`, from master at 2a3f094). Commits, in order: 0b8ad22 (test), aece4f9 (generator and docs), 1706cb3 (fix review issues), d663d22 (gofmt, usage comment and Outcome typo), and then this Outcome and the review. The ready gate at d663d22, without `-milestone`: READY (2566 tests passed, 28 allowed skips, 46 packages expected). The review, `design/reviews/2026-12-29-M11.5.md`, says Ready at d663d22, after a first Not ready at 629f31d.
+
+*What was built:* `schemas/en16931_test.go` (the conformance test) and `schemas/generate_schema_docs.go` (the generator), plus the generated `docs/schemas/canonical-records.md`. No canonical schema changed.
+
+*Which test covers what:* in `schemas/`, `TestEN16931TagConformance` walks every canonical schema and checks that each `x-en16931` value matches `^B[TG]-[0-9]+$`, that no tag is duplicated within a schema, and that the value is a string (not a number, list, null, object or boolean). It runs once per schema file. `TestBillInvoiceTagAgreement` compares `bill.v1` and `invoice.v2`: every top-level field tagged in both carries the same tag.
+
+*Changed from the plan, and why:*
+- **Non-string tags fail the test.** A value like `9`, `["BT-9"]` or `null` was silently ignored before. That hid a real problem, so it is an error now.
+- **No task checkboxes.** The section has no task list, so nothing was ticked.
+
+*After the first review* (`design/reviews/2026-12-29-M11.5.md`, Not ready at 629f31d, two issues), both were fixed. Issue 1: the generator did not read `items.required` for array schemas, so nested fields like `lines.quantity` showed "no" in the Required column. Issue 2: a non-string `x-en16931` value passed the test instead of failing. Five of seven notes were left open by the reviewer; none blocks. Note 3 (`BT-0` counts as well-formed) is harmless: `BT-0` passes every test in `schemas` and `internal/templates`.
+
+*Known gaps:*
+- `TestBillInvoiceTagAgreement` compares only top-level fields tagged in both schemas. `TestPayablesContracts` lists each schema's expected tags separately, so a mismatch in a line field or a field tagged in only one schema is still caught.
+- The test skips when either schema file is missing, rather than failing. The ready gate would refuse an unlisted skip.
+- Nothing checks that `docs/schemas/canonical-records.md` is up to date after a schema change. The plan does not ask for one.
+
+*Left over:* none.
 
 ---
 
