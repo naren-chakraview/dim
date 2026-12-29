@@ -421,6 +421,45 @@ its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
 
 ---
 
+### M11.9 Kept records match the books: deletions and open records
+
+**Depends on:** M11.4 and M11.7. Placed before M11.8. Needed before a customer's beta: the harness's overview
+(its phase 25) reads totals from kept records.
+
+**Origin:** two known gaps of M11.4, raised by the harness's semantic layer design (section 11, items 7 and 8)
+on 2026-12-28. Agreed by the owner.
+
+**Scope:** a total over kept records must not count a record the books no longer have, and must not lose a
+record the books still owe.
+
+1. **Deletions.** QuickBooks Online's query API leaves deleted records out, so today a bill deleted in
+   QuickBooks counts until its retention ends. The QuickBooks routes also read QuickBooks' change data
+   capture feed (`/cdc`), which reports changes within the last 30 days and gives a deleted entity a status of
+   `Deleted`. A deletion is kept as the record's last version: reads no longer count it, and `get_record`
+   and `get_lineage` show when and how it was deleted. The feed is polled well inside its 30-day window.
+2. **A sweep for missed deletions.** If dim was stopped for longer than the feed's window, a sweep compares
+   the ids of kept records that still count with a full query of the source, and marks as deleted those the
+   source no longer has. It runs after any gap longer than the window, and on demand.
+3. **Open records outlive retention.** A record that is still open (for a bill or invoice, an amount due above
+   zero; for a credit, an amount not yet applied) is not removed by its route's `retention_days`. Retention
+   starts when it closes: paid, voided, applied or deleted.
+4. Other vendors' templates say how they show a deletion or void (Xero's `DELETED` and `VOIDED` statuses map
+   to `void` or a deletion), so the same rules hold when M11.8 lands.
+
+**Acceptance criteria:**
+- [ ] A bill deleted in an Intuit sandbox company stops counting in `aggregate_records` within one poll of the
+      feed, and `get_lineage` shows its deletion. Tested from captured feed payloads in `testdata`.
+- [ ] A deletion that happened while dim was stopped for longer than the feed's window is caught by the sweep.
+- [ ] A bill still owed after its route's `retention_days` still counts; once paid, it is removed
+      `retention_days` after it was paid.
+- [ ] A vendor credit not yet applied counts until it is applied, whatever its age.
+- [ ] Switching off each rule makes at least one test fail.
+- [ ] The ready gate passes for M11.9.
+
+**Outcome.** (to fill in)
+
+---
+
 ### M11.8 Xero templates
 
 **Depends on:** M11.3. Placed after it.
@@ -651,3 +690,4 @@ taken on an invoice has no payment record, so `payment.v2` would not show it eit
 | 2026-12-28 | M11.3: the amount paid on `invoice.v2` is what is settled, not money received. The schema and the docs say so. Agreed by the owner. | It includes credits (invoice 1038) and deposits (1039), and a deposit has no payment record. |
 | 2026-12-28 | M11.3: a credit memo has positive amounts and no due date. The amount paid is the part used, and the amount due the part left. `preceding_reference` is null. Agreed by the owner. | QuickBooks does not say which invoice a credit memo corrects. |
 | 2026-12-28 | M11.3: documented as a known gap: `payment.v1` can't show a credit, so adding up `applied_to` overstates the money received. A `payment.v2` is proposed under "Later", and is not built. Agreed by the owner. | When a credit is used, QuickBooks makes a payment of $0 that settles an invoice (payments 162 and 74). |
+| 2026-12-28 | M11.9 added, before M11.8: kept records match the books (QuickBooks deletions through the change feed, a sweep for missed ones, and open records kept past their route's retention). Agreed by the owner. | Two known gaps of M11.4 would make the harness's overview count a deleted bill or drop one still owed. |
