@@ -1,7 +1,7 @@
 //go:build ignore
 
 // Generate docs/schemas/canonical-records.md from every schema in schemas/canonical/.
-// Usage: go run generate_schema_docs.go -out docs/schemas/canonical-records.md
+// Usage: go run schemas/generate_schema_docs.go -out docs/schemas/canonical-records.md
 package main
 
 import (
@@ -22,9 +22,9 @@ type fieldInfo struct {
 }
 
 type schemaInfo struct {
-	FileName  string
-	Title     string
-	Fields    []fieldInfo
+	FileName string
+	Title    string
+	Fields   []fieldInfo
 }
 
 func main() {
