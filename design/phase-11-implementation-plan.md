@@ -402,7 +402,7 @@ its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
 *Switched off, one at a time:* 286 changes, 171 to the schema and 115 to the two templates. A test failed for 284. The other two were one gap in both templates, a document with a discount and no lines; `TestSalesDerivedCases` now fails for them.
 
 *Changed from the plan, and why (for the owner to confirm):*
-- **A record that does not add up is refused**, as a bill payment is. Subtotal less discount plus tax must be the total, and when there are lines, those that the mapping reads must add up to the subtotal. Without this, an invoice with a bundle would be delivered with lines missing.
+- **A record that does not add up is refused**, as a bill payment is. Subtotal less discount plus tax must be the total, and when there are lines, those that the mapping reads must add up to the subtotal. A line of any kind counts, whether or not it has an amount. Without this, an invoice with a bundle could be delivered with lines missing.
 - **`number` may be null**, as on `bill.v1`.
 - **`payment_terms` is the term's name.** An invoice carries it, unlike a bill.
 - **More was cleaned than the test data rules named:** customer names that are a person's name or a street address, and a first name in a payment's note.
@@ -410,9 +410,12 @@ its templates and `payment.v1` stay as they are. The Xero templates are M11.8.
 
 *Known gaps:*
 - `payment.v1` can't show a credit, as above.
-- An invoice with a bundle (`GroupLineDetail`) is refused. So is one with more than one subtotal row, because the rows are added. No capture shows either.
+- An invoice whose money is on a bundle (`GroupLineDetail`), or on any other kind of line that the mapping does not read, is refused. So is one with more than one subtotal row, because the rows are added. No capture shows either.
+- A voided document has amounts of 0, so its status would be `paid`, not `void`, as on `bill.v1`. No capture has one.
 - A line of text with no amount is left out.
 - As in M11.1, the source blocks are outlines and would not load as routes: QuickBooks query paging is missing.
+
+*After the first review* (`design/reviews/2026-12-28-M11.3.md`, Ready at ced568e), the owner asked for its note 1 to be fixed (d71ab75). When the only lines were of a kind that the mapping does not read and had no `Amount`, the document was kept with an empty list and no sign that a line was missing. This Outcome had said that a bundle was always refused, which was wrong. Such a document is now refused, and so is one whose only line does not say its kind. `TestSalesRefuseWhatTheyCannotMap` covers the three cases, and failed for each before the fix. The switched-off changes were made again: 290, and a test failed for every one. The ready gate at d71ab75, without `-milestone`: READY (2543 tests passed, 28 allowed skips). The templates changed, so the milestone needs a full verification again.
 
 *Left over:* `payment.v2`, proposed under "Later", for the owner to decide.
 
