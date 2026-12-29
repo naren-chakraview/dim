@@ -53,7 +53,8 @@ func TestEveryTemplateRefusesTheSameCurrencies(t *testing.T) {
 	}
 	for _, key := range []string{
 		"quickbooks-online/invoice", "quickbooks-online/payment", "quickbooks-online/bill",
-		"quickbooks-online/vendor_credit", "quickbooks-online/bill_payment", "xero/invoice", "xero/payment",
+		"quickbooks-online/vendor_credit", "quickbooks-online/bill_payment", "quickbooks-online/invoice_v2",
+		"quickbooks-online/credit_memo", "xero/invoice", "xero/payment",
 	} {
 		if !checked[key] {
 			t.Errorf("%s was not checked: no \"* 100\" found in its mapping", key)

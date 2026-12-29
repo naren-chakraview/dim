@@ -1,0 +1,101 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "49"
+  },
+  "type": "invoice",
+  "number": "1015",
+  "status": "open",
+  "issue_date": "2026-11-27",
+  "due_date": "2026-12-27",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "18",
+    "name": "Paulsen Medical Supplies"
+  },
+  "lines": [
+    {
+      "description": "Custom Design",
+      "quantity": 4,
+      "unit_amount_minor": 7500,
+      "amount_minor": 30000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "82",
+        "name": "Design income"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "4",
+        "name": "Design"
+      }
+    },
+    {
+      "description": "Installation of landscape design",
+      "quantity": 5,
+      "unit_amount_minor": 5000,
+      "amount_minor": 25000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "52",
+        "name": "Landscaping Services:Labor:Installation"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "7",
+        "name": "Installation"
+      }
+    },
+    {
+      "description": "Rock Fountain",
+      "quantity": 1,
+      "unit_amount_minor": 27500,
+      "amount_minor": 27500,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "48",
+        "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "5",
+        "name": "Rock Fountain"
+      }
+    },
+    {
+      "description": "Garden Rocks",
+      "quantity": 8,
+      "unit_amount_minor": 2250,
+      "amount_minor": 18000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "48",
+        "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "13",
+        "name": "Rocks"
+      }
+    }
+  ],
+  "subtotal_minor": 100500,
+  "discount_minor": 5025,
+  "tax_minor": 0,
+  "total_minor": 95475,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 95475
+}

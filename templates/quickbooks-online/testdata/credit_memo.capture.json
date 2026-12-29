@@ -1,0 +1,294 @@
+{
+  "QueryResponse": {
+    "CreditMemo": [
+      {
+        "RemainingCredit": 32.4,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "163",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2026-12-28T13:46:16-08:00",
+          "LastUpdatedTime": "2026-12-28T13:46:16-08:00"
+        },
+        "CustomField": [],
+        "DocNumber": "1041",
+        "TxnDate": "2026-12-28",
+        "DepartmentRef": {
+          "value": "1",
+          "name": "loc-1"
+        },
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "Description": "Concrete for fountain installation",
+            "Amount": 30,
+            "DetailType": "SalesItemLineDetail",
+            "SalesItemLineDetail": {
+              "ItemRef": {
+                "value": "3",
+                "name": "Concrete"
+              },
+              "ClassRef": {
+                "value": "1000000001",
+                "name": "class-1"
+              },
+              "UnitPrice": 30,
+              "Qty": 1,
+              "ItemAccountRef": {
+                "value": "48",
+                "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+              },
+              "TaxCodeRef": {
+                "value": "TAX"
+              }
+            },
+            "CustomExtensions": []
+          },
+          {
+            "Amount": 30,
+            "DetailType": "SubTotalLineDetail",
+            "SubTotalLineDetail": {}
+          }
+        ],
+        "TxnTaxDetail": {
+          "TxnTaxCodeRef": {
+            "value": "2"
+          },
+          "TotalTax": 2.4,
+          "TaxLine": [
+            {
+              "Amount": 2.4,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "3"
+                },
+                "PercentBased": true,
+                "TaxPercent": 8,
+                "NetAmountTaxable": 30
+              }
+            }
+          ]
+        },
+        "CustomerRef": {
+          "value": "59",
+          "name": "DIM Customer B"
+        },
+        "CustomerMemo": {
+          "value": "Thank you for your business and have a great day!"
+        },
+        "BillAddr": {
+          "Id": "111"
+        },
+        "ShipAddr": {
+          "Id": "111"
+        },
+        "FreeFormAddress": true,
+        "ShipFromAddr": {
+          "Id": "112",
+          "Line1": "100 Example Street",
+          "Line2": "Exampleville, CA  90000"
+        },
+        "TotalAmt": 32.4,
+        "ApplyTaxAfterDiscount": false,
+        "PrintStatus": "NeedToPrint",
+        "EmailStatus": "NotSet",
+        "Balance": 32.4
+      },
+      {
+        "RemainingCredit": 0,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "161",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-12-28T13:42:52-08:00",
+          "LastUpdatedTime": "2026-12-28T13:42:52-08:00"
+        },
+        "CustomField": [],
+        "DocNumber": "1040",
+        "TxnDate": "2026-12-28",
+        "DepartmentRef": {
+          "value": "1",
+          "name": "loc-1"
+        },
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "Description": "Concrete for fountain installation",
+            "Amount": 50,
+            "DetailType": "SalesItemLineDetail",
+            "SalesItemLineDetail": {
+              "ItemRef": {
+                "value": "3",
+                "name": "Concrete"
+              },
+              "ClassRef": {
+                "value": "1000000001",
+                "name": "class-1"
+              },
+              "UnitPrice": 50,
+              "Qty": 1,
+              "ItemAccountRef": {
+                "value": "48",
+                "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+              },
+              "TaxCodeRef": {
+                "value": "TAX"
+              }
+            },
+            "CustomExtensions": []
+          },
+          {
+            "Amount": 50,
+            "DetailType": "SubTotalLineDetail",
+            "SubTotalLineDetail": {}
+          }
+        ],
+        "TxnTaxDetail": {
+          "TxnTaxCodeRef": {
+            "value": "2"
+          },
+          "TotalTax": 4,
+          "TaxLine": [
+            {
+              "Amount": 4,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "3"
+                },
+                "PercentBased": true,
+                "TaxPercent": 8,
+                "NetAmountTaxable": 50
+              }
+            }
+          ]
+        },
+        "CustomerRef": {
+          "value": "58",
+          "name": "DIM Customer A"
+        },
+        "CustomerMemo": {
+          "value": "Thank you for your business and have a great day!"
+        },
+        "BillAddr": {
+          "Id": "108"
+        },
+        "ShipAddr": {
+          "Id": "108"
+        },
+        "FreeFormAddress": true,
+        "ShipFromAddr": {
+          "Id": "110",
+          "Line1": "100 Example Street",
+          "Line2": "Exampleville, CA  90000"
+        },
+        "TotalAmt": 54,
+        "ApplyTaxAfterDiscount": false,
+        "PrintStatus": "NeedToPrint",
+        "EmailStatus": "NotSet",
+        "Balance": 0
+      },
+      {
+        "RemainingCredit": 0,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "73",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2026-11-28T12:51:27-08:00",
+          "LastUpdatedTime": "2026-11-28T12:51:28-08:00"
+        },
+        "CustomField": [],
+        "DocNumber": "1026",
+        "TxnDate": "2026-11-12",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "Description": "Pest Control Services",
+            "Amount": 100,
+            "DetailType": "SalesItemLineDetail",
+            "SalesItemLineDetail": {
+              "ItemRef": {
+                "value": "10",
+                "name": "Pest Control"
+              },
+              "UnitPrice": 100,
+              "Qty": 1,
+              "ItemAccountRef": {
+                "value": "54",
+                "name": "Pest Control Services"
+              },
+              "TaxCodeRef": {
+                "value": "NON"
+              }
+            },
+            "CustomExtensions": []
+          },
+          {
+            "Amount": 100,
+            "DetailType": "SubTotalLineDetail",
+            "SubTotalLineDetail": {}
+          }
+        ],
+        "TxnTaxDetail": {
+          "TotalTax": 0
+        },
+        "CustomerRef": {
+          "value": "1",
+          "name": "Amy's Bird Sanctuary"
+        },
+        "CustomerMemo": {
+          "value": "Thank you for your business and have a great day!"
+        },
+        "BillAddr": {
+          "Id": "79",
+          "Line1": "Pat Example",
+          "Line2": "Amy's Bird Sanctuary",
+          "Line3": "100 Example Street",
+          "Line4": "Exampleville, CA  90000",
+          "Lat": "0.0000000",
+          "Long": "0.0000000"
+        },
+        "ShipAddr": {
+          "Id": "2",
+          "Line1": "100 Example Street",
+          "City": "Exampleville",
+          "CountrySubDivisionCode": "CA",
+          "PostalCode": "90000",
+          "Lat": "0.0000000",
+          "Long": "0.0000000"
+        },
+        "FreeFormAddress": true,
+        "TotalAmt": 100,
+        "ApplyTaxAfterDiscount": false,
+        "PrintStatus": "NeedToPrint",
+        "EmailStatus": "NotSet",
+        "BillEmail": {
+          "Address": "billing@example.com"
+        },
+        "Balance": 0
+      }
+    ],
+    "startPosition": 1,
+    "maxResults": 3
+  },
+  "time": "2026-12-28T13:48:02.370-08:00"
+}

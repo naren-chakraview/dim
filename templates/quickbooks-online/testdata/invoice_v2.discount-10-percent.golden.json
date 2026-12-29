@@ -1,0 +1,65 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "39"
+  },
+  "type": "invoice",
+  "number": "1012",
+  "status": "open",
+  "issue_date": "2026-11-15",
+  "due_date": "2026-12-15",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "23",
+    "name": "Barnett Design"
+  },
+  "lines": [
+    {
+      "description": "Sprinkler Heads",
+      "quantity": 15,
+      "unit_amount_minor": 200,
+      "amount_minor": 3000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "50",
+        "name": "Landscaping Services:Job Materials:Sprinklers and Drip Systems"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "16",
+        "name": "Sprinkler Heads"
+      }
+    },
+    {
+      "description": "Rock Fountain",
+      "quantity": 1,
+      "unit_amount_minor": 27500,
+      "amount_minor": 27500,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "48",
+        "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "5",
+        "name": "Rock Fountain"
+      }
+    }
+  ],
+  "subtotal_minor": 30500,
+  "discount_minor": 3050,
+  "tax_minor": 0,
+  "total_minor": 27450,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 27450
+}

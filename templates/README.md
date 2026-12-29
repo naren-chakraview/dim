@@ -23,23 +23,33 @@ Golden tests live beside each vendor in `<vendor>/testdata/`: `<resource>.input.
 vendor record, `<resource>.golden.json` is the expected canonical output. A template with several
 cases has `<resource>.<case>.input.json` and `<resource>.<case>.golden.json`, listed in `goldenCases`.
 `dimctl validate <template>` checks that `canonical` names a schema and that the mapping compiles.
-The tests are in `internal/templates/templates_test.go`, `payables_test.go`, `items_test.go` and `currency_test.go`; published vendor examples are mapped in
+The tests are in `internal/templates/templates_test.go`, `payables_test.go`, `accounts_test.go`, `items_test.go`,
+`invoices_v2_test.go`, `lists_test.go` and `currency_test.go`; published vendor examples are mapped in
 `internal/templates/published_test.go`.
 
 ## Coverage
 
 | Vendor | Resources |
 | --- | --- |
-| QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment, item |
+| QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment, account, item, invoice_v2 and credit_memo (both as `invoice.v2`) |
 | Xero | invoice (customer invoices only), payment (payments of customer invoices only), customer (Xero Contact) |
 | Stripe | invoice, payment (charge) |
 
-Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`, `item`.
+Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`, `account`, `item`. At
+version 2: `invoice`. The `invoice` templates still map to `invoice.v1`; `invoice_v2` and `credit_memo` map to `invoice.v2`.
+
+## What `invoice.v2` and `payment.v1` amounts mean
+
+- **The amount paid is what is settled, not money received.** On an invoice it includes credits used and
+  deposits taken on the invoice, and a QuickBooks deposit has no payment record.
+- **For money received, add up `amount_minor` on `payment.v1`, never `applied_to`.** When a credit is used,
+  QuickBooks makes a payment of $0 that settles an invoice. `payment.v1` can't show the credit, so adding up
+  `applied_to` overstates the money received. See "Known gap" in `design/canonical-ap-records.md`.
 
 ## Not yet done
 
-- **Real payloads.** The QuickBooks bill, vendor credit, vendor, bill payment and item inputs are scrubbed sandbox
-  captures (see `quickbooks-online/testdata/README.md`). The other golden inputs are synthetic. Published vendor
+- **Real payloads.** The QuickBooks bill, vendor credit, vendor, bill payment, account, item, `invoice_v2` and
+  `credit_memo` inputs are scrubbed sandbox captures (see `quickbooks-online/testdata/README.md`). The other golden inputs are synthetic. Published vendor
   examples are now tested too, in `testdata/published/` (labelled unverified; see the README there).
   Covered: Xero invoice, payment, contact; QuickBooks invoice, payment, customer (Intuit's rendered docs
   samples; the invoice and payment omit CurrencyRef and fall back to the USD stub); Stripe invoice
@@ -51,5 +61,5 @@ Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendo
   `start_from`; the factory builds and validates them (see `internal/factory/xero_template_test.go`).
   They are not yet verified against a live tenant. QBO query paging and Stripe's `has_more` cursor
   are not expressed by the REST source yet, so those sources are still outlines.
-- **Canonical schemas** `contact`, `account`, `order`, `product` are not written.
+- **Canonical schemas** `contact`, `order`, `product` are not written.
 - **Stripe customer** is not a template; the Stripe invoice and payment carry the customer name.

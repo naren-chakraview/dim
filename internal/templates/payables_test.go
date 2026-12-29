@@ -468,6 +468,8 @@ func TestPayablesSources(t *testing.T) {
 		"vendor":        {"QueryResponse.Vendor", "select%20*%20from%20Vendor%20where%20Active%20in%20(true,false)"},
 		"bill_payment":  {"QueryResponse.BillPayment", "select%20*%20from%20BillPayment"},
 		"account":       {"QueryResponse.Account", "select%20*%20from%20Account%20where%20Active%20in%20(true,false)"},
+		"invoice_v2":    {"QueryResponse.Invoice", "select%20*%20from%20Invoice"},
+		"credit_memo":   {"QueryResponse.CreditMemo", "select%20*%20from%20CreditMemo"},
 		"item":          {"QueryResponse.Item", "select%20*%20from%20Item%20where%20Active%20in%20(true,false)"},
 	}
 	for resource, w := range want {
@@ -492,6 +494,11 @@ func contractRecord(t *testing.T, canonical string) object {
 		for _, f := range []string{"account", "class", "location", "item"} {
 			set(t, m, "lines.0."+f, ref("1"))
 		}
+		return m
+	case "invoice.v2":
+		m := readObject(t, "invoice_v2.deposit.golden.json")
+		m["order_reference"] = ref("1")
+		m["contract_reference"], m["preceding_reference"] = "C-1", "INV-1"
 		return m
 	case "vendor.v1":
 		m := readObject(t, "vendor.computers-by-jenni.golden.json")
@@ -556,6 +563,42 @@ var contractRules = map[string]struct {
 			"number": "BT-1", "issue_date": "BT-2", "type": "BT-3", "currency": "BT-5", "due_date": "BT-9",
 			"contract_reference": "BT-12", "order_reference": "BT-13", "payment_terms": "BT-20", "preceding_reference": "BT-25",
 			"subtotal_minor": "BT-106", "tax_minor": "BT-110", "total_minor": "BT-112", "amount_paid_minor": "BT-113",
+			"amount_due_minor": "BT-115", "lines.quantity": "BT-129", "lines.amount_minor": "BT-131", "lines.account": "BT-133",
+			"lines.unit_amount_minor": "BT-146", "lines.item": "BT-153", "lines.description": "BT-154",
+		},
+	},
+	"invoice.v2": {
+		objects: map[string][]string{
+			"": {"source", "type", "number", "status", "issue_date", "currency", "customer", "lines",
+				"subtotal_minor", "discount_minor", "tax_minor", "total_minor", "amount_paid_minor", "amount_due_minor"},
+			"source":           {"system", "id"},
+			"customer":         {"system", "id", "name"},
+			"order_reference":  {"system", "id", "name"},
+			"lines.0":          {"description", "quantity", "unit_amount_minor", "amount_minor"},
+			"lines.0.account":  {"system", "id", "name"},
+			"lines.0.class":    {"system", "id", "name"},
+			"lines.0.location": {"system", "id", "name"},
+			"lines.0.item":     {"system", "id", "name"},
+		},
+		strings: []string{"source.system", "source.id", "number", "payment_terms", "contract_reference", "preceding_reference",
+			"customer.system", "customer.id", "customer.name", "order_reference.system", "order_reference.id", "order_reference.name"},
+		text:  []string{"lines.0.description"},
+		dates: []string{"issue_date", "due_date"},
+		integers: []string{"lines.0.unit_amount_minor", "lines.0.amount_minor", "subtotal_minor", "discount_minor", "tax_minor", "total_minor",
+			"amount_paid_minor", "amount_due_minor"},
+		numbers: []string{"lines.0.quantity"},
+		nullable: []string{"number", "due_date", "payment_terms", "order_reference", "order_reference.name", "contract_reference",
+			"preceding_reference", "lines.0.description", "lines.0.quantity", "lines.0.unit_amount_minor",
+			"lines.0.account", "lines.0.class", "lines.0.location", "lines.0.item",
+			"lines.0.account.name", "lines.0.class.name", "lines.0.location.name", "lines.0.item.name"},
+		enums: map[string][]string{
+			"type":   {"invoice", "credit_note"},
+			"status": {"draft", "open", "partially_paid", "paid", "void", "uncollectible"},
+		},
+		tags: map[string]string{
+			"number": "BT-1", "issue_date": "BT-2", "type": "BT-3", "currency": "BT-5", "due_date": "BT-9",
+			"contract_reference": "BT-12", "order_reference": "BT-13", "payment_terms": "BT-20", "preceding_reference": "BT-25",
+			"subtotal_minor": "BT-106", "discount_minor": "BT-107", "tax_minor": "BT-110", "total_minor": "BT-112", "amount_paid_minor": "BT-113",
 			"amount_due_minor": "BT-115", "lines.quantity": "BT-129", "lines.amount_minor": "BT-131", "lines.account": "BT-133",
 			"lines.unit_amount_minor": "BT-146", "lines.item": "BT-153", "lines.description": "BT-154",
 		},

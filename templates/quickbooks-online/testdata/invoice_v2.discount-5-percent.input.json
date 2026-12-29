@@ -1,0 +1,209 @@
+{
+  "AllowIPNPayment": false,
+  "AllowOnlinePayment": false,
+  "AllowOnlineCreditCardPayment": false,
+  "AllowOnlineACHPayment": false,
+  "AllowOnlinePayPalPayment": false,
+  "AllowOnlineAffirmPayment": false,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "49",
+  "SyncToken": "0",
+  "MetaData": {
+    "CreateTime": "2026-11-27T11:43:20-08:00",
+    "LastModifiedByRef": {
+      "value": "0000000000000000"
+    },
+    "LastUpdatedTime": "2026-11-27T11:43:20-08:00"
+  },
+  "CustomField": [],
+  "DocNumber": "1015",
+  "TxnDate": "2026-11-27",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "LinkedTxn": [
+    {
+      "TxnId": "48",
+      "TxnType": "Estimate"
+    }
+  ],
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Custom Design",
+      "Amount": 300,
+      "LinkedTxn": [
+        {
+          "TxnId": "48",
+          "TxnType": "Estimate"
+        }
+      ],
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "4",
+          "name": "Design"
+        },
+        "UnitPrice": 75,
+        "Qty": 4,
+        "ItemAccountRef": {
+          "value": "82",
+          "name": "Design income"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "2",
+      "LineNum": 2,
+      "Description": "Installation of landscape design",
+      "Amount": 250,
+      "LinkedTxn": [
+        {
+          "TxnId": "48",
+          "TxnType": "Estimate"
+        }
+      ],
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "7",
+          "name": "Installation"
+        },
+        "UnitPrice": 50,
+        "Qty": 5,
+        "ItemAccountRef": {
+          "value": "52",
+          "name": "Landscaping Services:Labor:Installation"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "3",
+      "LineNum": 3,
+      "Description": "Rock Fountain",
+      "Amount": 275,
+      "LinkedTxn": [
+        {
+          "TxnId": "48",
+          "TxnType": "Estimate"
+        }
+      ],
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "5",
+          "name": "Rock Fountain"
+        },
+        "UnitPrice": 275,
+        "Qty": 1,
+        "ItemAccountRef": {
+          "value": "48",
+          "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Id": "4",
+      "LineNum": 4,
+      "Description": "Garden Rocks",
+      "Amount": 180,
+      "LinkedTxn": [
+        {
+          "TxnId": "48",
+          "TxnType": "Estimate"
+        }
+      ],
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "13",
+          "name": "Rocks"
+        },
+        "UnitPrice": 22.5,
+        "Qty": 8,
+        "ItemAccountRef": {
+          "value": "48",
+          "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Amount": 1005,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    },
+    {
+      "Amount": 50.25,
+      "DetailType": "DiscountLineDetail",
+      "DiscountLineDetail": {
+        "PercentBased": true,
+        "DiscountPercent": 5,
+        "DiscountAccountRef": {
+          "value": "86",
+          "name": "Discounts given"
+        }
+      }
+    }
+  ],
+  "TxnTaxDetail": {
+    "TotalTax": 0
+  },
+  "CustomerRef": {
+    "value": "18",
+    "name": "Paulsen Medical Supplies"
+  },
+  "CustomerMemo": {
+    "value": "Thank you for your business and have a great day!"
+  },
+  "BillAddr": {
+    "Id": "68",
+    "Line1": "Pat Example",
+    "Line2": "Paulsen Medical Supplies",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "ShipAddr": {
+    "Id": "19",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "FreeFormAddress": true,
+  "SalesTermRef": {
+    "value": "3",
+    "name": "Net 30"
+  },
+  "DueDate": "2026-12-27",
+  "TotalAmt": 954.75,
+  "ApplyTaxAfterDiscount": false,
+  "PrintStatus": "NotSet",
+  "EmailStatus": "NotSet",
+  "BillEmail": {
+    "Address": "billing@example.com"
+  },
+  "Balance": 954.75
+}
