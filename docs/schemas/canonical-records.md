@@ -33,13 +33,13 @@ whether they are required, and the EN 16931 business-term tag (x-en16931).
 | issue_date | yes | BT-2 |
 | lines | yes |  |
 | lines.account | no | BT-133 |
-| lines.amount_minor | no | BT-131 |
+| lines.amount_minor | yes | BT-131 |
 | lines.class | no |  |
-| lines.description | no | BT-154 |
+| lines.description | yes | BT-154 |
 | lines.item | no | BT-153 |
 | lines.location | no |  |
-| lines.quantity | no | BT-129 |
-| lines.unit_amount_minor | no | BT-146 |
+| lines.quantity | yes | BT-129 |
+| lines.unit_amount_minor | yes | BT-146 |
 | number | yes | BT-1 |
 | order_reference | no | BT-13 |
 | payment_terms | no | BT-20 |
@@ -60,11 +60,11 @@ whether they are required, and the EN 16931 business-term tag (x-en16931).
 | --- | --- | --- |
 | amount_minor | yes |  |
 | applied_to | yes |  |
-| applied_to.amount_minor | no |  |
-| applied_to.bill | no |  |
+| applied_to.amount_minor | yes |  |
+| applied_to.bill | yes |  |
 | credits_applied | yes |  |
-| credits_applied.amount_minor | no |  |
-| credits_applied.credit | no |  |
+| credits_applied.amount_minor | yes |  |
+| credits_applied.credit | yes |  |
 | currency | yes |  |
 | date | yes |  |
 | from_account | yes |  |
@@ -97,10 +97,10 @@ whether they are required, and the EN 16931 business-term tag (x-en16931).
 | due_date | no |  |
 | issue_date | yes |  |
 | lines | yes |  |
-| lines.amount_minor | no |  |
-| lines.description | no |  |
-| lines.quantity | no |  |
-| lines.unit_amount_minor | no |  |
+| lines.amount_minor | yes |  |
+| lines.description | yes |  |
+| lines.quantity | yes |  |
+| lines.unit_amount_minor | yes |  |
 | number | yes |  |
 | source | yes |  |
 | status | yes |  |
@@ -124,13 +124,13 @@ whether they are required, and the EN 16931 business-term tag (x-en16931).
 | issue_date | yes | BT-2 |
 | lines | yes |  |
 | lines.account | no | BT-133 |
-| lines.amount_minor | no | BT-131 |
+| lines.amount_minor | yes | BT-131 |
 | lines.class | no |  |
-| lines.description | no | BT-154 |
+| lines.description | yes | BT-154 |
 | lines.item | no | BT-153 |
 | lines.location | no |  |
-| lines.quantity | no | BT-129 |
-| lines.unit_amount_minor | no | BT-146 |
+| lines.quantity | yes | BT-129 |
+| lines.unit_amount_minor | yes | BT-146 |
 | number | yes | BT-1 |
 | order_reference | no | BT-13 |
 | payment_terms | no | BT-20 |
@@ -166,8 +166,8 @@ whether they are required, and the EN 16931 business-term tag (x-en16931).
 | --- | --- | --- |
 | amount_minor | yes |  |
 | applied_to | yes |  |
-| applied_to.amount_minor | no |  |
-| applied_to.invoice | no |  |
+| applied_to.amount_minor | yes |  |
+| applied_to.invoice | yes |  |
 | currency | yes |  |
 | customer | yes |  |
 | date | yes |  |

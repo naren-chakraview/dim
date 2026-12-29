@@ -123,6 +123,13 @@ func parseSchema(dir, name string) (*schemaInfo, error) {
 		// Handle nested array items (lines)
 		if items, ok := pm["items"].(map[string]interface{}); ok {
 			if iprops, ok := items["properties"].(map[string]interface{}); ok {
+				itemRequired, _ := items["required"].([]interface{})
+				itemRequiredSet := make(map[string]bool)
+				for _, r := range itemRequired {
+					if s, ok := r.(string); ok {
+						itemRequiredSet[s] = true
+					}
+				}
 				for iname, iprop := range iprops {
 					ipm, ok := iprop.(map[string]interface{})
 					if !ok {
@@ -134,7 +141,7 @@ func parseSchema(dir, name string) (*schemaInfo, error) {
 					fields = append(fields, fieldInfo{
 						Name:        name + "." + iname,
 						Description: idesc,
-						Required:    false,
+						Required:    itemRequiredSet[iname],
 						Tag:         itag,
 					})
 				}

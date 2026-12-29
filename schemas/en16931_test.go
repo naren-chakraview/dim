@@ -2,6 +2,7 @@ package schemas
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,36 +36,42 @@ func schemaPath(t *testing.T) string {
 }
 
 // collectTags walks a JSON value and returns all x-en16931 string values,
-// keyed by their JSON path.
-func collectTags(data interface{}, path string) map[string]string {
+// keyed by their JSON path, plus any errors for non-string tag values.
+func collectTags(data interface{}, path string) (map[string]string, []string) {
 	switch v := data.(type) {
 	case map[string]interface{}:
 		out := map[string]string{}
+		var errs []string
 		for k, val := range v {
 			childPath := path + "." + k
 			if k == "x-en16931" {
 				if s, ok := val.(string); ok {
 					out[path] = s
+				} else {
+					errs = append(errs, fmt.Sprintf("x-en16931 at %s is not a string", path))
 				}
 			}
-			sub := collectTags(val, childPath)
+			sub, subErrs := collectTags(val, childPath)
+			errs = append(errs, subErrs...)
 			for p, t := range sub {
 				out[p] = t
 			}
 		}
-		return out
+		return out, errs
 	case []interface{}:
 		out := map[string]string{}
+		var errs []string
 		for i, val := range v {
 			childPath := path + "[" + itoa(i) + "]"
-			sub := collectTags(val, childPath)
+			sub, subErrs := collectTags(val, childPath)
+			errs = append(errs, subErrs...)
 			for p, t := range sub {
 				out[p] = t
 			}
 		}
-		return out
+		return out, errs
 	default:
-		return nil
+		return nil, nil
 	}
 }
 
@@ -99,7 +106,11 @@ func TestEN16931TagConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			tags := collectTags(schema, "$")
+			tags, errs := collectTags(schema, "$")
+
+			for _, e := range errs {
+				t.Errorf("%s: %s", name, e)
+			}
 
 			// Check each tag matches ^B[TG]-[0-9]+$
 			for path, tag := range tags {
