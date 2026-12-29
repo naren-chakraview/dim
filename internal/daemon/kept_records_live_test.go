@@ -560,19 +560,34 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 		_ = in.db.QueryRow(`SELECT EXTRACT(day FROM expires_at - ingested_at)::int FROM records WHERE record_id = $1`, id).Scan(&d)
 		return d
 	}
-	type sent struct{ route, id, policy, subject string }
+	type sent struct {
+		route, id, policy, subject string
+		days                       int
+	}
 	var rows []sent
-	// until sends bills to the route until one is kept for that many days, or not kept when days is 0.
-	until := func(route string, want int, policy, subject string) {
+	// ranUnder says whether a delivered bill was processed by that version of its route.
+	ranUnder := func(id, version string) bool {
+		b, _ := os.ReadFile(in.out)
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.Contains(line, id) {
+				return strings.Contains(line, `"route_version":"`+version+`"`)
+			}
+		}
+		return false
+	}
+	// until sends bills to the route until one is kept for that many days. When days is 0 none is kept, and
+	// having no record yet does not show it, because a record is stored after its bill is delivered. So the bill
+	// must have run under the version given, and that it was not kept is checked once the daemon has stopped.
+	until := func(route string, want int, policy, subject, version string) {
 		t.Helper()
 		waitFor(t, 15*time.Second, fmt.Sprintf("%s to keep records for %d days", route, want), func() bool {
 			id := in.send(route, bill)
 			waitFor(t, 10*time.Second, "the bill to be delivered", func() bool { return countContaining(in.out, id) > 0 })
 			time.Sleep(50 * time.Millisecond)
-			if days(id) != want {
+			if want == 0 && !ranUnder(id, version) || want != 0 && days(id) != want {
 				return false
 			}
-			rows = append(rows, sent{route, id, policy, subject})
+			rows = append(rows, sent{route, id, policy, subject, want})
 			return true
 		})
 	}
@@ -582,13 +597,16 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 		return in.keptCount(id) == 1
 	})
 	for _, route := range []string{"file-bills", "api-bills"} {
-		until(route, 30, "pci", "")
+		until(route, 30, "pci", "", "")
 		in.putRoute(route, billRoute(t, func(r doc) {
 			r["records"], r["retention_policy"], r["subject_id_expr"] = doc{"retention_days": 60}, "short", "body.vendor.id"
 		}))
-		until(route, 60, "short", vendor)
-		in.putRoute(route, billRoute(t, func(r doc) { delete(r, "records") }))
-		until(route, 0, "default", "")
+		until(route, 60, "short", vendor, "")
+		none := in.tryPut(route, billRoute(t, func(r doc) { delete(r, "records") }))
+		if none.code != 200 || none.Hash == "" {
+			t.Fatalf("PUT %s: %d %s", route, none.code, none.Error)
+		}
+		until(route, 0, "default", "", none.Hash)
 	}
 
 	// A reload of the file changes it too.
@@ -600,7 +618,7 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 		}
 	}
 	reload(billRoute(t, func(r doc) { r["records"], r["retention_policy"] = doc{"retention_days": 90}, "short" }))
-	until("file-bills", 90, "short", "")
+	until("file-bills", 90, "short", "", "")
 
 	// An unchecked route is refused, over the API and in the file. The one that runs goes on.
 	loose := billRoute(t, func(r doc) {
@@ -623,7 +641,7 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 	if after != before {
 		t.Errorf("a refused reload was recorded as version %d", after)
 	}
-	until("file-bills", 90, "short", "")
+	until("file-bills", 90, "short", "", "")
 
 	// One that is in the database already, from before the check, is not run.
 	in.putRoute("api-bills", billRoute(t, nil))
@@ -666,6 +684,9 @@ func TestWhatIsKeptChangesWithARunningRoute(t *testing.T) {
 	}
 	defer st.Close()
 	for _, r := range rows {
+		if d := days(r.id); d != r.days {
+			t.Errorf("%s: a bill is kept for %d days, want %d", r.route, d, r.days)
+		}
 		in.wantLineage(st, r.route+" "+r.policy, r.route, r.id, r.policy, r.subject)
 	}
 }
