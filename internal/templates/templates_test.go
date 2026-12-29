@@ -21,7 +21,8 @@ const (
 )
 
 // required is the coverage the M7.4 acceptance criteria name: QuickBooks Online and Xero
-// (invoices, payments, customers) and Stripe (payments, invoices), the payables M11.1 adds, the accounts M11.2 adds, and the items M11.6 adds.
+// (invoices, payments, customers) and Stripe (payments, invoices), the payables M11.1 adds, the accounts M11.2 adds, the items M11.6 adds, and the
+// invoices and credit memos M11.3 adds.
 var required = []string{
 	"quickbooks-online/invoice",
 	"quickbooks-online/payment",
@@ -32,6 +33,8 @@ var required = []string{
 	"quickbooks-online/bill_payment",
 	"quickbooks-online/account",
 	"quickbooks-online/item",
+	"quickbooks-online/invoice_v2",
+	"quickbooks-online/credit_memo",
 	"xero/invoice",
 	"xero/payment",
 	"xero/customer",
@@ -50,6 +53,9 @@ var goldenCases = map[string][]string{
 	"quickbooks-online/account": {"office-expenses", "accounting", "installation-income", "installation-expense",
 		"prepaid-expenses-inactive", "repair-maintenance-inactive"},
 	"quickbooks-online/item": {"rock-fountain", "computer-repair", "design", "gooble", "throwaway-inactive", "pump", "pumps-category"},
+	"quickbooks-online/invoice_v2": {"credit-applied", "deposit", "discount-10-percent", "discount-5-percent",
+		"no-quantity", "no-lines"},
+	"quickbooks-online/credit_memo": {"unused", "used", "no-class"},
 }
 
 type template = Template

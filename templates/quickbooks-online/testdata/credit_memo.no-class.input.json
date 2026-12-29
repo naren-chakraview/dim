@@ -1,0 +1,85 @@
+{
+  "RemainingCredit": 0,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "73",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-11-28T12:51:27-08:00",
+    "LastUpdatedTime": "2026-11-28T12:51:28-08:00"
+  },
+  "CustomField": [],
+  "DocNumber": "1026",
+  "TxnDate": "2026-11-12",
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Pest Control Services",
+      "Amount": 100,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "10",
+          "name": "Pest Control"
+        },
+        "UnitPrice": 100,
+        "Qty": 1,
+        "ItemAccountRef": {
+          "value": "54",
+          "name": "Pest Control Services"
+        },
+        "TaxCodeRef": {
+          "value": "NON"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Amount": 100,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    }
+  ],
+  "TxnTaxDetail": {
+    "TotalTax": 0
+  },
+  "CustomerRef": {
+    "value": "1",
+    "name": "Amy's Bird Sanctuary"
+  },
+  "CustomerMemo": {
+    "value": "Thank you for your business and have a great day!"
+  },
+  "BillAddr": {
+    "Id": "79",
+    "Line1": "Pat Example",
+    "Line2": "Amy's Bird Sanctuary",
+    "Line3": "100 Example Street",
+    "Line4": "Exampleville, CA  90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "ShipAddr": {
+    "Id": "2",
+    "Line1": "100 Example Street",
+    "City": "Exampleville",
+    "CountrySubDivisionCode": "CA",
+    "PostalCode": "90000",
+    "Lat": "0.0000000",
+    "Long": "0.0000000"
+  },
+  "FreeFormAddress": true,
+  "TotalAmt": 100,
+  "ApplyTaxAfterDiscount": false,
+  "PrintStatus": "NeedToPrint",
+  "EmailStatus": "NotSet",
+  "BillEmail": {
+    "Address": "billing@example.com"
+  },
+  "Balance": 0
+}

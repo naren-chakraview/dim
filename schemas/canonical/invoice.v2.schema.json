@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naren-chakraview/dim/schemas/canonical/invoice.v2.schema.json",
+  "title": "Invoice",
+  "description": "Standard invoice sent to a customer, or a credit note given to one, version 2. Money fields are integer minor units of the currency (cents for USD). Amounts are positive for both types; type says which way they count. subtotal - discount + tax = total. x-en16931 gives the matching EN 16931 business-term id.",
+  "type": "object",
+  "required": [
+    "source",
+    "type",
+    "number",
+    "status",
+    "issue_date",
+    "currency",
+    "customer",
+    "lines",
+    "subtotal_minor",
+    "discount_minor",
+    "tax_minor",
+    "total_minor",
+    "amount_paid_minor",
+    "amount_due_minor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "description": "Where the record came from: the vendor system and that system's id for it.",
+      "$ref": "#/$defs/source"
+    },
+    "type": {
+      "description": "An invoice to be paid (invoice) or a credit given to the customer (credit_note).",
+      "x-en16931": "BT-3",
+      "enum": [
+        "invoice",
+        "credit_note"
+      ]
+    },
+    "number": {
+      "description": "The invoice or credit note number people use. Null when the app has none; never the app's own id, which is source.id.",
+      "x-en16931": "BT-1",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "description": "For an invoice: paid when nothing is due, partially_paid when some is settled and some is due. For a credit note, the same by how much of the credit is used.",
+      "enum": [
+        "draft",
+        "open",
+        "partially_paid",
+        "paid",
+        "void",
+        "uncollectible"
+      ]
+    },
+    "issue_date": {
+      "description": "The document's date.",
+      "x-en16931": "BT-2",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "due_date": {
+      "description": "Payment due date. Null when there is none, as on a QuickBooks credit memo.",
+      "x-en16931": "BT-9",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "currency": {
+      "description": "ISO 4217 currency code.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "x-en16931": "BT-5"
+    },
+    "payment_terms": {
+      "description": "As the app states them, such as \"Net 30\". Null when the document carries only an id for the terms.",
+      "x-en16931": "BT-20",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "order_reference": {
+      "description": "The purchase order the document is billed against. id is the app's id for the order, not the order number; name is the order number, or null when the document does not carry it.",
+      "x-en16931": "BT-13",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "contract_reference": {
+      "description": "The contract the document is billed against.",
+      "x-en16931": "BT-12",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preceding_reference": {
+      "description": "On a credit note, the invoice it corrects. Null when the app does not say which.",
+      "x-en16931": "BT-25",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "customer": {
+      "description": "The customer billed or credited.",
+      "$ref": "#/$defs/party"
+    },
+    "lines": {
+      "type": "array",
+      "description": "Billed or credited lines, in document order. Subtotal, discount and tax rows are not lines. Empty when the app lists none.",
+      "items": {
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unit_amount_minor",
+          "amount_minor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "What was sold. Null when the app has no text for the line.",
+            "x-en16931": "BT-154",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "description": "Null when the line has no quantity, such as an expense billed on to the customer.",
+            "x-en16931": "BT-129",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit_amount_minor": {
+            "description": "Price per unit, minor units. Null when the line has no unit price.",
+            "x-en16931": "BT-146",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_minor": {
+            "description": "Line total before the document's discount and tax, minor units.",
+            "x-en16931": "BT-131",
+            "type": "integer"
+          },
+          "account": {
+            "description": "The ledger account the app says the line was posted to. Never looked up from the item, whose account can change later. Null when the line does not say.",
+            "x-en16931": "BT-133",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "class": {
+            "description": "The app's class, department or first tracking category for the line.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "description": "The app's location or second tracking category for the line.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "description": "The product or service, when the app has one.",
+            "x-en16931": "BT-153",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "subtotal_minor": {
+      "description": "Sum of line amounts, before discount and tax. The app may bill an amount that it does not list as a line, so lines can be empty while this is not 0.",
+      "x-en16931": "BT-106",
+      "type": "integer"
+    },
+    "discount_minor": {
+      "description": "Discount on the whole document, taken off the subtotal. 0 when there is none.",
+      "x-en16931": "BT-107",
+      "type": "integer"
+    },
+    "tax_minor": {
+      "description": "Total tax.",
+      "x-en16931": "BT-110",
+      "type": "integer"
+    },
+    "total_minor": {
+      "description": "subtotal - discount + tax.",
+      "x-en16931": "BT-112",
+      "type": "integer"
+    },
+    "amount_paid_minor": {
+      "description": "For an invoice, the amount settled, not money received. It includes credits used and deposits taken on the invoice, and a deposit may have no payment record. For a credit note, the part of the credit that is used.",
+      "x-en16931": "BT-113",
+      "type": "integer"
+    },
+    "amount_due_minor": {
+      "description": "total - amount paid. For a credit note, the part of the credit that is left.",
+      "x-en16931": "BT-115",
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "An id in an app: the system and that system's id for the record.",
+      "type": "object",
+      "required": [
+        "system",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "party": {
+      "description": "A named party, identified by its own source system and id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "Another record in the app. id is the app's id for it; name is what people call it, or null when the app gives only the id.",
+      "type": "object",
+      "required": [
+        "system",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

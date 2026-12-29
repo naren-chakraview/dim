@@ -1,0 +1,55 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "163"
+  },
+  "type": "credit_note",
+  "number": "1041",
+  "status": "open",
+  "issue_date": "2026-12-28",
+  "due_date": null,
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "59",
+    "name": "DIM Customer B"
+  },
+  "lines": [
+    {
+      "description": "Concrete for fountain installation",
+      "quantity": 1,
+      "unit_amount_minor": 3000,
+      "amount_minor": 3000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "48",
+        "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+      },
+      "class": {
+        "system": "quickbooks-online",
+        "id": "1000000001",
+        "name": "class-1"
+      },
+      "location": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "loc-1"
+      },
+      "item": {
+        "system": "quickbooks-online",
+        "id": "3",
+        "name": "Concrete"
+      }
+    }
+  ],
+  "subtotal_minor": 3000,
+  "discount_minor": 0,
+  "tax_minor": 240,
+  "total_minor": 3240,
+  "amount_paid_minor": 0,
+  "amount_due_minor": 3240
+}

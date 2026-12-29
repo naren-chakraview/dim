@@ -1,0 +1,47 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "73"
+  },
+  "type": "credit_note",
+  "number": "1026",
+  "status": "paid",
+  "issue_date": "2026-11-12",
+  "due_date": null,
+  "currency": "USD",
+  "payment_terms": null,
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "1",
+    "name": "Amy's Bird Sanctuary"
+  },
+  "lines": [
+    {
+      "description": "Pest Control Services",
+      "quantity": 1,
+      "unit_amount_minor": 10000,
+      "amount_minor": 10000,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "54",
+        "name": "Pest Control Services"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "10",
+        "name": "Pest Control"
+      }
+    }
+  ],
+  "subtotal_minor": 10000,
+  "discount_minor": 0,
+  "tax_minor": 0,
+  "total_minor": 10000,
+  "amount_paid_minor": 10000,
+  "amount_due_minor": 0
+}

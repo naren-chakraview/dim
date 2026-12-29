@@ -1,0 +1,47 @@
+{
+  "source": {
+    "system": "quickbooks-online",
+    "id": "27"
+  },
+  "type": "invoice",
+  "number": "1009",
+  "status": "paid",
+  "issue_date": "2026-11-26",
+  "due_date": "2026-12-26",
+  "currency": "USD",
+  "payment_terms": "Net 30",
+  "order_reference": null,
+  "contract_reference": null,
+  "preceding_reference": null,
+  "customer": {
+    "system": "quickbooks-online",
+    "id": "26",
+    "name": "Sam Example"
+  },
+  "lines": [
+    {
+      "description": "Lumber",
+      "quantity": null,
+      "unit_amount_minor": null,
+      "amount_minor": 10355,
+      "account": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "Services"
+      },
+      "class": null,
+      "location": null,
+      "item": {
+        "system": "quickbooks-online",
+        "id": "1",
+        "name": "Services"
+      }
+    }
+  ],
+  "subtotal_minor": 10355,
+  "discount_minor": 0,
+  "tax_minor": 0,
+  "total_minor": 10355,
+  "amount_paid_minor": 10355,
+  "amount_due_minor": 0
+}

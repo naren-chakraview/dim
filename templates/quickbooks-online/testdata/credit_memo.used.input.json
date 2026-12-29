@@ -1,0 +1,100 @@
+{
+  "RemainingCredit": 0,
+  "domain": "QBO",
+  "sparse": false,
+  "Id": "161",
+  "SyncToken": "1",
+  "MetaData": {
+    "CreateTime": "2026-12-28T13:42:52-08:00",
+    "LastUpdatedTime": "2026-12-28T13:42:52-08:00"
+  },
+  "CustomField": [],
+  "DocNumber": "1040",
+  "TxnDate": "2026-12-28",
+  "DepartmentRef": {
+    "value": "1",
+    "name": "loc-1"
+  },
+  "CurrencyRef": {
+    "value": "USD",
+    "name": "United States Dollar"
+  },
+  "Line": [
+    {
+      "Id": "1",
+      "LineNum": 1,
+      "Description": "Concrete for fountain installation",
+      "Amount": 50,
+      "DetailType": "SalesItemLineDetail",
+      "SalesItemLineDetail": {
+        "ItemRef": {
+          "value": "3",
+          "name": "Concrete"
+        },
+        "ClassRef": {
+          "value": "1000000001",
+          "name": "class-1"
+        },
+        "UnitPrice": 50,
+        "Qty": 1,
+        "ItemAccountRef": {
+          "value": "48",
+          "name": "Landscaping Services:Job Materials:Fountains and Garden Lighting"
+        },
+        "TaxCodeRef": {
+          "value": "TAX"
+        }
+      },
+      "CustomExtensions": []
+    },
+    {
+      "Amount": 50,
+      "DetailType": "SubTotalLineDetail",
+      "SubTotalLineDetail": {}
+    }
+  ],
+  "TxnTaxDetail": {
+    "TxnTaxCodeRef": {
+      "value": "2"
+    },
+    "TotalTax": 4,
+    "TaxLine": [
+      {
+        "Amount": 4,
+        "DetailType": "TaxLineDetail",
+        "TaxLineDetail": {
+          "TaxRateRef": {
+            "value": "3"
+          },
+          "PercentBased": true,
+          "TaxPercent": 8,
+          "NetAmountTaxable": 50
+        }
+      }
+    ]
+  },
+  "CustomerRef": {
+    "value": "58",
+    "name": "DIM Customer A"
+  },
+  "CustomerMemo": {
+    "value": "Thank you for your business and have a great day!"
+  },
+  "BillAddr": {
+    "Id": "108"
+  },
+  "ShipAddr": {
+    "Id": "108"
+  },
+  "FreeFormAddress": true,
+  "ShipFromAddr": {
+    "Id": "110",
+    "Line1": "100 Example Street",
+    "Line2": "Exampleville, CA  90000"
+  },
+  "TotalAmt": 54,
+  "ApplyTaxAfterDiscount": false,
+  "PrintStatus": "NeedToPrint",
+  "EmailStatus": "NotSet",
+  "Balance": 0
+}
