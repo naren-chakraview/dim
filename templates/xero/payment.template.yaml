@@ -5,6 +5,10 @@
 # Auth: OAuth, via the token broker (M7.3). Dim holds only its instance credential.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
+# Payments of customer invoices only (PaymentType ACCRECPAYMENT). Xero returns supplier payments and refunds
+# from the same endpoint, so the query asks for ACCRECPAYMENT, and the mapping refuses any other type.
+# A refused record goes to the route's error path, and the records after it are still read. The refusal's text
+# is fixed: dim retries an error whose text says "timeout", so nothing from the record is put in it.
 template: 1
 vendor: xero
 resource: payment
@@ -19,7 +23,7 @@ source:
   modified_header: If-Modified-Since
   modified_overlap_ms: 60000   # re-read one minute before the cursor; dedupe skips repeats
   start_from: "2020-01-01T00:00:00Z"   # first read and any re-read after a lost checkpoint
-  query: {order: "UpdatedDateUTC ASC"}
+  query: {where: 'PaymentType=="ACCRECPAYMENT"', order: "UpdatedDateUTC ASC"}
   pagination: {mode: page, page_param: page}
   headers: {xero-tenant-id: "{tenant_id}"}
 auth:
@@ -27,7 +31,7 @@ auth:
     connection: xero
     credential: "${SECRET:dim-instance-credential}"
 mapping: |
-  body.{
+  body.PaymentType = "ACCRECPAYMENT" ? body.{
     "source": {"system": "xero", "id": PaymentID},
     "status": Status = "DELETED" ? "reversed" : "succeeded",
     "date": $fromMillis($number($substringBefore($substringAfter(Date, "/Date("), "+")), '[Y0001]-[M01]-[D01]'),
@@ -41,4 +45,4 @@ mapping: |
     "applied_to": [
       {"invoice": {"system": "xero", "id": Invoice.InvoiceID}, "amount_minor": $round(Amount * 100)}
     ]
-  }
+  } : $error("not a payment of a customer invoice: PaymentType is not ACCRECPAYMENT")

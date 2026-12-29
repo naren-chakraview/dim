@@ -12,6 +12,8 @@ Each template maps one vendor resource to a standard (canonical) record. A templ
   broker, M7.3). A literal credential is rejected by the tests.
 - `mapping`: a JSONata expression. It runs against `body` (the vendor record), so the first token
   is `body.{ ... }`.
+  Put every list in brackets, as in `[Line.{ ... }]`: without them JSONata gives a list with one entry as
+  the entry itself, and the contract refuses it (`internal/templates/lists_test.go`).
   A mapping that multiplies amounts by 100 must refuse currencies whose minor unit is not two
   decimals, such as yen and dinar, with the same list as the other templates
   (`internal/templates/currency_test.go` checks this). Stripe reports minor units, so its mappings do
@@ -29,7 +31,7 @@ The tests are in `internal/templates/templates_test.go`, `payables_test.go`, `it
 | Vendor | Resources |
 | --- | --- |
 | QuickBooks Online | invoice, payment, customer, bill, vendor_credit (as `bill.v1`), vendor, bill_payment, item |
-| Xero | invoice, payment, customer (Xero Contact) |
+| Xero | invoice (customer invoices only), payment (payments of customer invoices only), customer (Xero Contact) |
 | Stripe | invoice, payment (charge) |
 
 Canonical schemas at version 1: `invoice`, `payment`, `customer`, `bill`, `vendor`, `bill_payment`, `item`.

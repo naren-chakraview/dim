@@ -12,6 +12,8 @@
 # reference that is there but has no id fails the contract.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
+# With no lines that are read here, the subtotal is 0 only if the total is. Otherwise the money is on lines
+# that are not read, so the subtotal is null and the contract refuses the record.
 template: 1
 vendor: quickbooks-online
 resource: bill
@@ -63,7 +65,7 @@ mapping: |
       "location": $location,
       "item": $reference(ItemBasedExpenseLineDetail.ItemRef)
     }],
-    "subtotal_minor": $round($sum(Line[DetailType = "AccountBasedExpenseLineDetail" or DetailType = "ItemBasedExpenseLineDetail"].Amount) * 100),
+    "subtotal_minor": $exists(Line[DetailType = "AccountBasedExpenseLineDetail" or DetailType = "ItemBasedExpenseLineDetail"]) ? $round($sum(Line[DetailType = "AccountBasedExpenseLineDetail" or DetailType = "ItemBasedExpenseLineDetail"].Amount) * 100) : (TotalAmt = 0 ? 0 : null),
     "tax_minor": $exists(TxnTaxDetail.TotalTax) ? $round(TxnTaxDetail.TotalTax * 100) : 0,
     "total_minor": $round(TotalAmt * 100),
     "amount_paid_minor": $round((TotalAmt - Balance) * 100),

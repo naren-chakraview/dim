@@ -20,8 +20,8 @@ own semantic layer.
 - US businesses first, so QuickBooks Online templates come before Xero in each milestone.
 - Money stays integer minor units.
 
-**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.7, then M11.6 and
-M11.3. M11.5 runs alongside them.
+**Order:** M11.0 first. Then M11.1, then M11.2 and M11.4 in either order, then M11.7, then M11.6,
+M11.3 and M11.8. M11.5 runs alongside them.
 
 ## How this plan works
 
@@ -343,15 +343,28 @@ The code is in 414e7d8 and the commits before it, and 3f5feb1 makes the new live
 
 ---
 
-### M11.3 Invoice v2, credit notes and Xero
+### M11.3 Invoice v2 and credit memos (QuickBooks Online)
 
 **Depends on:** M11.1 and M11.2.
 
 **Scope:** `invoice.v2.schema.json`, with the same shared changes as `bill.v1`. QuickBooks Online
-`invoice.v2` template including `CreditMemo`. Xero templates for `bill.v1` (`ACCPAY` and
-`ACCPAYCREDIT`), `bill_payment.v1`, `vendor.v1` (`IsSupplier`), `account.v1` and `invoice.v2`
-(`ACCRECCREDIT`), with tracking categories as class and location. `invoice.v1` and its templates stay
-until no route names them.
+`invoice.v2` template including `CreditMemo`. `invoice.v1` and its templates stay until no route names
+them. The Xero templates are M11.8.
+
+**Acceptance criteria:**
+- Credit memos map to `type: credit_note` with positive amounts and `preceding_reference` where the
+  app links one.
+- Existing `invoice.v1` routes and tests are unchanged.
+
+---
+
+### M11.8 Xero templates
+
+**Depends on:** M11.3. Placed after it.
+
+**Scope:** Xero templates for `bill.v1` (`ACCPAY` and `ACCPAYCREDIT`), `bill_payment.v1`, `vendor.v1`
+(`IsSupplier`), `account.v1` and `invoice.v2` (`ACCRECCREDIT`), with tracking categories as class and
+location. `invoice.v1` and its templates stay until no route names them.
 
 **Acceptance criteria:**
 - A test proves a QuickBooks bill and a Xero bill for the same business facts produce the same
@@ -551,3 +564,6 @@ statement entries (reconciliation). Each gets its own design note before it beco
 | 2026-12-27 | M11.6: the categories that QuickBooks returns as items are kept, with `source_type` "Category" and all three accounts null. The docs say that a category can't be bought, so a consumer listing items should leave them out. Agreed by the owner. | A sub-item's parent can be a category, as Pump's (11) is. Without the category, the parent could not be found. |
 | 2026-12-27 | M11.6: an item's `name` and `full_name` are copied as sent, including the " (deleted)" that QuickBooks adds to an inactive item's name. The docs say to match items by id, never by name. Agreed by the owner. | The same rule as for accounts (M11.2). Names change when an item is made inactive or moved under a parent. |
 | 2026-12-27 | M11.6: tests prove that every parent in the capture points to a kept item, and that Pump (11) still joins to its bill lines by id now that its full name is "pumps:Pump". Agreed by the owner. | The bill was captured before Pump was moved under a category, so its line still says "Pump". |
+| 2026-12-28 | M11.3 is now `invoice.v2` for QuickBooks Online, with credit memos. The Xero templates it held move to a new milestone, M11.8, placed after it. Nothing is dropped. Agreed by the owner. | US businesses first: the QuickBooks part does not have to wait for the Xero templates. |
+| 2026-12-28 | Outside any milestone, on its own branch and pull request (`xero-sales-only`): the M7.4 Xero invoice and payment templates ask Xero only for customer invoices (`ACCREC`) and payments of them (`ACCRECPAYMENT`), and both mappings refuse any other type. Agreed by the owner. | Xero returns supplier bills from the same endpoint as customer invoices, and supplier payments with customer payments. The templates mapped them all as sales, so a bill looked like money owed to the business. |
+| 2026-12-28 | Outside any milestone, in the same pull request (`xero-sales-only`): the QuickBooks, Xero and Stripe invoice templates always give `lines` as a list, and every list in every template is tested with none, one and two entries where the app's record can hold them. A QuickBooks invoice, bill or vendor credit with no lines has a subtotal of 0 when its total is 0, and is refused otherwise. The lists were asked for by the owner. | With one line, the templates gave the line itself, and the contract refused the invoice. With none, the QuickBooks subtotal was missing, so the record was refused too. When the total is not 0, the money is on lines that the mapping does not read, and a record without them would be wrong. |
