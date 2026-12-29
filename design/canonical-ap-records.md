@@ -103,9 +103,10 @@ null.
 
 JSON Schema cannot add up, so the template checks the amounts, as for `bill_payment.v1`. A record is
 refused, with a null `subtotal_minor`, when the subtotal less the discount plus the tax is not the total, or
-when there are lines and those that the mapping reads do not add up to the subtotal. That covers kinds of
-line the mapping does not read, such as a bundle (`GroupLineDetail`): without them, money would be missing
-with no sign of it.
+when there are lines and those that the mapping reads do not add up to the subtotal. A line of any kind
+counts, whether or not it has an amount. So a document whose money is on a kind of line that the mapping does
+not read, such as a bundle (`GroupLineDetail`), is refused: without that line, money would be missing with no
+sign of it. Only a document with no lines at all, such as 1013, is kept with an empty list.
 
 #### Known gap: credits on `payment.v1`
 

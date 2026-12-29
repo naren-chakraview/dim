@@ -10,8 +10,8 @@
 # never used. The header's DepartmentRef is every line's location. A reference that is there but has no id
 # fails the contract. SalesTermRef may have only an id, which is never presented as the terms.
 # The subtotal is QuickBooks' own subtotal row. It is null, and the contract refuses the record, when subtotal
-# less discount plus tax is not the total, or when there are lines and those read here do not add up to it. A
-# document with a subtotal and no lines at all is kept.
+# less discount plus tax is not the total, or when there are lines of any kind, with an amount or not, and
+# those read here do not add up to it. A document with a subtotal and no lines at all is kept.
 # Amounts are multiplied by 100, so a currency whose minor unit is not two decimals (ISO 4217, listed
 # in the mapping) becomes null and fails the contract. Yen would otherwise be 100 times too large.
 template: 1
@@ -38,7 +38,7 @@ mapping: |
   $subtotal := $cents(body.Line[DetailType = "SubTotalLineDetail"].Amount);
   $discount := $cents(body.Line[DetailType = "DiscountLineDetail"].Amount);
   $tax := $cents(body.TxnTaxDetail.TotalTax);
-  $billed := body.Line[DetailType != "SubTotalLineDetail" and DetailType != "DiscountLineDetail"].Amount;
+  $billed := body.Line[$not(DetailType in ["SubTotalLineDetail", "DiscountLineDetail"])];
   $read := $cents(body.Line[DetailType = "SalesItemLineDetail"].Amount);
   $addsUp := $subtotal - $discount + $tax = $round(body.TotalAmt * 100) and ($exists($billed) ? $read = $subtotal : true);
   body.{

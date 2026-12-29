@@ -342,6 +342,19 @@ func TestSalesRefuseWhatTheyCannotMap(t *testing.T) {
 			setAmounts(t, in, 5)
 			set(t, in, "Line.0", bundle)
 		}},
+		// A line with no amount is still a line: what the subtotal bills is not on a line that is read.
+		{"only a bundle with no amount", "subtotal_minor", func(t *testing.T, in object) {
+			setAmounts(t, in, 5)
+			set(t, in, "Line.0", object{"DetailType": "GroupLineDetail", "GroupLineDetail": object{}})
+		}},
+		{"only a line of text, and a subtotal", "subtotal_minor", func(t *testing.T, in object) {
+			setAmounts(t, in, 5)
+			set(t, in, "Line.0", object{"Description": "Thank you", "DetailType": "DescriptionOnly"})
+		}},
+		{"only a line that does not say its kind", "subtotal_minor", func(t *testing.T, in object) {
+			setAmounts(t, in, 5)
+			remove(t, in, "Line.0.DetailType")
+		}},
 		{"an account with no id", "lines/0/account", func(t *testing.T, in object) { set(t, in, salesDetail+".ItemAccountRef", broken) }},
 		{"a class with no id", "lines/0/class", func(t *testing.T, in object) { set(t, in, salesDetail+".ClassRef", broken) }},
 		{"an item with no id", "lines/0/item", func(t *testing.T, in object) { set(t, in, salesDetail+".ItemRef", broken) }},
